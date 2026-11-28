@@ -2451,6 +2451,16 @@
         "selectExternalConstraint": "Select external relation {label}",
         "orientation": "{plane} · {unit}",
         "interpolatedSplinePlacement": "Spline · {count, plural, one {# through-point} other {# through-points}} · {step, select, start {Click the first through-point.} second {Click the next through-point.} open {Click more through-points. Click the last point again, double-click, or press Enter to finish.} closable {Click more through-points. Click the last point again, double-click, or press Enter to finish; click the first point or press Shift+Enter to close.} other {Click the first through-point.}} Escape cancels.",
+        "lineFirstPoint": "Place the start of the line.",
+        "lineNextPoint": "Place the next point. Press Esc to end the chain.",
+        "lineMidpoint": "Place the midpoint of the line.",
+        "lineEndpoint": "Place either end of the line.",
+        "rectangleFirstCorner": "Place the first corner.",
+        "rectangleOppositeCorner": "Place the opposite corner.",
+        "rectangleCenter": "Place the center of the rectangle.",
+        "rectangleCorner": "Place a corner of the rectangle.",
+        "circleCenter": "Place the center of the circle.",
+        "circleRim": "Place a point on the circle to set its radius.",
         "splinePlacement": "Cubic Bezier · {step, select, start {Place the start point.} control1 {Place the first control point away from the start.} control2 {Place the second control point.} end {Place the end point away from the second control.} other {Place the start point.}} Escape cancels the preview."
       },
       "transform": {
