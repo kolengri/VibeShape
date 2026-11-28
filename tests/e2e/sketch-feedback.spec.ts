@@ -5,6 +5,7 @@ import {
   drawRectangle,
   openConstraintManager,
   selectSketchTool,
+  unobscuredDrawingBounds,
 } from "./sketch-helpers"
 
 async function orientationInset(viewport: Locator) {
@@ -151,4 +152,29 @@ test("locates a manager constraint and orbits through the inset while a sketch d
   await page.screenshot({
     path: test.info().outputPath("orientation-axis-click-active-rectangle.png"),
   })
+})
+
+test("guides rectangle placement and keeps the preview fine while zooming", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Create sketch", exact: true }).first().click()
+  await confirmSketchPlane(page, "xy")
+  await selectSketchTool(page, "Rectangle tools", "Rectangle G")
+  const drawing = page.getByRole("img", { name: "Editable sketch geometry" })
+  const bounds = await unobscuredDrawingBounds(page, drawing)
+  const firstHint = page.getByText("Place the first corner.", { exact: true })
+  await expect(firstHint).toBeVisible()
+  await page.mouse.click(bounds.x + bounds.width * 0.35, bounds.y + bounds.height * 0.6)
+  await page.mouse.move(bounds.x + bounds.width * 0.65, bounds.y + bounds.height * 0.4)
+  await expect(page.getByText("Place the opposite corner.", { exact: true })).toBeVisible()
+  const preview = drawing.locator('[data-sketch-preview-tool="rectangle"] rect')
+  await expect(preview).toHaveCSS("vector-effect", "non-scaling-stroke")
+  const width = (await preview.boundingBox())?.width ?? 0
+  expect(width).toBeGreaterThan(0)
+  await page.mouse.wheel(0, -180)
+  await expect.poll(async () => (await preview.boundingBox())?.width ?? 0).toBeGreaterThan(width)
+  await expect(preview).toHaveCSS("stroke-width", "1px")
+  await page.keyboard.press("Escape")
+  await expect(preview).toHaveCount(0)
+  await expect(firstHint).toBeVisible()
+  await expect(drawing.locator('[data-sketch-entity-type="line"]')).toHaveCount(0)
 })

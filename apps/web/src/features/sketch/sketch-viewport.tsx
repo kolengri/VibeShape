@@ -159,7 +159,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type WheelEvent,
 } from "react"
 import { createPortal } from "react-dom"
 import {
@@ -1557,9 +1556,9 @@ function curveDrawingProps(
     fill: "none",
     opacity: hidden ? 0 : undefined,
     ...interactiveCurveDrawingProps(entity, hidden, interactive, onPointerDown),
-    strokeDasharray: entity.construction ? "6 4" : undefined,
+    strokeDasharray: entity.construction ? "5 4" : undefined,
     strokeLinecap: "round" as const,
-    strokeWidth: selected || preselected ? 3 : 2,
+    strokeWidth: selected || preselected ? 2.5 : entity.construction ? 1 : 2,
     vectorEffect: "non-scaling-stroke" as const,
   }
 }
@@ -2973,7 +2972,7 @@ function externalContextPresentation(
         : "stroke-sketch-reference-context",
     sourceLabel: highlighted ? candidate.label : undefined,
     strokeDasharray: highlighted ? undefined : candidate.construction ? "8 5" : "5 4",
-    strokeWidth: highlighted ? 2.5 : 1.5,
+    strokeWidth: highlighted ? 2 : 1,
   }
 }
 
@@ -5693,13 +5692,12 @@ function PendingPreview({
     return (
       <g
         transform="scale(1 -1)"
-        className="pointer-events-none stroke-muted-foreground"
+        className="pointer-events-none stroke-muted-foreground [&_*]:[vector-effect:non-scaling-stroke]"
         data-sketch-offset-distance={preview.distance}
         data-sketch-preview-tool={pending.kind}
         fill="none"
-        strokeDasharray="5 4"
-        strokeWidth={1.5}
-        vectorEffect="non-scaling-stroke"
+        strokeDasharray="4 3"
+        strokeWidth={1}
       >
         {preview.lines.map((line) => (
           <line
@@ -5717,12 +5715,11 @@ function PendingPreview({
   return (
     <g
       transform="scale(1 -1)"
-      className="pointer-events-none stroke-muted-foreground"
+      className="pointer-events-none stroke-muted-foreground [&_*]:[vector-effect:non-scaling-stroke]"
       data-sketch-preview-tool={pending.kind}
       fill="none"
-      strokeDasharray="5 4"
-      strokeWidth={1.5}
-      vectorEffect="non-scaling-stroke"
+      strokeDasharray="4 3"
+      strokeWidth={1}
     >
       <PendingShape cursor={cursor} pending={pending} sketch={sketch} start={start} />
     </g>
@@ -9286,17 +9283,24 @@ function consumeSketchConstraintEscape(
   return true
 }
 
-function handleSketchWheel(input: {
-  bounds: SketchBounds
-  event: WheelEvent<SVGSVGElement>
-  setBounds: Dispatch<SetStateAction<SketchBounds>>
-  svg: SVGSVGElement | null
-}) {
-  if (input.bounds.cameraProjection !== undefined) return
-  input.event.preventDefault()
-  if (!input.svg) return
-  const focus = pointerToSketchPoint(input.event, input.svg.getBoundingClientRect(), input.bounds)
-  input.setBounds(zoomedBounds(input.bounds, focus, input.event.deltaY))
+function useSketchWheelZoom(
+  svgRef: RefObject<SVGSVGElement | null>,
+  spatial: boolean,
+  setBounds: Dispatch<SetStateAction<SketchBounds>>,
+) {
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg || spatial) return
+    const zoom = (event: WheelEvent) => {
+      event.preventDefault()
+      const rect = svg.getBoundingClientRect()
+      setBounds((bounds) =>
+        zoomedBounds(bounds, pointerToSketchPoint(event, rect, bounds), event.deltaY),
+      )
+    }
+    svg.addEventListener("wheel", zoom, { passive: false })
+    return () => svg.removeEventListener("wheel", zoom)
+  }, [setBounds, spatial, svgRef])
 }
 
 function handleSketchCanvasPointerDown(input: {
@@ -9598,7 +9602,6 @@ type SketchDrawingViewProps = Readonly<{
     onTransformStart: (event: PointerEvent<SVGElement>, handle: SketchTransformHandle) => void
     onTransformApply: (value: SketchTransformExactValue) => void
     onTransformCancel: () => void
-    onWheel: (event: WheelEvent<SVGSVGElement>) => void
   }>
   sketch: SketchRecord
   state: Readonly<{
@@ -10201,7 +10204,6 @@ function SketchDrawingView({
             onPointerCancel={handlers.onPointerCancel}
             onPointerLeave={handlers.onPointerLeave}
             onContextMenuCapture={handleContextMenuCapture}
-            onWheel={handlers.onWheel}
           >
             <title>{configuration.ariaLabel}</title>
             <g
@@ -10362,7 +10364,12 @@ function SketchDrawingView({
         selectedEntityCount={configuration.selectedEntityIds.length}
       />
       <SketchOffsetInstruction editorTool={configuration.editorTool} pending={state.pending} />
-      <SketchSplineInstruction editorTool={configuration.editorTool} pending={state.pending} />
+      <SketchPlacementInstruction
+        editorTool={configuration.editorTool}
+        pending={state.pending}
+        planeUnavailable={planeUnavailable}
+        externalCandidate={state.externalInferenceCandidate}
+      />
       <SketchInterpolatedSplineInstruction
         editorTool={configuration.editorTool}
         pending={state.pending}
@@ -10573,27 +10580,52 @@ function SketchUseInstruction({ editorTool }: Readonly<{ editorTool: SketchEdito
   )
 }
 
-function SketchSplineInstruction({
+type PlacementHintKey =
+  keyof typeof import("../../i18n/messages/en.json")["app"]["sketch"]["viewport"]
+const placementHints: Partial<
+  Record<SketchEditorTool, readonly [PlacementHintKey, PlacementHintKey]>
+> = {
+  line: ["lineFirstPoint", "lineNextPoint"],
+  "midpoint-line": ["lineMidpoint", "lineEndpoint"],
+  rectangle: ["rectangleFirstCorner", "rectangleOppositeCorner"],
+  "center-rectangle": ["rectangleCenter", "rectangleCorner"],
+  circle: ["circleCenter", "circleRim"],
+}
+
+function splinePlacementStep(pending: PendingGeometry | null) {
+  const steps = ["control1", "control2", "end"] as const
+  return pending?.kind === "cubic-bezier" ? steps[pending.controls.length] : "start"
+}
+
+function placementHint(tool: SketchEditorTool, pending: PendingGeometry | null) {
+  return placementHints[tool]?.[pending?.kind === tool ? 1 : 0]
+}
+
+function SketchPlacementInstruction({
   editorTool,
   pending,
+  planeUnavailable,
+  externalCandidate,
 }: {
   editorTool: SketchEditorTool
   pending: PendingGeometry | null
+  planeUnavailable: boolean
+  externalCandidate: ExternalWakeupCandidate | null
 }) {
   const t = useTranslations("app.sketch.viewport")
-  if (editorTool !== "cubic-bezier") return null
-  const steps = ["control1", "control2", "end"] as const
-  const step = pending?.kind === "cubic-bezier" ? steps[pending.controls.length] : "start"
+  if (planeUnavailable || externalCandidate) return null
+  const hint = placementHint(editorTool, pending)
+  if (!hint && editorTool !== "cubic-bezier") return null
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
         SAFE_VIEWPORT_CENTER,
       )}
-      data-sketch-spline-instruction
+      data-sketch-spline-instruction={editorTool === "cubic-bezier" ? true : undefined}
       role="status"
     >
-      {t("splinePlacement", { step })}
+      {hint ? t(hint) : t("splinePlacement", { step: splinePlacementStep(pending) })}
     </div>
   )
 }
@@ -12046,6 +12078,7 @@ function useSketchDrawingCanvas(
     [sketch, solution],
   )
   const viewport = useSketchCanvasViewport(geometry)
+  useSketchWheelZoom(viewport.svgRef, spatial, viewport.setBounds)
   const cameraProjection = useSketchCameraProjection()
   const projectionStore = useSketchProjectionStoreApi()
   useLayoutEffect(() => {
@@ -12385,9 +12418,6 @@ function SketchDrawing({
     setCursor(null)
     setInference(null)
   }
-  const handleWheel = (event: WheelEvent<SVGSVGElement>) => {
-    handleSketchWheel({ bounds, event, setBounds, svg: svgRef.current })
-  }
   const handlePointPointerDown = useCallback(
     (event: PointerEvent<SVGCircleElement>, pointId: SketchEntityId) => {
       setCursor(null)
@@ -12457,7 +12487,6 @@ function SketchDrawing({
           onTransformStart: transform.start,
           onTransformApply: transform.applyExact,
           onTransformCancel: transform.cancel,
-          onWheel: handleWheel,
         }}
         sketch={trimDisplay.sketch}
         state={{
