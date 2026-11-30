@@ -112,6 +112,7 @@ describe("SketchShortcutToolbar", () => {
       "Dimension",
       "Trim",
       "Offset",
+      "Construction geometry",
       "Extrude",
       "Revolve",
     ])

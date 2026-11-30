@@ -13,6 +13,7 @@ import {
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
 import { Field, FieldLabel } from "@vibeshape/ui/components/field"
+import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import {
   CancelIcon,
   CircleAlert,
@@ -593,8 +594,10 @@ function ExternalReferencesSection({
 
   return (
     <section className="grid gap-2 border-t pt-3">
-      <h3 className="text-xs font-medium text-muted-foreground">{copy.externalReferences}</h3>
-      <p className="text-xs leading-4 text-muted-foreground">{copy.externalReferenceDescription}</p>
+      <div className="flex items-center gap-1">
+        <h3 className="text-xs font-medium">{copy.externalReferences}</h3>
+        <FieldHelp label={copy.externalReferences}>{copy.externalReferenceDescription}</FieldHelp>
+      </div>
       {references.length === 0 ? (
         <p className="text-xs text-muted-foreground">{copy.noExternalReferences}</p>
       ) : (

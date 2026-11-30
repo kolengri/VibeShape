@@ -10346,16 +10346,30 @@ function SketchDrawingView({
           state={state}
         />
       )}
-      <Button
-        type="button"
-        size="xs"
-        variant="outline"
-        className={cn("absolute right-3 top-28 z-20 bg-background/90", SAFE_VIEWPORT_RIGHT)}
-        aria-pressed={pointDimensions.showAll}
-        onClick={() => pointDimensions.setShowAll((value) => !value)}
+      <div
+        className={cn(
+          "absolute right-3 top-14 z-20 flex flex-wrap items-center justify-end gap-1 rounded-md border bg-background/90 p-1 shadow-sm",
+          SAFE_VIEWPORT_RIGHT,
+        )}
       >
-        {t("showAllPointDimensions")}
-      </Button>
+        <SketchExternalReferenceToolbar
+          draft={configuration.draft}
+          editorTool={configuration.editorTool}
+          modelCandidateCount={configuration.externalModelCandidates.length}
+          onEditorToolChange={configuration.onEditorToolChange}
+          pierceCandidateCount={configuration.pierceCandidateCount}
+          selectedEntityIds={configuration.selectedEntityIds}
+        />
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          aria-pressed={pointDimensions.showAll}
+          onClick={() => pointDimensions.setShowAll((value) => !value)}
+        >
+          {t("showAllPointDimensions")}
+        </Button>
+      </div>
       <SketchExternalInferenceInstruction candidate={state.externalInferenceCandidate} />
       <SketchUseInstruction editorTool={configuration.editorTool} />
       <SketchMirrorInstruction
@@ -12611,7 +12625,6 @@ function sketchSolvePresentation({
   copy: Readonly<{
     degreesOfFreedom: (count: number) => string
     emptyDraft: string
-    emptyDraftHint: string
     failed: string
     failedStatus: string
     fullyConstrained: string
@@ -12634,11 +12647,8 @@ function sketchSolvePresentation({
   })
   const profile = solution?.profileResult.profiles[0]
   return {
-    degreesOfFreedom: empty
-      ? copy.emptyDraftHint
-      : solution
-        ? copy.degreesOfFreedom(solution.degreesOfFreedom)
-        : null,
+    empty,
+    degreesOfFreedom: !empty && solution ? copy.degreesOfFreedom(solution.degreesOfFreedom) : null,
     profileText: profile
       ? copy.profile(
           formatDisplayArea(profile.area, lengthUnit, formatNumber),
@@ -12654,6 +12664,7 @@ function sketchSolvePresentation({
 type SketchDrawingConfiguration = Readonly<{
   ariaLabel: string
   annotationSolution: SolvedSketchWire | null
+  pierceCandidateCount: number
   construction: boolean
   draft: SketchRecord | null
   externalContextGeometry: readonly ExternalSketchContextGeometry[]
@@ -12727,22 +12738,19 @@ function SketchViewportContent({
 const StableSketchViewportContent = memo(SketchViewportContent)
 
 function SketchSolveOverlay({
-  active,
   contextGeometry,
   contextSketchLabels,
-  degreesOfFreedom,
+  detail,
   profileText,
   status,
 }: {
-  active: boolean
   contextGeometry: readonly ExternalSketchContextGeometry[]
   contextSketchLabels: ReadonlyMap<string, string>
-  degreesOfFreedom: string | null
+  detail: string | null
   profileText: string | null
   status: string | null
 }) {
   const t = useTranslations("app.sketch.viewport")
-  if (!active) return null
   const contextSources = new Map<string, { count: number; label: string }>()
   for (const geometry of contextGeometry) {
     const current = contextSources.get(geometry.sourceSketchId)
@@ -12761,7 +12769,7 @@ function SketchSolveOverlay({
       <span className="font-medium" role="status">
         {status}
       </span>
-      {degreesOfFreedom ? <span className="text-muted-foreground">{degreesOfFreedom}</span> : null}
+      {detail && <span className="text-muted-foreground">{detail}</span>}
       {profileText ? <span className="text-muted-foreground">{profileText}</span> : null}
       {contextSources.size > 0 ? (
         <fieldset className="mt-1 grid gap-1 border-x-0 border-b-0 border-t border-border/70 pt-1.5 text-sketch-reference-context">
@@ -13159,7 +13167,7 @@ function SketchExternalReferenceToolbar({
 }>) {
   if (!draft || modelCandidateCount + pierceCandidateCount === 0) return null
   return (
-    <div className="flex items-center gap-0.5 rounded-md border bg-background/90 p-1 shadow-sm backdrop-blur-sm">
+    <>
       {modelCandidateCount > 0 ? (
         <IntersectionAction
           active={editorTool === "intersection"}
@@ -13173,7 +13181,7 @@ function SketchExternalReferenceToolbar({
           onEditorToolChange={onEditorToolChange}
         />
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -13246,7 +13254,6 @@ function useSketchViewportPresentation(
     copy: {
       degreesOfFreedom: (count) => t("degreesOfFreedom", { count }),
       emptyDraft: t("emptyDraft"),
-      emptyDraftHint: t("emptyDraftHint"),
       failed: t("solveFailed"),
       failedStatus: t("failed"),
       fullyConstrained: t("fullyConstrained"),
@@ -13277,6 +13284,7 @@ function useSketchViewportPresentation(
     drawingLabel: draft === null ? t("solvedDrawing") : t("draftDrawing"),
     editDimensionLabel,
     emptyMessage: t("empty"),
+    emptyDraftHint: t("emptyDraftHint"),
     referenceDimensionLabels,
     selectConstraintLabel,
     selectExternalConstraintLabel,
@@ -13342,6 +13350,7 @@ function useStableSketchDrawingConfiguration(configuration: SketchDrawingConfigu
     onRedo,
     onSelectionChange,
     onUndo,
+    pierceCandidateCount,
     originPlaneVisibility,
     repairReferenceId,
     releasedDragTarget,
@@ -13374,6 +13383,7 @@ function useStableSketchDrawingConfiguration(configuration: SketchDrawingConfigu
       onRedo,
       onSelectionChange,
       onUndo,
+      pierceCandidateCount,
       originPlaneVisibility,
       repairReferenceId,
       releasedDragTarget,
@@ -13467,33 +13477,37 @@ function useSketchViewportSolveModel({
   }
 }
 
-function SketchViewportChrome({
+function SketchViewportStatus({
+  sketch,
   state,
-  actions,
+  presentation,
   spatial,
-  plane,
-}: Readonly<{
+}: {
+  sketch: SketchRecord | null
   state: SketchViewportState
-  actions: SketchViewportActions
+  presentation: ReturnType<typeof useSketchViewportPresentation>
   spatial: boolean
-  plane: SketchRecord["plane"] | null
-}>) {
+}) {
+  const { controller, editorTool, externalContextGeometry } = state
+  const contextSketchLabels = useMemo(
+    () => new Map(controller.report?.snapshot.sketches.map(({ id, label }) => [id, label]) ?? []),
+    [controller.report?.snapshot.sketches],
+  )
+  if (!sketch) return null
   return (
     <>
-      {/* The viewport's view controls own the top-right corner in both sketch modes. */}
-      <div
-        className={cn("absolute right-3 top-14 flex flex-col items-end gap-1", SAFE_VIEWPORT_RIGHT)}
-      >
-        <SketchExternalReferenceToolbar
-          draft={state.draft}
-          editorTool={state.editorTool}
-          modelCandidateCount={state.externalModelCandidates.length}
-          onEditorToolChange={actions.onEditorToolChange}
-          pierceCandidateCount={state.pierceCandidateCount ?? 0}
-          selectedEntityIds={state.selectedEntityIds}
-        />
-      </div>
-      {spatial ? null : <SketchOrientation plane={plane} />}
+      <SketchSolveOverlay
+        contextGeometry={externalContextGeometry}
+        contextSketchLabels={contextSketchLabels}
+        detail={
+          presentation.solve.empty && editorTool === "select"
+            ? presentation.emptyDraftHint
+            : presentation.solve.degreesOfFreedom
+        }
+        profileText={presentation.solve.profileText}
+        status={presentation.solve.statusText}
+      />
+      {spatial ? null : <SketchOrientation plane={sketch.plane} />}
     </>
   )
 }
@@ -13563,6 +13577,7 @@ export function SketchViewport({
   })
   const drawingConfiguration = useStableSketchDrawingConfiguration({
     ariaLabel: presentation.drawingLabel,
+    pierceCandidateCount: state.pierceCandidateCount ?? 0,
     annotationSolution: displaySolution,
     construction,
     draft,
@@ -13591,10 +13606,6 @@ export function SketchViewport({
     repairReferenceId,
     releasedDragTarget,
   })
-  const contextSketchLabels = useMemo(
-    () => new Map(controller.report?.snapshot.sketches.map(({ id, label }) => [id, label]) ?? []),
-    [controller.report?.snapshot.sketches],
-  )
 
   return (
     <SketchOperationLayer enabled={overlay} interactive={interactive}>
@@ -13617,19 +13628,11 @@ export function SketchViewport({
           projectionFrame={state.projectionFrame ?? null}
           spatial={spatial}
         />
-        <SketchSolveOverlay
-          active={activeSketch !== null}
-          contextGeometry={externalContextGeometry}
-          contextSketchLabels={contextSketchLabels}
-          degreesOfFreedom={presentation.solve.degreesOfFreedom}
-          profileText={presentation.solve.profileText}
-          status={presentation.solve.statusText}
-        />
-        <SketchViewportChrome
+        <SketchViewportStatus
+          sketch={activeSketch}
           state={state}
-          actions={actions}
+          presentation={presentation}
           spatial={spatial}
-          plane={activeSketch?.plane ?? null}
         />
       </section>
     </SketchOperationLayer>
