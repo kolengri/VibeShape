@@ -2359,8 +2359,6 @@ function ActiveSketchTaskPanel({
   )
   const supportProblem =
     supportHealth && supportHealth.status !== "resolved" ? supportHealth.status : null
-  const modeDescription =
-    activeSketchTool.kind === "edit-sketch" ? t("editModeDescription") : t("createModeDescription")
   const finish = async () => {
     setMessage(null)
     const save = activeSketchTool.kind === "edit-sketch" ? saveSketchEdits : addSketch
@@ -2410,7 +2408,6 @@ function ActiveSketchTaskPanel({
       <SketchConstraintManagerPopover actions={panelActions} copy={copy} state={panelState} />
       <TaskPanelLayout
         title={draft.label}
-        instruction={modeDescription}
         actions={
           <TaskPanelLifecycleActions
             acceptDisabled={report.mode === "read-only"}
@@ -2422,7 +2419,6 @@ function ActiveSketchTaskPanel({
           />
         }
       >
-        <p className="text-xs font-medium text-primary">{t("modeLabel")}</p>
         <div className="min-w-0">
           <SketchEditorPanel copy={copy} state={panelState} actions={panelActions} />
         </div>

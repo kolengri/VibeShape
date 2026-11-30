@@ -632,6 +632,33 @@ function ModelToolbar({
   )
 }
 
+function SketchToolbarRail({ children }: { children: ReactNode }) {
+  const rail = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState(false)
+  useLayoutEffect(() => {
+    const container = rail.current
+    const controls = row.current
+    if (!container || !controls) return
+    const measure = () => setOverflow(container.scrollWidth > container.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    observer.observe(controls)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div
+      ref={rail}
+      className={cn("min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]", overflow && "pb-4")}
+    >
+      <div ref={row} className="flex w-max items-center gap-1">
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export function CommandToolbar({
   commands,
   tools,
@@ -730,105 +757,98 @@ export function CommandToolbar({
     >
       <nav>
         <NativeEditorCommandBridge commands={commands} />
-        <div
-          className={cn(
-            "flex min-w-0 flex-1 items-center gap-1",
-            sketchMode ? "overflow-x-auto pb-4 [scrollbar-width:thin]" : "overflow-hidden",
-          )}
-        >
-          {sketchMode ? (
-            <>
-              <ToolbarCommandGroup
-                commands={profileFeatureCommands}
-                getDisabledReason={getDisabledReason}
-                getLabel={getLabel}
-                label={t("profileFeaturesLabel")}
-              />
-              <ToolbarSeparator />
-              <ToolbarCommandGroup
-                commands={sketchToolCommands.filter(
-                  ({ descriptor }) => !descriptor.sketchPresentation?.family,
-                )}
-                getDisabledReason={getDisabledReason}
-                getLabel={getLabel}
-                label={t("sketchToolsLabel")}
-              />
-              {sketchGeometryFamilies.map((family) => (
-                <ToolbarCommandFamilyAction
-                  key={family.id}
-                  commands={familyCommands(sketchToolCommands, family.id)}
-                  disabledReason={getDisabledReason}
-                  familyLabel={t(family.labelKey)}
-                  label={getLabel}
-                  lastUsedCommandId={lastUsedFamilyCommands[family.id]}
-                  onCommandSelect={(command) => selectFamilyCommand(family.id, command)}
-                />
-              ))}
-              <ToolbarSeparator />
-              <ToolbarCommandGroup
-                commands={sketchPrecisionCommands.filter(
-                  ({ descriptor }) => !descriptor.sketchPresentation?.family,
-                )}
-                getDisabledReason={getDisabledReason}
-                getLabel={getLabel}
-                label={t("sketchPrecisionLabel")}
-              />
+        {sketchMode ? (
+          <SketchToolbarRail>
+            <ToolbarCommandGroup
+              commands={profileFeatureCommands}
+              getDisabledReason={getDisabledReason}
+              getLabel={getLabel}
+              label={t("profileFeaturesLabel")}
+            />
+            <ToolbarSeparator />
+            <ToolbarCommandGroup
+              commands={sketchToolCommands.filter(
+                ({ descriptor }) => !descriptor.sketchPresentation?.family,
+              )}
+              getDisabledReason={getDisabledReason}
+              getLabel={getLabel}
+              label={t("sketchToolsLabel")}
+            />
+            {sketchGeometryFamilies.map((family) => (
               <ToolbarCommandFamilyAction
-                commands={familyCommands(sketchPrecisionCommands, sketchConstraintFamily.id)}
+                key={family.id}
+                commands={familyCommands(sketchToolCommands, family.id)}
                 disabledReason={getDisabledReason}
-                familyLabel={t(sketchConstraintFamily.labelKey)}
+                familyLabel={t(family.labelKey)}
                 label={getLabel}
-                lastUsedCommandId={lastUsedFamilyCommands[sketchConstraintFamily.id]}
-                onCommandSelect={(command) =>
-                  selectFamilyCommand(sketchConstraintFamily.id, command)
-                }
+                lastUsedCommandId={lastUsedFamilyCommands[family.id]}
+                onCommandSelect={(command) => selectFamilyCommand(family.id, command)}
               />
-              <ToolbarCommandGroup
-                commands={sketchModeCommands}
-                getDisabledReason={getDisabledReason}
-                getLabel={getLabel}
-                label={t("sketchModeLabel")}
-              />
-              <ToolbarSeparator />
+            ))}
+            <ToolbarSeparator />
+            <ToolbarCommandGroup
+              commands={sketchPrecisionCommands.filter(
+                ({ descriptor }) => !descriptor.sketchPresentation?.family,
+              )}
+              getDisabledReason={getDisabledReason}
+              getLabel={getLabel}
+              label={t("sketchPrecisionLabel")}
+            />
+            <ToolbarCommandFamilyAction
+              commands={familyCommands(sketchPrecisionCommands, sketchConstraintFamily.id)}
+              disabledReason={getDisabledReason}
+              familyLabel={t(sketchConstraintFamily.labelKey)}
+              label={getLabel}
+              lastUsedCommandId={lastUsedFamilyCommands[sketchConstraintFamily.id]}
+              onCommandSelect={(command) => selectFamilyCommand(sketchConstraintFamily.id, command)}
+            />
+            <ToolbarCommandGroup
+              commands={sketchModeCommands}
+              getDisabledReason={getDisabledReason}
+              getLabel={getLabel}
+              label={t("sketchModeLabel")}
+            />
+            <ToolbarSeparator />
+            <ToolbarCommandGroup
+              commands={sketchModifyCommands.filter(
+                ({ descriptor }) => descriptor.sketchPresentation?.compactToolbar === "visible",
+              )}
+              getDisabledReason={getDisabledReason}
+              getLabel={getLabel}
+              label={t("sketchModifyLabel")}
+            />
+            <span className="hidden xl:contents">
               <ToolbarCommandGroup
                 commands={sketchModifyCommands.filter(
-                  ({ descriptor }) => descriptor.sketchPresentation?.compactToolbar === "visible",
+                  ({ descriptor }) => descriptor.sketchPresentation?.compactToolbar !== "visible",
                 )}
                 getDisabledReason={getDisabledReason}
                 getLabel={getLabel}
                 label={t("sketchModifyLabel")}
               />
-              <span className="hidden xl:contents">
-                <ToolbarCommandGroup
-                  commands={sketchModifyCommands.filter(
-                    ({ descriptor }) => descriptor.sketchPresentation?.compactToolbar !== "visible",
-                  )}
-                  getDisabledReason={getDisabledReason}
-                  getLabel={getLabel}
-                  label={t("sketchModifyLabel")}
-                />
-              </span>
-              <span className="contents xl:hidden">
-                <ToolbarCommandMenu
-                  commands={sketchModifyCommands.filter(
-                    ({ descriptor }) => descriptor.sketchPresentation?.compactToolbar !== "visible",
-                  )}
-                  getDisabledReason={getDisabledReason}
-                  getLabel={getLabel}
-                  label={t("sketchModifyLabel")}
-                />
-              </span>
-              <ToolbarSeparator />
-              <ToolbarCommandGroup
-                commands={sketchViewCommands}
+            </span>
+            <span className="contents xl:hidden">
+              <ToolbarCommandMenu
+                commands={sketchModifyCommands.filter(
+                  ({ descriptor }) => descriptor.sketchPresentation?.compactToolbar !== "visible",
+                )}
                 getDisabledReason={getDisabledReason}
                 getLabel={getLabel}
-                label={t("sketchViewLabel")}
+                label={t("sketchModifyLabel")}
               />
-              <ToolbarSeparator />
-              <SketchConstraintManagerToolbarSlot />
-            </>
-          ) : (
+            </span>
+            <ToolbarSeparator />
+            <ToolbarCommandGroup
+              commands={sketchViewCommands}
+              getDisabledReason={getDisabledReason}
+              getLabel={getLabel}
+              label={t("sketchViewLabel")}
+            />
+            <ToolbarSeparator />
+            <SketchConstraintManagerToolbarSlot />
+          </SketchToolbarRail>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             <ModelToolbar
               partCommands={modelPartCommands}
               directCommands={modelDirectCommands}
@@ -864,8 +884,8 @@ export function CommandToolbar({
                 },
               ]}
             />
-          )}
-        </div>
+          </div>
+        )}
         {historyCommands.length > 0 ? (
           <div className="flex shrink-0 items-center gap-1">
             <ToolbarCommandGroup

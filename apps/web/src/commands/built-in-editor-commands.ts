@@ -345,7 +345,7 @@ const descriptors: readonly EditorCommandDescriptor[] = [
     labelKey: "createExtrusion",
     shortcut: { key: "e" },
     ownerModuleId: partDesignOwner,
-    sketchPresentation: { shortcutOrder: 9 },
+    sketchPresentation: { shortcutOrder: 10 },
     toolbarGroup: "model-primary",
   },
   {
@@ -355,7 +355,7 @@ const descriptors: readonly EditorCommandDescriptor[] = [
     labelKey: "createRevolve",
     shortcut: { key: "e", modifiers: ["shift"] },
     ownerModuleId: partDesignOwner,
-    sketchPresentation: { shortcutOrder: 10 },
+    sketchPresentation: { shortcutOrder: 11 },
     toolbarGroup: "model-primary",
   },
   {
@@ -798,6 +798,7 @@ const descriptors: readonly EditorCommandDescriptor[] = [
     icon: "construction",
     id: editorCommandIds.sketchConstruction,
     labelKey: "sketchConstruction",
+    sketchPresentation: { shortcutOrder: 9 },
     ownerModuleId: sketchOwner,
     shortcut: { key: "x" },
     toolbarGroup: "sketch-mode",

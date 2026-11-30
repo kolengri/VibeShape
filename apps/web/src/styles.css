@@ -118,8 +118,7 @@
 }
 
 .cad-shell:has(nav[data-sketch-mode="true"]) {
-  /* Keep the native scrollbar below the 32px controls and the toolbar padding. */
-  --command-bar-height: calc(3.5rem + 1px);
+  --command-bar-height: auto;
 }
 
 .cad-shell[data-window-chrome="unified"] {

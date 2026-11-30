@@ -150,3 +150,50 @@ for (const width of [800, 1280]) {
     await expectAssistantBesideToolbar(page, toolbar)
   })
 }
+
+test("reclaims the scrollbar lane when the sketch tools fit after resizing", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "vibeshape.viewer-preferences.v1",
+      JSON.stringify({
+        version: 1,
+        theme: "light",
+        autoHideConsumedSketches: true,
+        preferredExportFormat: "3mf",
+      }),
+    )
+  })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("/")
+  const toolbar = page.getByRole("toolbar", { name: "Model commands" })
+  await toolbar.getByRole("button", { name: "Create sketch", exact: true }).click()
+  await confirmSketchPlane(page, "xy")
+  const rail = toolbar.locator(".overflow-x-auto")
+  await expect(rail).toHaveCSS("padding-bottom", "16px")
+  await page.setViewportSize({ width: 2000, height: 900 })
+  await expect(rail).toHaveCSS("padding-bottom", "0px")
+  const height = (await toolbar.boundingBox())?.height ?? 0
+  expect(height).toBeGreaterThanOrEqual(32)
+  expect(height).toBeLessThanOrEqual(42)
+  await page.keyboard.press("l")
+  await expect(page.getByText("Place the start of the line.", { exact: true })).toBeVisible()
+  await expect(
+    page.getByText("Choose a drawing tool or press S for sketch shortcuts."),
+  ).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath("wide-sketch.png") })
+  await page.keyboard.press("s")
+  await page
+    .getByRole("toolbar", { name: "Sketch shortcuts" })
+    .getByRole("button", { name: "Construction geometry" })
+    .click()
+  await expect(toolbar.getByRole("button", { name: "Construction geometry" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await expect(toolbar.getByRole("button", { name: "Line", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(rail).toHaveCSS("padding-bottom", "16px")
+})

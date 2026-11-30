@@ -105,7 +105,7 @@ The target reference canvas is 1440 × 900 CSS px. The supported authoring minim
 
 Panel sizes are user preferences. Double-clicking a separator restores its default. The thin resize separator has an equivalent keyboard path plus labeled collapse and reset controls that meet the pointer-target baseline. Edge pixels are never the only resize or restore mechanism.
 
-A horizontally scrolling sketch toolbar MUST reserve native scrollbar space below its 32 × 32 px controls. The scrollbar MUST NOT reduce their usable pointer area. The shell row MUST reserve the same toolbar-height value so the extra lane cannot overlap the workspace. AI chat reserves its own region beneath the application bar; the toolbar, History, status bar, and work panels fit beside it.
+A horizontally scrolling sketch toolbar MUST reserve native scrollbar space below its 32 × 32 px controls. The scrollbar MUST NOT reduce their usable pointer area. The shell row follows the toolbar height. When all commands fit, the scrollbar lane collapses. AI chat reserves its own region beneath the application bar; the toolbar, History, status bar, and work panels fit beside it.
 
 Long tool menus (more than six commands) open a bounded searchable picker. Search retains command
 icons, shortcuts, active state, and prerequisite explanations, and invokes the same registered
@@ -588,6 +588,7 @@ History uses compact, named feature icons by default, with equal 4 px padding ab
 - `S` opens a compact, non-modal icon toolbar beside the latest pointer position in the active sketch viewport. If the pointer is unavailable, it opens at the viewport center.
 - The shortcut toolbar is a curated view of the same registered commands used by the main toolbar, command palette, menus, and shortcuts. It does not own command eligibility or execution.
 - Collision-aware placement keeps the complete toolbar inside the visible browser area, including at 200% zoom.
+- Construction in the shortcut toolbar toggles construction geometry while the current drawing tool stays active.
 - Every icon has a distinct command meaning, localized accessible name, pressed or disabled state, and tooltip with the shortcut or unmet precondition.
 - `Escape`, a second `S`, or outside interaction closes this toolbar before the sketch command cancellation hierarchy continues. It never includes a second Finish or Cancel action.
 

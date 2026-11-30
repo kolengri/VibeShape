@@ -21,7 +21,9 @@ export function SketchTextGroups({ draft, disabled }: { draft: SketchRecord; dis
           {t("create")}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t("groupsDescription")}</p>
+      {Boolean(draft.textGroups?.length) && (
+        <p className="text-xs text-muted-foreground">{t("groupsDescription")}</p>
+      )}
       {actions?.error && <Alert>{actions.error}</Alert>}
       {(draft.textGroups ?? []).map((group) => (
         <div

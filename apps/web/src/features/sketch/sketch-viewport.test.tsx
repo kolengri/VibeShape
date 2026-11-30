@@ -4851,7 +4851,8 @@ describe("SketchViewport", () => {
     })
     const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
     expect(screen.getByText("Empty sketch")).toBeTruthy()
-    expect(screen.getByText("Choose a geometry tool from the toolbar to begin.")).toBeTruthy()
+    expect(screen.queryByText("Choose a drawing tool or press S for sketch shortcuts.")).toBeNull()
+    expect(screen.getByText("Place the start of the line.")).toBeTruthy()
     vi.spyOn(drawing, "getBoundingClientRect").mockReturnValue({
       left: 0,
       top: 0,
