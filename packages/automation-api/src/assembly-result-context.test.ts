@@ -60,30 +60,27 @@ function topologyFixture(offset: number, limit: number, total: number) {
   return { operation, result: { ok: true, value } }
 }
 describe("motion sample result authority", () => {
+  const sample = (timeSeconds: number) => ({
+    timeSeconds,
+    occurrences: [
+      {
+        instanceId: id(2),
+        sourceIndex: 0,
+        geometryFrame: { translation: [0, 0, 0], quaternion: [0, 0, 0, 1] },
+      },
+    ],
+  })
+  const request = { revision: 4, studyId: id(8), instanceIds: [id(2)] }
+  const context = { schemaVersion: 1, documentId: id(1), revision: 4, studyId: id(8) }
+
   it("rejects substituted times, occurrences, revision and trace receipts", () => {
     const operation = {
       tool: "sample_assembly_motion_study",
-      arguments: { revision: 4, studyId: id(8), sampleCount: 2, instanceIds: [id(2)] },
+      arguments: { ...request, sampleCount: 2 },
     }
-    const sample = (timeSeconds: number) => ({
-      timeSeconds,
-      occurrences: [
-        {
-          instanceId: id(2),
-          sourceIndex: 0,
-          geometryFrame: { translation: [0, 0, 0], quaternion: [0, 0, 0, 1] },
-        },
-      ],
-    })
     const result = {
       ok: true,
-      value: {
-        schemaVersion: 1,
-        documentId: id(1),
-        revision: 4,
-        studyId: id(8),
-        samples: [sample(0), sample(2)],
-      },
+      value: { ...context, samples: [sample(0), sample(2)] },
     }
     expect(assemblyResultContextMatches(operation, result, id(1))).toBe(true)
     for (const value of [
@@ -95,6 +92,47 @@ describe("motion sample result authority", () => {
       { ...result.value, samples: [sample(0), { ...sample(2), tracePointMm: [0, 0, 0] }] },
     ])
       expect(assemblyResultContextMatches(operation, { ok: true, value }, id(1))).toBe(false)
+  })
+
+  it("rejects uneven times returned for a uniform forward or reverse request", () => {
+    for (const reverse of [false, true]) {
+      const operation = {
+        tool: "sample_assembly_motion_study",
+        arguments: { ...request, sampleCount: 3, reverse },
+      }
+      for (const [middle, valid] of [
+        [1, true],
+        [0.5, false],
+      ] as const) {
+        const times = reverse ? [2, middle, 0] : [0, middle, 2]
+        expect(
+          assemblyResultContextMatches(
+            operation,
+            { ok: true, value: { ...context, samples: times.map(sample) } },
+            id(1),
+          ),
+        ).toBe(valid)
+      }
+    }
+  })
+
+  it("matches the exact explicit times and order, including a nonzero singleton", () => {
+    for (const timesSeconds of [[0.25], [0.25, 1.5]]) {
+      const operation = {
+        tool: "sample_assembly_motion_study",
+        arguments: { ...request, timesSeconds },
+      }
+      const matches = (times: number[]) =>
+        assemblyResultContextMatches(
+          operation,
+          { ok: true, value: { ...context, samples: times.map(sample) } },
+          id(1),
+        )
+      expect(matches(timesSeconds)).toBe(true)
+      expect(matches([0.25, 1.5, 2])).toBe(false)
+      expect(matches(timesSeconds.map((time) => time + Number.EPSILON))).toBe(false)
+      if (timesSeconds.length > 1) expect(matches([...timesSeconds].reverse())).toBe(false)
+    }
   })
 })
 function mismatchedTopologyFixture() {

@@ -64,6 +64,13 @@ export function designRecipeExportResultContextMatches(
 export const printReadinessArgumentsSchema = z
   .object({
     revision: revisionSchema,
+    tensileDirection: z
+      .tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+      .refine(
+        (direction) => direction.some((component) => component !== 0),
+        "Expected a nonzero model-space tensile direction.",
+      )
+      .optional(),
     minimumWallMm: z.number().finite().positive().max(1000).default(0.8),
     overhangAngleDeg: z.number().finite().min(0).max(90).default(45),
     rotationX: z.number().finite().min(-180).max(180),
@@ -71,10 +78,27 @@ export const printReadinessArgumentsSchema = z
     rotationZ: z.number().finite().min(-180).max(180),
   })
   .strict()
+/** Absolute projection onto print Z after the validated model-to-print X and Y rotations. */
+export function tensileAcrossLayersFraction(
+  direction: [number, number, number],
+  settings: { rotationX: number; rotationY: number },
+) {
+  const scale = Math.max(...direction.map(Math.abs))
+  const [x, y, z] = direction
+  const rx = (settings.rotationX * Math.PI) / 180
+  const ry = (settings.rotationY * Math.PI) / 180
+  const normalComponent =
+    -(x / scale) * Math.sin(ry) +
+    ((y / scale) * Math.sin(rx) + (z / scale) * Math.cos(rx)) * Math.cos(ry)
+  return Math.min(1, Math.abs(normalComponent) / Math.hypot(x / scale, y / scale, z / scale))
+}
+
 export const printReadinessViewSchema = z
   .object({
     documentId: documentIdSchema,
     ...printReadinessArgumentsSchema.shape,
+    heightMm: z.number().finite().nonnegative().optional(),
+    tensileAcrossLayersFraction: z.number().finite().min(0).max(1).optional(),
     status: z.enum(["no-findings", "warnings", "unknown"]),
     bodies: z
       .array(
@@ -87,6 +111,7 @@ export const printReadinessViewSchema = z
             overhangTriangles: z.number().int().nonnegative(),
             unknownTriangles: z.number().int().nonnegative(),
             minimumThicknessMm: z.number().finite().nonnegative().nullable(),
+            bedContactAreaMm2: z.number().finite().nonnegative().optional(),
             thinAreaMm2: z.number().finite().nonnegative(),
             overhangAreaMm2: z.number().finite().nonnegative(),
           })
@@ -96,6 +121,12 @@ export const printReadinessViewSchema = z
   })
   .strict()
   .superRefine((view, context) => {
+    if (!matchesTensileEvidence(view)) {
+      context.addIssue({
+        code: "custom",
+        message: "Tensile evidence must agree with the requested direction and print rotation.",
+      })
+    }
     const expected =
       view.bodies.length === 0 ||
       view.bodies.some(
@@ -123,6 +154,18 @@ export const printReadinessViewSchema = z
       })
   })
 
+function matchesTensileEvidence(
+  view: z.infer<typeof printReadinessArgumentsSchema> & {
+    status: string
+    tensileAcrossLayersFraction?: number | undefined
+  },
+) {
+  const score = view.tensileAcrossLayersFraction
+  if (!view.tensileDirection) return score === undefined
+  if (score === undefined) return view.status === "unknown"
+  return Math.abs(score - tensileAcrossLayersFraction(view.tensileDirection, view)) <= 1e-12
+}
+
 /** Both transports check echoed source/thresholds; triangle data remains in the browser. */
 export function printReadinessResultContextMatches(
   operation: unknown,
@@ -146,9 +189,16 @@ export function printReadinessResultContextMatches(
     (parsed.data.projectId !== undefined && view.data.documentId !== parsed.data.projectId)
   )
     return false
+  const direction = parsed.data.arguments.tensileDirection
+  if (
+    direction
+      ? !direction.every((v, i) => v === view.data.tensileDirection?.[i])
+      : view.data.tensileDirection !== undefined
+  )
+    return false
   return (
     Object.keys(parsed.data.arguments) as (keyof z.infer<typeof printReadinessArgumentsSchema>)[]
-  ).every((key) => view.data[key] === parsed.data.arguments[key])
+  ).every((key) => key === "tensileDirection" || view.data[key] === parsed.data.arguments[key])
 }
 
 import {
@@ -1037,6 +1087,14 @@ export function mcpToolInputJsonSchema(name: LocalToolName) {
   return {
     ...z.toJSONSchema(mcpToolInputSchema(name), { reused: "ref", io }),
     type: "object" as const,
+    ...(name === "sample_assembly_motion_study"
+      ? {
+          not: {
+            required: ["timesSeconds"],
+            anyOf: [{ required: ["sampleCount"] }, { required: ["reverse"] }],
+          },
+        }
+      : {}),
   }
 }
 export function parseMcpToolCall(name: string, input: unknown) {

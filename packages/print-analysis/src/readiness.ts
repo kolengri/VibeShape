@@ -14,6 +14,7 @@ export type PrintReadinessBody = {
   unknownTriangles: number
   minimumThicknessMm: number | null
   thinAreaMm2: number
+  bedContactAreaMm2: number
   overhangAreaMm2: number
 }
 export type PrintReadinessResult = PrintReadinessSettings & {
@@ -49,6 +50,7 @@ function emptyBody(mesh: PrintPreparationMesh): PrintReadinessBody {
     unknownTriangles: 0,
     minimumThicknessMm: null,
     thinAreaMm2: 0,
+    bedContactAreaMm2: 0,
     overhangAreaMm2: 0,
   }
 }
@@ -157,7 +159,9 @@ function triangleSampler(
       return
     }
     normal.normalize()
-    if (-normal.z > threshold + 1e-9 && Math.max(a.z, b.z, c.z) > bedZ + epsilon) {
+    const onBed = Math.max(a.z, b.z, c.z) <= bedZ + epsilon
+    if (onBed) result.bedContactAreaMm2 += area * Math.max(0, -normal.z)
+    else if (-normal.z > threshold + 1e-9) {
       result.overhangTriangles.push(t)
       result.overhangAreaMm2 += area
     }

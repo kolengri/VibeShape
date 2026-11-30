@@ -34,6 +34,34 @@ describe("print readiness transport contract", () => {
       }).success,
     ).toBe(false)
   })
+  it("matches the echoed tensile direction by value and rejects a zero direction", () => {
+    const args = { ...argumentsValue, tensileDirection: [1, 0, 0] }
+    const op = { tool: "analyze_print_readiness", arguments: args }
+    expect(
+      localToolInputs.analyze_print_readiness.safeParse({ ...args, tensileDirection: [0, 0, 0] })
+        .success,
+    ).toBe(false)
+    const response = { ...value(), tensileDirection: [1, 0, 0], tensileAcrossLayersFraction: 0 }
+    expect(printReadinessResultContextMatches(op, { ok: true, value: response })).toBe(true)
+    expect(
+      printReadinessResultContextMatches(op, {
+        ok: true,
+        value: { ...response, tensileAcrossLayersFraction: 1 },
+      }),
+    ).toBe(false)
+    expect(
+      printReadinessResultContextMatches(operation(), {
+        ok: true,
+        value: { ...value(), tensileAcrossLayersFraction: 0 },
+      }),
+    ).toBe(false)
+    expect(
+      printReadinessResultContextMatches(op, {
+        ok: true,
+        value: { ...response, tensileDirection: [0, 1, 0] },
+      }),
+    ).toBe(false)
+  })
   it("rejects wrong source, orientation, revision or thresholds on both transports", () => {
     expect(
       printReadinessResultContextMatches(operation(), { ok: true, value: value() }, documentId),

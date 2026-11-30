@@ -78,8 +78,17 @@ export const assemblyToolInputs = {
     .object({
       revision: revisionSchema,
       studyId: assemblyMotionStudyIdSchema,
-      sampleCount: z.number().int().min(2).max(64).default(13),
-      reverse: z.boolean().default(false),
+      sampleCount: z.number().int().min(2).max(64).optional(),
+      reverse: z.boolean().optional(),
+      timesSeconds: z
+        .array(z.number().finite().min(0).max(3600))
+        .min(1)
+        .max(64)
+        .refine(
+          (times) => times.every((time, index) => index === 0 || time > (times[index - 1] ?? 0)),
+          "Motion sample times must be strictly increasing.",
+        )
+        .optional(),
       instanceIds: z.array(assemblyInstanceIdSchema).min(1).max(32),
       trace: z
         .object({
@@ -95,6 +104,11 @@ export const assemblyToolInputs = {
         .optional(),
     })
     .strict()
+    .refine(
+      ({ timesSeconds, sampleCount, reverse }) =>
+        timesSeconds === undefined || (sampleCount === undefined && reverse === undefined),
+      "Explicit motion times cannot be combined with sampleCount or reverse.",
+    )
     .refine(
       ({ instanceIds, trace }) =>
         new Set(instanceIds).size === instanceIds.length &&
@@ -382,7 +396,7 @@ export const assemblyMotionSamplesViewSchema = z
           })
           .strict(),
       )
-      .min(2)
+      .min(1)
       .max(64),
   })
   .strict()

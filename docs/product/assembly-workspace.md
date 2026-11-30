@@ -93,7 +93,11 @@ Playback never commits a pose or changes study keys. The camera stays stable whi
 
 
 Open **Motion studies** in the Assembly toolbar and choose **New study** or a saved study. A new study
-starts with a bounded sweep of the first movable coordinate. Playback and the time scrubber appear
+starts with a bounded sweep of the first movable coordinate. From Drive, **Create study from sweep**
+instead copies the active joint, coordinate and endpoints into a two-second editable draft. Reverse
+swaps the keys. Cancel discards the draft, and Save study retains the motion without applying a pose.
+MCP clients can sample a saved study at 1–64 explicit increasing `timesSeconds` or on the existing
+uniform grid. Playback and the time scrubber appear
 before the track editor; optional playback settings and solved-motion exports use separate disclosures.
 Loop and Playback speed (0.1–10×) remain editable during both joint animation and motion-study
 playback. Speed changes take effect at the next pose interval; disabling Loop finishes the current

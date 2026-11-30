@@ -1,8 +1,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import type { Locator, Page, TestInfo } from "@playwright/test"
 import { unzipSync } from "fflate"
+import { createMcpTestClient } from "../../apps/mcp-server/test/client"
+import { localToolOutputs } from "../../packages/automation-api/src/local-tools"
 import type { AssemblyMotionStudy } from "../../packages/domain/src/assembly-authority"
-import { openApplicationMenuItem } from "./application-menu-support"
+import { enableLocalAi, openApplicationMenuItem } from "./application-menu-support"
 import { createSolids, saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
 
@@ -22,8 +24,8 @@ async function apply(page: Page) {
     { timeout: 60000 },
   )
 }
-async function prepare(page: Page) {
-  await page.goto("/")
+async function prepare(page: Page, origin = "/") {
+  await page.goto(origin)
   await saved(page)
   await createSolids(page)
   await page.getByRole("treeitem", { name: "Part Box 1", exact: true }).click()
@@ -51,6 +53,81 @@ async function prepare(page: Page) {
   await panel(page).getByRole("spinbutton", { name: "Maximum drive", exact: true }).fill("90")
   await apply(page)
 }
+async function expectHingeTrace(
+  local: Awaited<ReturnType<typeof createMcpTestClient>>,
+  revision: number,
+  studyId: string,
+  joint: { parentInstanceId: string; childInstanceId: string },
+) {
+  const times = [0, 0.37, 1, 2]
+  for (const radius of [0, 20]) {
+    const response = await local.callTool({
+      name: "sample_assembly_motion_study",
+      arguments: {
+        revision,
+        studyId,
+        timesSeconds: times,
+        instanceIds: [joint.parentInstanceId, joint.childInstanceId],
+        trace: { instanceId: joint.childInstanceId, sourceIndex: 0, point: [radius, 0, 0] },
+      },
+    })
+    const result = localToolOutputs.sample_assembly_motion_study.parse(
+      response.structuredContent?.result,
+    )
+    if (!result.ok) throw new Error(result.diagnostic.message)
+    expect(result.value.samples.map((sample) => sample.timeSeconds)).toEqual(times)
+    for (const sample of result.value.samples) {
+      const base = sample.occurrences.find(
+        ({ instanceId }) => instanceId === joint.parentInstanceId,
+      )
+      expect(base?.geometryFrame).toEqual({ translation: [0, 0, 0], quaternion: [0, 0, 0, 1] })
+      const angle = (Math.PI * sample.timeSeconds) / 4
+      expect(sample.tracePointMm?.[0]).toBeCloseTo(radius * Math.cos(angle), 6)
+      expect(sample.tracePointMm?.[1]).toBeCloseTo(radius * Math.sin(angle), 6)
+      expect(sample.tracePointMm?.[2]).toBeCloseTo(0, 6)
+    }
+  }
+}
+
+test("turns a joint sweep into an editable study and samples its exact hinge poses through MCP", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120000)
+  const local = await createMcpTestClient(44813 + testInfo.parallelIndex)
+  try {
+    await prepare(page, local.origin)
+    await enableLocalAi(page)
+    const baseline = await savedAssembly(page)
+    const drive = page.getByRole("button", { name: /^Drive .* → / })
+    await drive.click()
+    await panel(page).getByRole("spinbutton", { name: "Sweep start (deg)" }).fill("15")
+    await panel(page).getByRole("spinbutton", { name: "Sweep end (deg)" }).fill("75")
+    await panel(page).getByRole("button", { name: "Create study from sweep" }).click()
+    await panel(page).getByText("Edit keys (2)", { exact: true }).click()
+    const values = panel(page).getByRole("spinbutton", { name: "Value (deg)" })
+    await expect(values.nth(0)).toHaveValue("15")
+    await expect(values.nth(1)).toHaveValue("75")
+    await panel(page).getByRole("button", { name: "Cancel", exact: true }).click()
+    expect((await savedAssembly(page)).revision).toBe(baseline.revision)
+    await drive.click()
+    await panel(page).getByRole("spinbutton", { name: "Sweep start (deg)" }).fill("0")
+    await panel(page).getByRole("spinbutton", { name: "Sweep end (deg)" }).fill("90")
+    await panel(page).getByRole("button", { name: "Create study from sweep" }).click()
+    await panel(page).getByRole("button", { name: "Save study" }).click()
+    await expect(panel(page).getByRole("button", { name: "Save study" })).toHaveCount(0)
+    const saved = await savedAssembly(page)
+    expect(saved.revision).toBe(baseline.revision + 1)
+    expect(saved.assembly.joints).toEqual(baseline.assembly.joints)
+    const study = saved.assembly.motionStudies?.[0]
+    const joint = baseline.assembly.joints[0]
+    if (!study || !joint) throw new Error("Expected a saved hinge and motion study.")
+    expect(study.tracks[0]?.jointId).toBe(joint.id)
+    await expectHingeTrace(local, saved.revision, study.id, joint)
+  } finally {
+    await local.close()
+  }
+})
+
 test("saves keyed motion separately, seeks and samples real poses, exports PNG/JSON/CSV, and restores through Undo and reload", async ({
   page,
 }) => {

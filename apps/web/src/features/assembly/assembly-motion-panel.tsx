@@ -31,6 +31,7 @@ type MotionPanelProps = {
   disabled: boolean
   error: string | null
   onCoordinate: (kind: AssemblyMotionCoordinate["kind"]) => void
+  onCreateStudy: (start: number, end: number) => void
   onClose: () => void
   clearanceConfig: { scope: string; instanceNames: Readonly<Record<string, string>> }
 }
@@ -283,6 +284,7 @@ export function AssemblyMotionPanel({
   error,
   onCoordinate,
   onClose,
+  onCreateStudy,
   clearanceConfig,
 }: MotionPanelProps) {
   const t = useTranslations("app.assembly")
@@ -332,6 +334,28 @@ export function AssemblyMotionPanel({
           disabled={previewLocked}
         />
         <MotionPlayback motion={motion} coordinate={coordinate} input={input} disabled={locked} />
+        <input.form.Subscribe selector={(state) => state.values}>
+          {(values) => {
+            const { start, end } = input.range()
+            const valid =
+              start !== end &&
+              Math.min(start, end) >= coordinate.min &&
+              Math.max(start, end) <= coordinate.max
+            return (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={previewLocked || !valid}
+                onClick={() =>
+                  values.playback.reverse ? onCreateStudy(end, start) : onCreateStudy(start, end)
+                }
+              >
+                {t("motionStudyFromDrive")}
+              </Button>
+            )
+          }}
+        </input.form.Subscribe>
         <AssemblyPlaybackSettings
           form={input.form}
           fields="playback"

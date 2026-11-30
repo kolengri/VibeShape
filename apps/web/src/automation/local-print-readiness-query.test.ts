@@ -136,6 +136,22 @@ describe("committed print readiness adapter", () => {
       },
     })
   })
+  it("compares a plate lying flat and standing upright under the same tensile axis", async () => {
+    const { port, operation } = fixture()
+    for (const [rotationX, height, contact, across] of [
+      [0, 2, 100, 1],
+      [90, 10, 20, 0],
+    ] as const) {
+      const result = await executePrintReadinessQuery(port, id(1), {
+        ...operation,
+        arguments: { ...operation.arguments, rotationX, tensileDirection: [0, 0, 5] },
+      })
+      if (!result.ok) throw new Error(result.diagnostic.message)
+      expect(result.value.heightMm).toBeCloseTo(height)
+      expect(result.value.bodies[0]?.bedContactAreaMm2).toBeCloseTo(contact)
+      expect(result.value.tensileAcrossLayersFraction).toBeCloseTo(across)
+    }
+  })
   it("rejects old revisions, explicit cancellation and a source replaced while pending", async () => {
     const { port, operation, invalidate } = fixture()
     const stale = await executePrintReadinessQuery(port, id(1), {

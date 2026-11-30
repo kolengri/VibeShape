@@ -17,9 +17,12 @@ import {
 import { useEffect, useId, useRef, useState } from "react"
 import { TaskPanelLayout } from "../../components/task-panel-layout"
 import { TaskPanelLifecycleActions } from "../../components/task-panel-lifecycle-actions"
-import { browserAuthoredUuid as browserUuidV7 } from "../../document/authored-document-session"
 import { formNumber, numberFieldValidators } from "./assembly-fields"
-import { assemblyMotionCoordinates, retimeAssemblyMotionStudy } from "./assembly-motion"
+import {
+  assemblyMotionCoordinates,
+  retimeAssemblyMotionStudy,
+  studyFromSweep,
+} from "./assembly-motion"
 import {
   assemblyMotionExportData,
   assemblyMotionExportFailureKey,
@@ -41,24 +44,8 @@ function newStudy(joints: readonly AssemblyJointRecord[]): AssemblyMotionStudy |
     (coordinate.max > coordinate.value
       ? Math.min(coordinate.max, coordinate.value + span)
       : Math.max(coordinate.min, coordinate.value - span))
-  return joint && coordinate
-    ? assemblyMotionStudySchema.parse({
-        schemaVersion: 1,
-        id: browserUuidV7(),
-        name: "Motion study",
-        duration: 2,
-        tracks: [
-          {
-            id: browserUuidV7(),
-            jointId: joint.id,
-            coordinate: coordinate.kind,
-            keys: [
-              { time: 0, value: coordinate.value },
-              { time: 2, value: end },
-            ],
-          },
-        ],
-      })
+  return joint && coordinate && end !== undefined
+    ? studyFromSweep(joint.id, coordinate.kind, coordinate.value, end)
     : null
 }
 
@@ -141,7 +128,7 @@ export function useAssemblyMotionStudySession(view: AssemblyWorkspaceView) {
     setDraftState((previous) =>
       !task && previous.key === sessionKey && previous.study === null
         ? previous
-        : { key: sessionKey, study: task ? (stored ?? newStudy(joints)) : null },
+        : { key: sessionKey, study: task ? (stored ?? task.seed ?? newStudy(joints)) : null },
     )
   }, [sessionKey, stored, task, joints])
   const draft = draftState.key === sessionKey ? draftState.study : null

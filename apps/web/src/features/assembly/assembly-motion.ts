@@ -11,6 +11,33 @@ import {
   assemblyJointRecordSchema,
 } from "@vibeshape/domain/assembly-mates"
 
+import { browserAuthoredUuid } from "../../document/authored-document-session"
+
+export function studyFromSweep(
+  jointId: AssemblyJointRecord["id"],
+  coordinate: AssemblyMotionCoordinate["kind"],
+  start: number,
+  end: number,
+): AssemblyMotionStudy {
+  return {
+    schemaVersion: 1,
+    id: browserAuthoredUuid(),
+    name: "Motion study",
+    duration: 2,
+    tracks: [
+      {
+        id: browserAuthoredUuid(),
+        jointId,
+        coordinate,
+        keys: [
+          { time: 0, value: start },
+          { time: 2, value: end },
+        ],
+      },
+    ],
+  }
+}
+
 export type AssemblyMotionCoordinate = {
   kind: "angle" | "translation"
   value: number
