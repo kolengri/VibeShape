@@ -139,7 +139,9 @@ export function SketchShortcutToolbar({
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           const returnTarget = returnFocusRef.current
-          if (returnTarget?.isConnected) returnTarget.focus()
+          if (returnTarget?.isConnected && document.activeElement === document.body) {
+            returnTarget.focus()
+          }
         }}
         onEscapeKeyDown={(event) => {
           event.preventDefault()
