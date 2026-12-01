@@ -591,6 +591,7 @@ History uses compact, named feature icons by default, with equal 4 px padding ab
 - Construction in the shortcut toolbar toggles construction geometry while the current drawing tool stays active.
 - Every icon has a distinct command meaning, localized accessible name, pressed or disabled state, and tooltip with the shortcut or unmet precondition.
 - `Escape`, a second `S`, or outside interaction closes this toolbar before the sketch command cancellation hierarchy continues. It never includes a second Finish or Cancel action.
+- Closing the toolbar restores focus to the invoking control unless another control has already received focus.
 
 ## Dialogs, Popovers, Tooltips, and Sheets
 

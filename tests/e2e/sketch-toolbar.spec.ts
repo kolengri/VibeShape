@@ -197,3 +197,27 @@ test("reclaims the scrollbar lane when the sketch tools fit after resizing", asy
   await page.setViewportSize({ width: 1024, height: 768 })
   await expect(rail).toHaveCSS("padding-bottom", "16px")
 })
+
+test("keeps focus in model search when it dismisses sketch shortcuts", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/")
+  const toolbar = page.getByRole("toolbar", { name: "Model commands" })
+  await toolbar.getByRole("button", { name: "Create sketch", exact: true }).click()
+  await confirmSketchPlane(page, "xy")
+
+  const line = toolbar.getByRole("button", { name: "Line", exact: true })
+  const shortcuts = page.getByRole("toolbar", { name: "Sketch shortcuts" })
+  await line.press("s")
+  await expect(shortcuts).toBeVisible()
+  const search = page.getByRole("searchbox", { name: "Search model" })
+  await search.click()
+  await expect(shortcuts).toHaveCount(0)
+  await page.keyboard.type("sketch")
+  await expect(search).toHaveValue("sketch")
+  await expect(search).toBeFocused()
+
+  await line.press("s")
+  await expect(shortcuts).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(line).toBeFocused()
+})
