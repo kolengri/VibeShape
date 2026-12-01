@@ -1,6 +1,7 @@
 import { documentNameInputSchema } from "@vibeshape/domain/document"
 import { useTranslations } from "@vibeshape/i18n"
 import { type ComponentProps, useState } from "react"
+import { ProjectNameSuggestion } from "../assistant/project-name-suggestion"
 import {
   SemanticRenameDialog,
   type SemanticRenameDialogCopy,
@@ -18,6 +19,23 @@ export function projectRenameAvailable(controller: DocumentControllerState) {
     controller.saveStatus !== "saving" &&
     !getProjectActionBlock()
   )
+}
+
+function untitledProject(
+  controller: DocumentControllerState,
+  defaultName: string,
+  enabled: boolean,
+) {
+  const report = controller.report
+  if (
+    !enabled ||
+    controller.status !== "ready" ||
+    controller.saveStatus !== "saved" ||
+    report?.mode !== "read-write" ||
+    report.snapshot.name !== defaultName
+  )
+    return null
+  return report.snapshot
 }
 
 export function DocumentRenameDialog({
@@ -38,10 +56,13 @@ export function DocumentRenameDialog({
   onCloseAutoFocus?: ComponentProps<typeof SemanticRenameDialog>["onCloseAutoFocus"]
 }) {
   const t = useTranslations("app.projectRename")
+  const appBar = useTranslations("app.shell.applicationBar")
   const [localOpen, setLocalOpen] = useState(false)
   const report = controller.report
   const currentName = report?.snapshot.name ?? t("title")
   const writable = controller.status === "ready" && report?.mode === "read-write"
+  const open = controlledOpen ?? localOpen
+  const candidate = untitledProject(controller, appBar("untitledProject"), open && !disabled)
   const copy: SemanticRenameDialogCopy = {
     cancel: t("cancel"),
     closeLabel: t("closeLabel"),
@@ -58,19 +79,32 @@ export function DocumentRenameDialog({
 
   return (
     <SemanticRenameDialog
+      formKey={JSON.stringify([report?.snapshot.id, currentName])}
       copy={copy}
+      renderNameSuggestion={
+        candidate
+          ? (accept) => (
+              <ProjectNameSuggestion
+                key={candidate.revision}
+                snapshot={candidate}
+                authority={controller.authoredSnapshot}
+                onSuggest={accept}
+              />
+            )
+          : undefined
+      }
       currentName={currentName}
       disabled={disabled || !writable}
       disabledTooltip={t("readOnly")}
       nameSchema={documentNameInputSchema}
-      open={controlledOpen ?? localOpen}
+      open={open}
       showTrigger={showTrigger}
       triggerLabel={report ? t("trigger", { name: currentName }) : t("tooltip")}
       triggerTooltip={t("tooltip")}
       onOpenChange={onOpenChange ?? setLocalOpen}
       onCloseAutoFocus={onCloseAutoFocus}
       onRename={(name) => renameActiveProject(report?.snapshot.revision ?? 0, name)}
-      {...(onRenamed ? { onRenamed } : {})}
+      onRenamed={onRenamed}
     />
   )
 }

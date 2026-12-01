@@ -1,5 +1,7 @@
 import type { AssistantAgent } from "@vibeshape/automation-api/assistant"
-import { assistantAgentPresets } from "@vibeshape/automation-api/assistant-agents"
+import { apiPresets, assistantAgentPresets } from "@vibeshape/automation-api/assistant-agents"
+
+export { apiPresets }
 
 export const agentPresets = assistantAgentPresets
 
@@ -13,12 +15,6 @@ export function agentPresetId(agent: AssistantAgent) {
     )?.id ?? (agent.command ? "custom" : "choose")
   )
 }
-
-export const apiPresets = [
-  { id: "ollama", endpoint: "http://localhost:11434/v1/chat/completions" },
-  { id: "lmstudio", endpoint: "http://localhost:1234/v1/chat/completions" },
-  { id: "openai", endpoint: "https://api.openai.com/v1/chat/completions" },
-] as const
 
 export function apiPresetId(endpoint: string) {
   return (

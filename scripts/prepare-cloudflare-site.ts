@@ -9,6 +9,7 @@ import {
 } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { z } from "zod"
+import { editorApiConnectionPolicy } from "../packages/automation-api/src/assistant-agents"
 import {
   assertDistributionPath,
   type DistributionManifest,
@@ -106,28 +107,31 @@ function copyVerifiedWeb(source: string, site: string, manifest: DistributionMan
 }
 
 function remoteEditorHeaders(headers: string, remoteMcpUrl: string | undefined) {
-  if (!remoteMcpUrl) return headers
   const configured = z
     .url()
     .regex(
       /^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\/mcp$/,
       "The remote MCP endpoint must be an HTTPS /mcp URL on a DNS hostname.",
     )
+    .optional()
     .parse(remoteMcpUrl)
-  const endpoint = new URL(configured)
+  const endpoint = configured ? new URL(configured) : null
   const sections = headers.split("\n\n")
   return sections
     .map((section) => {
       if (!["/", "/index", "/index.html"].includes(section.split("\n")[0] ?? "")) return section
-      return section
-        .replace(
-          "script-src 'self' 'wasm-unsafe-eval'",
-          "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
-        )
-        .replace(
-          "connect-src 'self'",
-          `connect-src 'self' ${endpoint.origin} wss://${endpoint.host}; frame-src 'self' https://challenges.cloudflare.com`,
-        )
+      if (!endpoint) return editorApiConnectionPolicy(section)
+      return editorApiConnectionPolicy(
+        section
+          .replace(
+            "script-src 'self' 'wasm-unsafe-eval'",
+            "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+          )
+          .replace(
+            "connect-src 'self'",
+            `connect-src 'self' ${endpoint.origin} wss://${endpoint.host}; frame-src 'self' https://challenges.cloudflare.com`,
+          ),
+      )
     })
     .join("\n\n")
 }

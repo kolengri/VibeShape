@@ -6,7 +6,6 @@ import {
   type DocumentMigrationDiagnostic,
   type DocumentSnapshot,
   type DocumentSnapshotV1,
-  documentEventSchema,
   documentIdSchema,
   documentSnapshotSchema,
   type MigrationProvenance,
@@ -15,6 +14,7 @@ import {
   sessionIdSchema,
 } from "@vibeshape/domain"
 import { z } from "zod"
+import { validLegacyEvent } from "./authority-records"
 import type { VibeShapeDatabase } from "./database"
 import {
   classifyPersistenceError,
@@ -427,24 +427,8 @@ function snapshotMetadataMatches(record: SnapshotRecord, snapshot: DocumentSnaps
   return [snapshot.id === record.documentId, snapshot.revision === record.revision].every(Boolean)
 }
 
-function eventMetadataMatches(record: EventRecord, event: DocumentEvent) {
-  return [
-    event.documentId === record.documentId,
-    event.revision === record.revision,
-    event.commandId === record.commandId,
-  ].every(Boolean)
-}
-
-async function validStoredEvent(record: EventRecord) {
-  const parsedRecord = eventRecordSchema.safeParse(record)
-  if (!parsedRecord.success) return null
-  const event = await parseStoredRecordPayload(parsedRecord.data, documentEventSchema)
-  if (!event) return null
-  return eventMetadataMatches(parsedRecord.data, event) ? event : null
-}
-
 async function replayStoredEvent(snapshot: DocumentSnapshot | null, record: EventRecord) {
-  const event = await validStoredEvent(record)
+  const event = await validLegacyEvent(record)
   if (!event) return null
   const reduced = reduceDocumentEvent(snapshot, event)
   return reduced.ok ? reduced.snapshot : null
@@ -533,7 +517,7 @@ async function completeStoredEventPrefix(
     const record = records[revision - 1]
     if (!record || record.revision !== revision)
       return { events: null, unavailableRecords: [`event:${revision}`] } as const
-    const event = await validStoredEvent(record)
+    const event = await validLegacyEvent(record)
     if (!event) return { events: null, unavailableRecords: [`event:${revision}`] } as const
     events.push(event)
   }
@@ -806,7 +790,7 @@ export class LocalDocumentRepository {
       }
       const events: DocumentEvent[] = []
       for (const record of eventRecords) {
-        const event = await validStoredEvent(record)
+        const event = await validLegacyEvent(record)
         if (!event) {
           throw persistenceInvariantError(
             "corrupt-history",
