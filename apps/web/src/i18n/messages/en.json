@@ -219,8 +219,9 @@
         }
       },
       "open": {
-        "dropTitle": "Drop a .vshape project",
-        "dropDescription": "Verify the file and open a new editable copy. Existing local projects and the original file stay unchanged.",
+        "chooseFile": "Choose .vshape file",
+        "dropDescription": "Or drop a .vshape file here.",
+        "compactDropDescription": "Drop a .vshape file to open a new editable copy.",
         "invalidFile": "Choose one .vshape project file.",
         "title": "Open project (.vshape)",
         "description": "Verify the file and open a new editable copy. Existing local projects and the original file stay unchanged.",
@@ -2140,6 +2141,8 @@
         "ariaLabel": "3D viewport",
         "clearSelection": "Clear selection",
         "empty": "Create a feature to display its rebuilt geometry.",
+        "emptyModel": "Start with {sketch} or {box}.",
+        "emptyModelCompact": "Open {menu} and choose {sketch} or {box}.",
         "edgePreparationFailed": "Model outlines could not be prepared. Surfaces and selection remain available.",
         "fit": "Fit view",
         "standardViews": "Standard views",
