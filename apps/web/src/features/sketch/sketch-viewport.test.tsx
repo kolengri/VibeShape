@@ -952,6 +952,168 @@ describe("SketchViewport", () => {
     )
   })
 
+  it.each([
+    ["center-rectangle", [{ x: 8, y: 6 }]],
+    [
+      "centered-aligned-rectangle",
+      [
+        { x: 8, y: 0 },
+        { x: 8, y: 6 },
+      ],
+    ],
+    ["midpoint-line", [{ x: 8, y: 0 }]],
+    [
+      "centered-slot",
+      [
+        { x: 8, y: 0 },
+        { x: 8, y: 3 },
+      ],
+    ],
+    [
+      "arc",
+      [
+        { x: 8, y: 0 },
+        { x: 0, y: 6 },
+      ],
+    ],
+    [
+      "ellipse",
+      [
+        { x: 8, y: 0 },
+        { x: 0, y: 6 },
+      ],
+    ],
+    [
+      "elliptical-arc",
+      [
+        { x: 8, y: 0 },
+        { x: 4, y: 4 },
+        { x: -8, y: 0 },
+      ],
+    ],
+    [
+      "circumscribed-polygon",
+      [
+        { x: 8, y: 0 },
+        { x: 4, y: 6 },
+      ],
+    ],
+    [
+      "inscribed-polygon",
+      [
+        { x: 8, y: 0 },
+        { x: 4, y: 6 },
+      ],
+    ],
+  ] as const)("fixes the first-click center of %s to the sketch origin", (editorTool, clicks) => {
+    const empty = { ...sketch, entities: [], constraints: [] }
+    const onDraftChange = vi.fn()
+    renderViewport({
+      draft: empty,
+      sketch: empty,
+      editorTool,
+      onDraftChange,
+      solveSketch: vi.fn(() => new Promise<ActiveSketchSolveResult>(() => undefined)),
+    })
+    const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
+    mockDrawingRectangle(drawing)
+    const center = clientPointForSketch(drawing, { x: 0.2, y: -0.2 })
+    fireEvent.pointerMove(drawing, { ...center, shiftKey: true })
+    expect(document.querySelector('[data-sketch-inference="coincident"]')).toBeNull()
+    fireEvent.pointerMove(drawing, center)
+    expect(document.querySelector('[data-sketch-inference="coincident"]')).toBeTruthy()
+    fireEvent.pointerDown(drawing, center)
+    for (const click of clicks) {
+      expect(onDraftChange).not.toHaveBeenCalled()
+      fireEvent.pointerDown(drawing, clientPointForSketch(drawing, click))
+    }
+    expect(onDraftChange).toHaveBeenCalledTimes(1)
+    const next: SketchRecord = onDraftChange.mock.calls[0]?.[0]
+    const fixed = next.constraints.filter((constraint) => constraint.type === "fixed")
+    expect(fixed).toHaveLength(1)
+    expect(requiredSketchEntity(next, "point", fixed[0]?.pointId)).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it.each([true, false])(
+    "retains both rectangle corner snaps with origin first %s",
+    async (originFirst) => {
+      const fixture = lineSketchFixture("b301", [{ start: { x: 0, y: 8 }, end: { x: 20, y: 16 } }])
+      const endpointId = requiredSketchEntity(fixture, "line").startPointId
+      const onDraftChange = vi.fn()
+      renderViewport({
+        draft: fixture,
+        sketch: fixture,
+        editorTool: "rectangle",
+        onDraftChange,
+        solveSketch: vi.fn(async () => solveResult(new Map([[endpointId, { x: 12, y: 8 }]]))),
+      })
+      const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
+      mockDrawingRectangle(drawing)
+      const marker = drawing.querySelector(`circle[data-sketch-entity-id="${endpointId}"]`)
+      if (!marker) throw new Error("Missing endpoint marker.")
+      await waitFor(() => expect(marker.getAttribute("cx")).toBe("12"))
+      const origin = { x: 0.2, y: -0.2 }
+      const endpoint = { x: 12.2, y: 8.2 }
+      for (const pick of originFirst ? [origin, endpoint] : [endpoint, origin]) {
+        fireEvent.pointerDown(
+          pick === endpoint ? marker : drawing,
+          clientPointForSketch(drawing, pick),
+        )
+      }
+      expect(onDraftChange).toHaveBeenCalledTimes(1)
+      const draft: SketchRecord = onDraftChange.mock.calls[0]?.[0]
+      const fixed = draft.constraints.find((c) => c.type === "fixed")
+      const coincident = draft.constraints.find((c) => c.type === "coincident")
+      if (!fixed || !coincident) throw new Error("Both rectangle corners must retain their snaps.")
+      expect(requiredSketchEntity(draft, "point", fixed.pointId)).toMatchObject({ x: 0, y: 0 })
+      expect(requiredSketchEntity(draft, "point", coincident.firstPointId)).toMatchObject({
+        x: 12,
+        y: 8,
+      })
+      expect(coincident.secondPointId).toBe(requiredSketchEntity(fixture, "line").startPointId)
+    },
+  )
+
+  it.each([
+    [false, 0.9, 1],
+    [true, 0.9, 0.9],
+    [false, 0.2, 0],
+  ] as const)(
+    "resolves a center pick on an overlapping point marker with Shift %s at x=%s",
+    (shiftKey, cursorX, expectedX) => {
+      const fixture = lineSketchFixture("b301", [{ start: { x: 1, y: 0 }, end: { x: 20, y: 16 } }])
+      const onDraftChange = vi.fn()
+      renderViewport({
+        draft: fixture,
+        sketch: fixture,
+        editorTool: "center-rectangle",
+        onDraftChange,
+        solveSketch: vi.fn(() => new Promise<ActiveSketchSolveResult>(() => undefined)),
+      })
+      const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
+      mockDrawingRectangle(drawing)
+      const endpoint = requiredSketchEntity(fixture, "line").startPointId
+      const marker = drawing.querySelector(`circle[data-sketch-entity-id="${endpoint}"]`)
+      if (!marker) throw new Error("The authored endpoint must have a hit target.")
+      fireEvent.pointerDown(marker, {
+        ...clientPointForSketch(drawing, { x: cursorX, y: 0 }),
+        shiftKey,
+      })
+      fireEvent.pointerDown(drawing, clientPointForSketch(drawing, { x: 24, y: 20 }))
+      expect(onDraftChange).toHaveBeenCalledTimes(1)
+      const next: SketchRecord = onDraftChange.mock.calls[0]?.[0]
+      const spoke = sketchEntitiesOfType(next, "line").find((line) => line.construction)
+      if (!spoke) throw new Error("The center rectangle must have construction spokes.")
+      const center = requiredSketchEntity(next, "point", spoke.startPointId)
+      expect(center.id === endpoint).toBe(expectedX === 1)
+      expect(center.x).toBeCloseTo(expectedX)
+      expect(center.y).toBeCloseTo(0)
+      expect(next.constraints.filter((c) => c.type === "fixed")).toHaveLength(
+        expectedX === 0 ? 1 : 0,
+      )
+    },
+  )
+
   it("anchors a dragged circle center to the origin in one draft edit", async () => {
     const fixture = appendSketchCircle(
       { ...sketch, entities: [], constraints: [] },
@@ -5080,7 +5242,10 @@ describe("SketchViewport", () => {
     expect(draft.entities).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "point", construction: true })]),
     )
-    expect(draft.constraints).toEqual([expect.objectContaining({ type: "midpoint" })])
+    expect(draft.constraints).toEqual([
+      expect.objectContaining({ type: "midpoint" }),
+      expect.objectContaining({ type: "fixed" }),
+    ])
     view.rerender(
       viewportElement({
         draft,
@@ -5214,7 +5379,7 @@ describe("SketchViewport", () => {
     const draft = onDraftChange.mock.calls[0]?.[0]
     expect(draft.entities.filter(({ type }: { type: string }) => type === "point")).toHaveLength(5)
     expect(draft.entities.filter(({ type }: { type: string }) => type === "line")).toHaveLength(8)
-    expect(draft.constraints).toHaveLength(6)
+    expect(draft.constraints).toHaveLength(7)
     view.rerender(
       viewportElement({
         draft,
@@ -5479,6 +5644,7 @@ describe("SketchViewport", () => {
       "midpoint",
       "midpoint",
       "midpoint",
+      "fixed",
     ])
     view.rerender(
       viewportElement({
@@ -5620,6 +5786,7 @@ describe("SketchViewport", () => {
       "tangent",
       "tangent",
       "tangent",
+      "fixed",
     ])
     view.rerender(
       viewportElement({
@@ -6305,7 +6472,9 @@ describe("SketchViewport", () => {
     const draft = onDraftChange.mock.calls[0]?.[0] as SketchRecord
     const ellipse = requiredSketchEntity(draft, "ellipse")
     expect(sketchEntitiesOfType(draft, "point")).toHaveLength(3)
-    expect(draft.constraints).toHaveLength(0)
+    expect(draft.constraints).toEqual([
+      expect.objectContaining({ type: "fixed", pointId: ellipse.centerPointId }),
+    ])
     const center = requiredSketchEntity(draft, "point", ellipse.centerPointId)
     const primary = requiredSketchEntity(draft, "point", ellipse.primaryAxisPointId)
     const secondary = requiredSketchEntity(draft, "point", ellipse.secondaryAxisPointId)
@@ -6448,7 +6617,9 @@ describe("SketchViewport", () => {
     const placed = sketchRecordSchema.parse(onDraftChange.mock.calls[0]?.[0])
     const ellipticalArc = requiredSketchEntity(placed, "elliptical-arc")
     expect(sketchEntitiesOfType(placed, "point")).toHaveLength(5)
-    expect(placed.constraints).toHaveLength(0)
+    expect(placed.constraints).toEqual([
+      expect.objectContaining({ type: "fixed", pointId: ellipticalArc.centerPointId }),
+    ])
     view.rerender(
       viewportElement({
         draft: placed,
