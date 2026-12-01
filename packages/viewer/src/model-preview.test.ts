@@ -82,6 +82,7 @@ function browserStub(sizes = [1_000], webglAvailable = true, holdEncoding = fals
     stroke: vi.fn(),
   }
   let encodingCount = 0
+  const nextSize = () => sizes[Math.min(encodingCount++, sizes.length - 1)] ?? 1_000
   const pendingEncodings: (() => void)[] = []
   vi.stubGlobal("document", {
     createElement: () => {
@@ -96,16 +97,21 @@ function browserStub(sizes = [1_000], webglAvailable = true, holdEncoding = fals
               : null,
         toBlob: (callback: BlobCallback) => {
           encodedWidths.push(canvas.width)
-          const size = sizes[Math.min(encodingCount++, sizes.length - 1)] ?? 1_000
-          const finish = () => callback(new Blob([new Uint8Array(size)], { type: "image/png" }))
+          const size = nextSize()
+          const finish = () =>
+            callback(new Blob([new Uint8Array(size).fill(0x89)], { type: "image/png" }))
           if (holdEncoding) pendingEncodings.push(finish)
           else queueMicrotask(finish)
+        },
+        toDataURL: () => {
+          encodedWidths.push(canvas.width)
+          return `data:image/png;base64,${btoa("\x89".repeat(nextSize()))}`
         },
       })
       return canvas
     },
   })
-  return { labels, encodedWidths, pendingEncodings }
+  return { labels, encodedWidths, pendingEncodings, drawImage: context.drawImage }
 }
 
 beforeEach(() => {
@@ -414,11 +420,9 @@ describe("project thumbnail", () => {
     pendingEncodings.shift()?.()
     await expect(explicit).resolves.toMatchObject({ views: ["front"] })
     await expect(obsolete).resolves.toBeNull()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await expect(latest).resolves.toMatchObject({ mediaType: "image/png" })
     expect(rendererState.instances).toHaveLength(2)
     expect(rendererState.draws.at(-1)?.indexLengths).toEqual([6])
-    pendingEncodings.shift()?.()
-    await expect(latest).resolves.toMatchObject({ mediaType: "image/png" })
     expect(rendererState.previousDisposed).toEqual([true, true])
     for (const renderer of rendererState.instances) {
       expect(renderer.dispose).toHaveBeenCalledTimes(1)
@@ -427,22 +431,27 @@ describe("project thumbnail", () => {
   })
 
   it("discards an in-flight thumbnail after cancellation while disposing resources and releasing the queue", async () => {
-    const { pendingEncodings } = browserStub([1_000], true, true)
+    const { drawImage } = browserStub()
     const abort = new AbortController()
+    drawImage.mockImplementationOnce(() => queueMicrotask(() => abort.abort()))
     const obsolete = renderProjectThumbnail([triangle], { signal: abort.signal })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(rendererState.instances).toHaveLength(1)
-    abort.abort()
     const latest = renderProjectThumbnail([triangle])
-    pendingEncodings.shift()?.()
     await expect(obsolete).resolves.toBeNull()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await expect(latest).resolves.toMatchObject({ mediaType: "image/png" })
     expect(rendererState.instances[0]?.dispose).toHaveBeenCalledTimes(1)
     expect(rendererState.instances[0]?.forceContextLoss).toHaveBeenCalledTimes(1)
     expect(rendererState.instances).toHaveLength(2)
-    pendingEncodings.shift()?.()
-    await expect(latest).resolves.toMatchObject({ mediaType: "image/png" })
+    expect(rendererState.previousDisposed).toEqual([true, true])
     expect(rendererState.instances[1]?.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it("returns encoded bytes even when navigation makes document-backed Blob reads unavailable", async () => {
+    browserStub([2])
+    vi.spyOn(Blob.prototype, "arrayBuffer").mockRejectedValue(
+      new DOMException("Cannot load blob", "SecurityError"),
+    )
+    const thumbnail = await renderProjectThumbnail([triangle])
+    expect(thumbnail?.bytes).toEqual(new Uint8Array([0x89, 0x89]))
   })
 
   it("renders all dense surface triangles in one unlabeled isometric image and releases resources", async () => {
@@ -479,8 +488,9 @@ describe("project thumbnail", () => {
   })
 
   it("releases the shared rendering queue after oversized images and context loss", async () => {
-    browserStub([131_073, 1_000])
+    browserStub([131_073, 131_072, 1_000])
     await expect(renderProjectThumbnail([triangle])).rejects.toThrow("128 KiB")
+    expect((await renderProjectThumbnail([triangle]))?.bytes.byteLength).toBe(131_072)
     rendererState.loseDuringRender = true
     await expect(renderProjectThumbnail([triangle])).rejects.toThrow("context was lost")
     await expect(renderModelPreview([triangle], { views: ["front"] })).resolves.toMatchObject({

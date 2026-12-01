@@ -432,6 +432,18 @@ function encodePng(canvas: HTMLCanvasElement): Promise<Blob> {
   })
 }
 
+function thumbnailPngBytes(canvas: HTMLCanvasElement) {
+  // WebKit reads Blobs through document-owned URLs that can become inaccessible on reload.
+  const png = canvas.toDataURL("image/png")
+  const prefix = "data:image/png;base64,"
+  if (!png.startsWith(prefix)) throw previewError("PNG encoding failed.")
+  const binary = atob(png.slice(prefix.length))
+  if (binary.length > 128 * 1_024) throw previewError("the project thumbnail exceeds 128 KiB.")
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
 async function pngBase64(blob: Blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ""
@@ -516,7 +528,7 @@ async function withPreviewRenderer<T>(
     output: HTMLCanvasElement,
     context: CanvasRenderingContext2D,
     assertContext: () => void,
-  ) => Promise<T>,
+  ) => T | Promise<T>,
 ): Promise<T> {
   if (typeof document === "undefined") throw previewError("a browser with WebGL2 is required.")
   const canvas = document.createElement("canvas")
@@ -597,22 +609,22 @@ export async function renderProjectThumbnail(
   return enqueuePreview(async () => {
     if (signal?.aborted) return null
     const request = prepared ?? snapshotRequest(meshes, { views: ["isometric"] })
-    return withPreviewRenderer(request, async (renderer, scene, output, context, assertContext) => {
-      output.width = 240
-      output.height = 160
-      renderer.setSize(output.width, output.height, false)
-      assertContext()
-      renderer.render(scene, previewCamera("isometric", request, output.width / output.height))
-      assertContext()
-      context.drawImage(renderer.domElement, 0, 0)
-      const png = await encodePng(output)
-      assertContext()
-      if (signal?.aborted) return null
-      if (png.size > 128 * 1_024) throw previewError("the project thumbnail exceeds 128 KiB.")
-      const bytes = new Uint8Array(await png.arrayBuffer())
-      assertContext()
-      if (signal?.aborted) return null
-      return { mediaType: "image/png", bytes }
-    })
+    const bytes = await withPreviewRenderer(
+      request,
+      (renderer, scene, output, context, assertContext) => {
+        output.width = 240
+        output.height = 160
+        renderer.setSize(output.width, output.height, false)
+        assertContext()
+        renderer.render(scene, previewCamera("isometric", request, output.width / output.height))
+        assertContext()
+        context.drawImage(renderer.domElement, 0, 0)
+        const bytes = thumbnailPngBytes(output)
+        assertContext()
+        return bytes
+      },
+    )
+    if (signal?.aborted) return null
+    return { mediaType: "image/png", bytes }
   })
 }
