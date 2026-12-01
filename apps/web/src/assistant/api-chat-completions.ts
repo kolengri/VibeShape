@@ -58,15 +58,15 @@ export type ApiWireMessage = Readonly<{
 export function apiCompletionBody(
   configuration: ApiConfiguration,
   messages: readonly ApiWireMessage[],
+  textOnly = false,
 ) {
   return boundedApiJson(
     {
       model: configuration.model,
       messages,
-      tools: apiProviderTools,
-      parallel_tool_calls: false,
-      stream: configuration.stream,
-      max_completion_tokens: 4096,
+      ...(textOnly ? {} : { tools: apiProviderTools, parallel_tool_calls: false }),
+      stream: textOnly ? false : configuration.stream,
+      max_completion_tokens: textOnly ? 512 : 4096,
     },
     768 * 1024,
     "context-limit",
@@ -205,10 +205,16 @@ async function readStreamCompletion(
   return collector.finish()
 }
 
+function isTextAnswer(choice: z.infer<typeof completionSchema>["choices"][number]) {
+  // finish() rejects tool calls on a stopped response.
+  return choice.finish_reason === "stop" && !choice.message.refusal
+}
+
 async function readJsonCompletion(
   response: Response,
   signal: AbortSignal,
   onText: (text: string) => void,
+  textOnly: boolean,
 ) {
   let text = ""
   await readApiBody(response, signal, (chunk) => {
@@ -216,11 +222,12 @@ async function readJsonCompletion(
   })
   const value = parseApiJson(text)
   const parsed = completionSchema.safeParse(value)
-  const choice = parsed.success ? parsed.data.choices[0] : undefined
+  const choice = parsed.data?.choices[0]
   if (!choice) throw new ApiAssistantError("invalid-response")
+  if (textOnly && !isTextAnswer(choice)) throw new ApiAssistantError("invalid-response")
   const content = choice.message.content ?? choice.message.refusal ?? ""
   const result = finish(content, choice.message.tool_calls ?? [], choice.finish_reason)
-  if (content) onText(content)
+  if (result.content) onText(result.content)
   return result
 }
 
@@ -228,24 +235,30 @@ async function readCompletion(
   response: Response,
   signal: AbortSignal,
   onText: (text: string) => void,
+  textOnly: boolean,
 ) {
   const type = response.headers.get("content-type") ?? ""
-  if (type.includes("text/event-stream")) return readStreamCompletion(response, signal, onText)
+  if (!textOnly && type.includes("text/event-stream"))
+    return readStreamCompletion(response, signal, onText)
   if (!type.includes("application/json")) throw new ApiAssistantError("invalid-response")
-  return readJsonCompletion(response, signal, onText)
+  return readJsonCompletion(response, signal, onText, textOnly)
 }
 
-export async function requestApiCompletion(options: {
+export async function requestApiCompletion({
+  textOnly = false,
+  ...options
+}: {
   configuration: ApiConfiguration
   messages: readonly ApiWireMessage[]
   signal: AbortSignal
   onText: (text: string) => void
   fetch?: ApiFetch | undefined
+  textOnly?: boolean
   timeoutMs?: number
 }): Promise<Completion> {
   if (!apiConfigurationSchema.safeParse(options.configuration).success)
     throw new ApiAssistantError("invalid-configuration")
-  const body = apiCompletionBody(options.configuration, options.messages)
+  const body = apiCompletionBody(options.configuration, options.messages, textOnly)
   const timeout = new AbortController()
   const timer = setTimeout(
     () => timeout.abort(new ApiAssistantError("timeout")),
@@ -277,7 +290,7 @@ export async function requestApiCompletion(options: {
       throw new ApiAssistantError("authentication")
     if (response.status === 429) throw new ApiAssistantError("rate-limit")
     if (!response.ok) throw new ApiAssistantError("endpoint")
-    return await readCompletion(response, signal, options.onText)
+    return await readCompletion(response, signal, options.onText, textOnly)
   } catch (error) {
     if (signal.aborted) throw signal.reason
     if (error instanceof ApiAssistantError) throw error

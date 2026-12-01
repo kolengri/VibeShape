@@ -1,7 +1,7 @@
 import "../../../../tests/unit/support/dom"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test"
+import { sketchRecordSchema } from "@vibeshape/domain/sketch"
 import { vi } from "../../../../tests/unit/support/bun-test"
-
 import type { DocumentControllerState } from "./document-controller"
 
 class ResizeObserverMock {
@@ -12,17 +12,21 @@ class ResizeObserverMock {
 
 const renameActiveProject = (() => vi.fn())()
 
+const canSuggestProjectName = vi.fn(async () => true)
 const originalModule1 = { ...(await import("./document-controller")) }
 mock.module("./document-controller", () => ({
   ...originalModule1,
   renameActiveProject,
+  getProjectRuntime: () => ({ canSuggestProjectName }),
 }))
 
-const { cleanup, render, screen, waitFor } = await import("@testing-library/react")
+const { act, cleanup, render, screen, waitFor } = await import("@testing-library/react")
 const { default: userEvent } = await import("@testing-library/user-event")
 const { I18nProvider } = await import("@vibeshape/i18n/provider")
 const { TooltipProvider } = await import("@vibeshape/ui/components/tooltip")
 const { i18n } = await import("../i18n")
+const { ApiAssistantProvider } = await import("../assistant/api-assistant-provider")
+const { saveApiPreferences } = await import("../assistant/api-assistant-preferences")
 const { DocumentRenameDialog } = await import("./document-rename-dialog")
 
 const controller = {
@@ -44,10 +48,42 @@ function renderDialog(state = controller) {
   render(
     <I18nProvider i18n={i18n} initialLocale="en">
       <TooltipProvider>
-        <DocumentRenameDialog controller={state} />
+        <ApiAssistantProvider>
+          <DocumentRenameDialog controller={state} />
+        </ApiAssistantProvider>
       </TooltipProvider>
     </I18nProvider>,
   )
+}
+
+const untitled = {
+  ...controller,
+  saveStatus: "saved",
+  report: {
+    ...controller.report,
+    snapshot: {
+      ...controller.report?.snapshot,
+      name: "Untitled project",
+      features: [],
+      variables: [],
+      sketches: [
+        sketchRecordSchema.parse({
+          schemaVersion: 0,
+          id: "0195b5ac-b220-7a2c-8c33-67a36a7f21ad",
+          label: "Hinge",
+          plane: "xy",
+          entities: [],
+          constraints: [],
+        }),
+      ],
+    },
+  },
+} as DocumentControllerState
+
+async function openUntitled() {
+  renderDialog(untitled)
+  await userEvent.click(screen.getByRole("button", { name: "Rename Untitled project" }))
+  return screen.getByRole<HTMLInputElement>("textbox", { name: "Project name" })
 }
 
 beforeEach(() => {
@@ -56,10 +92,116 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  delete window.vibeshapeDesktop
+  localStorage.clear()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
 })
 
 describe("DocumentRenameDialog", () => {
+  it("suggests an editable title in the browser language using only project labels and saves on confirmation", async () => {
+    saveApiPreferences({
+      endpoint: "https://example.test/completions",
+      model: "fixture",
+      stream: true,
+      apiKey: "",
+    })
+    const language = vi.spyOn(navigator, "languages", "get").mockReturnValue(["ru-RU", "en"])
+    const request = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        Response.json({ choices: [{ message: { content: "Шарнир" }, finish_reason: "stop" }] }),
+      )
+    const field = await openUntitled()
+    expect(request).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole("button", { name: "Suggest a name with AI" }))
+    await waitFor(() => expect(field.value).toBe("Шарнир"))
+    const payload = JSON.parse(String(request.mock.calls[0]?.[1]?.body))
+    expect(payload.messages[0].content).toContain("ru-RU")
+    expect(payload.messages[0].content).toContain("Hinge")
+    expect(payload.tools).toBeUndefined()
+    expect(payload.stream).toBe(false)
+    expect(renameActiveProject).not.toHaveBeenCalled()
+    await userEvent.type(field, " двери")
+    await userEvent.click(screen.getByRole("button", { name: "Rename project" }))
+    expect(renameActiveProject).toHaveBeenCalledWith(3, "Шарнир двери")
+    language.mockRestore()
+  })
+
+  it("uses the desktop system language and ignores a late response after manual input", async () => {
+    saveApiPreferences({
+      endpoint: "https://example.test/completions",
+      model: "fixture",
+      stream: false,
+      apiKey: "",
+    })
+    let finish!: (value: Response) => void
+    const reply = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    const request = vi.spyOn(globalThis, "fetch").mockReturnValue(reply)
+    Object.defineProperty(window, "vibeshapeDesktop", {
+      configurable: true,
+      value: { protocolVersion: 1, systemLanguage: "de-CH" },
+    })
+    const field = await openUntitled()
+    const suggest = await screen.findByRole("button", { name: "Suggest a name with AI" })
+    await userEvent.dblClick(suggest)
+    expect(suggest.getAttribute("aria-busy")).toBe("true")
+    expect(suggest.hasAttribute("disabled")).toBe(true)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(String(request.mock.calls[0]?.[1]?.body)).toContain("de-CH")
+    await userEvent.clear(field)
+    await userEvent.type(field, "My hinge")
+    await act(async () =>
+      finish(
+        Response.json({ choices: [{ message: { content: "Late title" }, finish_reason: "stop" }] }),
+      ),
+    )
+    expect(field.value).toBe("My hinge")
+    expect(screen.queryByRole("button", { name: "Suggest a name with AI" })).toBeNull()
+    expect(renameActiveProject).not.toHaveBeenCalled()
+  })
+
+  it.each(["before request", "before accepting response"] as const)(
+    "rechecks an externally changed project %s",
+    async (when) => {
+      saveApiPreferences({
+        endpoint: "https://example.test/completions",
+        model: "fixture",
+        stream: false,
+        apiKey: "",
+      })
+      const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        Response.json({
+          choices: [{ message: { content: "Old project" }, finish_reason: "stop" }],
+        }),
+      )
+      canSuggestProjectName.mockResolvedValueOnce(true)
+      if (when === "before accepting response") canSuggestProjectName.mockResolvedValueOnce(true)
+      canSuggestProjectName.mockResolvedValueOnce(false)
+      const field = await openUntitled()
+      await userEvent.click(await screen.findByRole("button", { name: "Suggest a name with AI" }))
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Suggest a name with AI" })).toBeNull(),
+      )
+      expect(request).toHaveBeenCalledTimes(when === "before request" ? 0 : 1)
+      expect(field.value).toBe("Untitled project")
+      expect(renameActiveProject).not.toHaveBeenCalled()
+    },
+  )
+
+  it("offers no generation for a manually named project, including one renamed back to the default", async () => {
+    canSuggestProjectName.mockResolvedValueOnce(false)
+    await openUntitled()
+    await waitFor(() => expect(canSuggestProjectName).toHaveBeenCalled())
+    expect(screen.queryByRole("button", { name: "Suggest a name with AI" })).toBeNull()
+    cleanup()
+    renderDialog()
+    await userEvent.click(screen.getByRole("button", { name: "Rename Bracket" }))
+    expect(screen.queryByRole("button", { name: "Suggest a name with AI" })).toBeNull()
+  })
+
   it("submits one normalized revisioned rename and locks the form while pending", async () => {
     const user = userEvent.setup()
     let finish: ((result: { ok: true }) => void) | undefined

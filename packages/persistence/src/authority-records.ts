@@ -1,9 +1,11 @@
 import {
   type DocumentAuthorityEvent,
   type DocumentAuthoritySnapshot,
+  type DocumentEvent,
   type DocumentId,
   documentAuthorityEventSchema,
   documentAuthoritySnapshotSchema,
+  documentEventSchema,
 } from "@vibeshape/domain"
 import { z } from "zod"
 import {
@@ -14,6 +16,7 @@ import {
 } from "./authority-schemas"
 import type { VibeShapeDatabase } from "./database"
 import { persistenceInvariantError } from "./diagnostics"
+import { eventRecordSchema } from "./schemas"
 import { parseStoredRecordPayload, serializeStoredRecord } from "./stored-record-codec"
 
 const versionHeaderSchema = z.object({ schemaVersion: z.number().int() }).passthrough()
@@ -76,6 +79,18 @@ export async function validAuthorityEvent(value: unknown): Promise<DocumentAutho
     event.data.revision === record.data.revision &&
     event.data.commandId === record.data.commandId
     ? event.data
+    : null
+}
+
+export async function validLegacyEvent(value: unknown): Promise<DocumentEvent | null> {
+  const record = eventRecordSchema.safeParse(value)
+  if (!record.success) return null
+  const event = await parseStoredRecordPayload(record.data, documentEventSchema)
+  return event &&
+    event.documentId === record.data.documentId &&
+    event.revision === record.data.revision &&
+    event.commandId === record.data.commandId
+    ? event
     : null
 }
 

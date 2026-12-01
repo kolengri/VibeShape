@@ -337,6 +337,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
   let session: PersistentDocumentSession | null = null
   let activeRepository: BrowserProjectRepository | null = null
   let activeDatabase: VibeShapeDatabase | null = null
+  let projectSessionId: ReturnType<typeof sessionIdSchema.parse> | undefined
   let defaultProjectName = "Untitled project"
   let startPromise: Promise<void> | null = null
   const listeners = new Set<() => void>()
@@ -582,11 +583,14 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
   }
 
   function currentSessionId() {
+    if (projectSessionId) return projectSessionId
     const stored = sessionIdSchema.safeParse(readStoredId(sessionStorage, SESSION_STORAGE_KEY))
-    if (stored.success) return stored.data
-    const created = sessionIdSchema.parse(browserUuidV7())
-    writeStoredId(sessionStorage, SESSION_STORAGE_KEY, created)
-    return created
+    if (stored.success) projectSessionId = stored.data
+    else {
+      projectSessionId = sessionIdSchema.parse(browserUuidV7())
+      writeStoredId(sessionStorage, SESSION_STORAGE_KEY, projectSessionId)
+    }
+    return projectSessionId
   }
 
   function createCommand(
@@ -3608,6 +3612,25 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     }))
   }
 
+  async function canSuggestProjectName(signal?: AbortSignal): Promise<boolean> {
+    const active = session
+    const repository = activeRepository
+    if (!active || !repository || !projectSessionId) return false
+    const snapshot = active.snapshot
+    const current = () =>
+      session === active &&
+      active.snapshot === snapshot &&
+      canWriteAuthoredState(active) &&
+      state.saveStatus === "saved" &&
+      !active.hasPendingOperations &&
+      snapshot.name === defaultProjectName
+    return (
+      current() &&
+      (await repository.versioned.hasUntouchedProjectName(snapshot, projectSessionId, signal)) &&
+      current()
+    )
+  }
+
   function renameActiveProject(
     baseRevision: number,
     name: string,
@@ -3715,6 +3738,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     deleteLocalProject,
     duplicateLocalProject,
     renameVariable,
+    canSuggestProjectName,
     renameActiveProject,
     setActiveProjectDisplayUnits,
     startDocumentController,

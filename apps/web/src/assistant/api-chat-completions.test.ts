@@ -117,6 +117,25 @@ describe("direct Chat Completions transport", () => {
     expect(calls).toBe(1)
   })
 
+  it.each([
+    { message: { refusal: "Cannot answer" }, finish_reason: "stop" },
+    {
+      message: {
+        tool_calls: [
+          { id: "tool", type: "function", function: { name: "rename_project", arguments: "{}" } },
+        ],
+      },
+      finish_reason: "tool_calls",
+    },
+  ])("rejects non-text replies to a title request", async (choice) => {
+    await expect(
+      requestApiCompletion({
+        ...options(async () => json({ choices: [choice] })),
+        textOnly: true,
+      }),
+    ).rejects.toMatchObject({ code: "invalid-response" })
+  })
+
   it("rejects invalid configuration before fetch and contains provider, network and malformed response failures", async () => {
     let calls = 0
     await expect(

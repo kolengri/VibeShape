@@ -12,7 +12,7 @@ import type { ReactNode } from "react"
 import { vi } from "../../../../tests/unit/support/bun-test"
 import { i18n, messages } from "../i18n"
 import { ApplicationNoticesProvider } from "../shell/application-notices"
-import { saveApiPreferences } from "./api-assistant-preferences"
+import { readApiPreferences, saveApiPreferences } from "./api-assistant-preferences"
 import { ApiAssistantProvider } from "./api-assistant-provider"
 import { ApiConfigurationForm } from "./api-configuration-form"
 import { AssistantPanel } from "./assistant-panel"
@@ -226,6 +226,10 @@ describe("assistant connection settings", () => {
       disconnect: vi.fn().mockResolvedValue(undefined),
     }
     await openSettings(<ApiConfigurationForm chat={chat} busy={false} connected={false} />)
+    await choose("Provider", "OpenAI")
+    fireEvent.change(screen.getByRole("textbox", { name: "API model" }), {
+      target: { value: "new-model" },
+    })
     const key = screen.getByLabelText("API key (optional)", { exact: true }) as HTMLInputElement
     fireEvent.change(key, { target: { value: "retry-api-key" } })
     const connect = screen.getByRole("button", { name: "Connect and enable project access" })
@@ -234,12 +238,14 @@ describe("assistant connection settings", () => {
     expect(within(dialog).getByRole("alert")).toBeTruthy()
     expect(connect.hasAttribute("disabled")).toBe(false)
     expect(key.value).toBe("retry-api-key")
+    expect(readApiPreferences()?.endpoint).toBe("https://api.example.test/v1/chat/completions")
     await userEvent.click(connect)
     expect(within(dialog).queryByRole("alert")).toBeNull()
     expect(key.value).toBe("retry-api-key")
     await act(async () => retry.resolve(true))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(chat.connect).toHaveBeenCalledTimes(2)
+    expect(readApiPreferences()?.endpoint).toBe("https://api.openai.com/v1/chat/completions")
   })
 
   it("closes API settings only after the pending connection is accepted", async () => {

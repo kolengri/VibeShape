@@ -14,10 +14,16 @@ import { apiPresetId, apiPresets } from "./connection-presets"
 type Connection = Pick<ReturnType<typeof createApiChatController>, "connect" | "disconnect">
 type ApiFormValues = ApiConfiguration & { provider: string }
 
-function useApiConnectionForm(chat: Connection, busy: boolean, connected: boolean) {
+function useApiConnectionForm(
+  chat: Connection | undefined,
+  busy: boolean,
+  connected: boolean,
+  onConfigured?: () => void,
+) {
   const t = useTranslations("app.assistant.api")
   const settings = useApiAssistantSettings()
-  const onSaved = useAssistantSettingsSaved()
+  const settingsSaved = useAssistantSettingsSaved()
+  const onSaved = onConfigured ?? settingsSaved
   const [initial] = useState(() => settings.configuration)
   const custom = useRef({
     endpoint: initial.endpoint,
@@ -57,13 +63,16 @@ function useApiConnectionForm(chat: Connection, busy: boolean, connected: boolea
       if (busy || connected) return
       const { provider: _provider, ...configuration } = value
       const parsed = apiConfigurationSchema.parse(configuration)
-      const saved = settings.configure(parsed)
-      setStorageFailed(!saved)
+      setStorageFailed(false)
       setFailed(false)
       try {
-        const accepted = await chat.connect(parsed)
-        setFailed(!accepted)
-        if (accepted && saved) onSaved?.()
+        if (chat && !(await chat.connect(parsed))) {
+          setFailed(true)
+          return
+        }
+        const saved = settings.configure(parsed)
+        setStorageFailed(!saved)
+        if (saved) onSaved?.()
       } catch {
         setFailed(true)
       }
@@ -88,7 +97,7 @@ function useApiConnectionForm(chat: Connection, busy: boolean, connected: boolea
     form.setFieldValue("model", next.model, { dontRunListeners: true })
     form.setFieldValue("stream", next.stream, { dontRunListeners: true })
     setAdvanced(!preset)
-    if (connected) void chat.disconnect()
+    if (connected) void chat?.disconnect()
   }
   return {
     form,
@@ -104,13 +113,17 @@ function useApiConnectionForm(chat: Connection, busy: boolean, connected: boolea
 
 export function ApiConfigurationForm({
   chat,
-  busy,
-  connected,
-}: {
-  chat: Connection
-  busy: boolean
-  connected: boolean
-}) {
+  busy = false,
+  connected = false,
+  onConfigured,
+}:
+  | { chat: Connection; busy: boolean; connected: boolean; onConfigured?: never }
+  | {
+      chat?: never
+      busy?: never
+      connected?: never
+      onConfigured: () => void
+    }) {
   const t = useTranslations("app.assistant.api")
   const {
     form,
@@ -121,7 +134,7 @@ export function ApiConfigurationForm({
     chooseProvider,
     editEndpoint,
     rememberCustom,
-  } = useApiConnectionForm(chat, busy, connected)
+  } = useApiConnectionForm(chat, busy, connected, onConfigured)
   const id = useId()
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
@@ -159,7 +172,9 @@ export function ApiConfigurationForm({
                   </field.SelectField>
                 )}
               </form.AppField>
-              <p className="text-xs text-muted-foreground">{t("description")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t(chat ? "description" : "namingDescription")}
+              </p>
               <form.AppField name="model">
                 {(field) => (
                   <field.TextField
@@ -198,15 +213,17 @@ export function ApiConfigurationForm({
                       />
                     )}
                   </form.AppField>
-                  <form.AppField name="stream">
-                    {(field) => (
-                      <field.CheckboxField
-                        label={t("stream")}
-                        disabled={locked}
-                        onValueChange={rememberCustom}
-                      />
-                    )}
-                  </form.AppField>
+                  {chat && (
+                    <form.AppField name="stream">
+                      {(field) => (
+                        <field.CheckboxField
+                          label={t("stream")}
+                          disabled={locked}
+                          onValueChange={rememberCustom}
+                        />
+                      )}
+                    </form.AppField>
+                  )}
                 </div>
               </details>
               {storageFailed && (
@@ -223,7 +240,7 @@ export function ApiConfigurationForm({
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onClick={chat.disconnect}
+                  onClick={() => chat?.disconnect()}
                 >
                   {t("disconnect")}
                 </Button>
@@ -240,7 +257,7 @@ export function ApiConfigurationForm({
                       requireDirty={false}
                       disabled={locked || !complete}
                     >
-                      {t("connect")}
+                      {t(chat ? "connect" : "saveModel")}
                     </form.SubmitButton>
                   )}
                 </form.Subscribe>

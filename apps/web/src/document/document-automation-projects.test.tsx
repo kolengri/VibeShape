@@ -17,6 +17,7 @@ const ports = (() => ({
   review: vi.fn(),
   createAutomation: vi.fn(),
   disposeAutomation: vi.fn(),
+  hasUntouchedProjectName: vi.fn(),
 }))()
 mock.module("@vibeshape/application/authority-document-session", () => ({
   openAuthorityDocumentSession: ports.open,
@@ -37,7 +38,7 @@ mock.module("./browser-project-repository", () => ({
       ports.initializeRepository()
     }
     legacy = {}
-    versioned = {}
+    versioned = { hasUntouchedProjectName: ports.hasUntouchedProjectName }
     listProjects = ports.list
     deleteProject = ports.delete
     copyPortableProject = ports.copy
@@ -69,7 +70,7 @@ mock.module("../automation/history-automation-session", () => ({
   createBrowserHistoryAutomationSession: () => ({ cancel: vi.fn(), dispose: vi.fn() }),
 }))
 
-const { cleanup, renderHook, waitFor } = await import("@testing-library/react")
+const { act, cleanup, renderHook, waitFor } = await import("@testing-library/react")
 const {
   boxFeatureType,
   createLengthQuantity,
@@ -274,6 +275,49 @@ async function ready(
 }
 
 describe("in-place automation project management", () => {
+  it("only accepts name provenance for the current writable project revision", async () => {
+    const document = snapshot(initialId, "Untitled")
+    const { controller, source } = await ready(document)
+    const runtime = controller.getProjectRuntime(initialId)
+    if (!runtime) throw new Error("Expected the project runtime.")
+
+    ports.hasUntouchedProjectName.mockResolvedValueOnce(true)
+    const { signal } = new AbortController()
+    expect(await runtime.canSuggestProjectName(signal)).toBe(true)
+    expect(ports.hasUntouchedProjectName).toHaveBeenLastCalledWith(
+      document,
+      expect.any(String),
+      signal,
+    )
+
+    source.session.mode = "read-only"
+    expect(await runtime.canSuggestProjectName()).toBe(false)
+    expect(ports.hasUntouchedProjectName).toHaveBeenCalledTimes(1)
+    source.session.mode = "read-write"
+
+    const verified = deferred<boolean>()
+    ports.hasUntouchedProjectName.mockReturnValueOnce(verified.promise)
+    const pending = runtime.canSuggestProjectName()
+    await act(async () => {
+      expect(
+        await runtime.setActiveProjectDisplayUnits(document.revision, {
+          length: "in",
+          angle: "deg",
+        }),
+      ).toEqual({ ok: true })
+    })
+    verified.resolve(true)
+    expect(await pending).toBe(false)
+
+    await act(async () => {
+      expect(await runtime.renameActiveProject(document.revision + 1, "Bracket")).toEqual({
+        ok: true,
+      })
+    })
+    expect(await runtime.canSuggestProjectName()).toBe(false)
+    expect(ports.hasUntouchedProjectName).toHaveBeenCalledTimes(2)
+  })
+
   it("publishes a deep-link destination while initial recovery is pending", async () => {
     window.history.replaceState(null, "", `/?project=${initialId}`)
     const recovery = deferred<ReturnType<typeof openResult>>()
