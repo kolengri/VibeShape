@@ -102,7 +102,7 @@ function requiredSketchEntity<Type extends SketchEntity["type"]>(
   return entity
 }
 
-const sketch = createRectangleSketch({
+const rectangleFixture = createRectangleSketch({
   id: sketchId,
   label: "Sketch 1",
   plane: "xy",
@@ -111,6 +111,11 @@ const sketch = createRectangleSketch({
   createEntityId: sequentialIdFactory((value) => sketchEntityIdSchema.parse(value), "b241"),
   createConstraintId: sequentialIdFactory((value) => sketchConstraintIdSchema.parse(value), "b242"),
 })
+// The viewport drag fixtures use a freely translatable rectangle.
+const sketch: SketchRecord = {
+  ...rectangleFixture,
+  constraints: rectangleFixture.constraints.filter((c) => c.type !== "fixed"),
+}
 const pointEntities = sketch.entities.filter((entity) => entity.type === "point")
 const controller = {
   status: "ready",
@@ -1114,6 +1119,110 @@ describe("SketchViewport", () => {
     },
   )
 
+  it.each(["point", "line"] as const)(
+    "keeps the nearer origin pick through a point marker with %s",
+    (editorTool) => {
+      const draft = lineSketchFixture("b301", [{ start: { x: 1, y: 0 }, end: { x: 20, y: 16 } }])
+      const onDraftChange = vi.fn()
+      renderViewport({
+        draft,
+        sketch: draft,
+        editorTool,
+        onDraftChange,
+        solveSketch: vi.fn(() => new Promise<ActiveSketchSolveResult>(() => undefined)),
+      })
+      const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
+      mockDrawingRectangle(drawing)
+      const marker = drawing.querySelector(
+        `circle[data-sketch-entity-id="${requiredSketchEntity(draft, "line").startPointId}"]`,
+      )
+      if (!marker) throw new Error("Missing overlapping marker.")
+      fireEvent.pointerDown(marker, clientPointForSketch(drawing, { x: 0.2, y: 0 }))
+      if (editorTool === "line")
+        fireEvent.pointerDown(drawing, clientPointForSketch(drawing, { x: 10, y: 12 }))
+      expect(onDraftChange).toHaveBeenCalledTimes(1)
+      const next: SketchRecord = onDraftChange.mock.calls[0]?.[0]
+      const fixed = next.constraints.find((c) => c.type === "fixed")
+      if (!fixed) throw new Error("Expected an origin snap.")
+      expect(requiredSketchEntity(next, "point", fixed.pointId)).toMatchObject({ x: 0, y: 0 })
+    },
+  )
+
+  it("previews and builds a center rectangle around the solved shared center without rewriting it", async () => {
+    const draft = lineSketchFixture("b301", [{ start: { x: 0, y: 8 }, end: { x: 20, y: 16 } }])
+    const centerId = requiredSketchEntity(draft, "line").startPointId
+    const onDraftChange = vi.fn()
+    renderViewport({
+      draft,
+      sketch: draft,
+      editorTool: "center-rectangle",
+      onDraftChange,
+      solveSketch: vi.fn(async () => solveResult(new Map([[centerId, { x: 12, y: 8 }]]))),
+    })
+    const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
+    mockDrawingRectangle(drawing)
+    const marker = drawing.querySelector(`circle[data-sketch-entity-id="${centerId}"]`)
+    if (!marker) throw new Error("Missing shared center marker.")
+    await waitFor(() => expect(marker.getAttribute("cx")).toBe("12"))
+    fireEvent.pointerDown(marker, clientPointForSketch(drawing, { x: 12, y: 8 }))
+    const corner = clientPointForSketch(drawing, { x: 0, y: 16 })
+    fireEvent.pointerMove(drawing, corner)
+    const preview = drawing.querySelector('[data-sketch-preview-tool="center-rectangle"] rect')
+    expect(Number(preview?.getAttribute("width"))).toBeCloseTo(24)
+    expect(Number(preview?.getAttribute("height"))).toBeCloseTo(16)
+    fireEvent.pointerDown(drawing, corner)
+    expect(onDraftChange).toHaveBeenCalledTimes(1)
+    const next: SketchRecord = onDraftChange.mock.calls[0]?.[0]
+    expect(requiredSketchEntity(next, "point", centerId)).toEqual(
+      requiredSketchEntity(draft, "point", centerId),
+    )
+    const spokes = sketchEntitiesOfType(next, "line").filter((line) => line.construction)
+    expect(spokes.map((line) => line.startPointId)).toEqual(Array(4).fill(centerId))
+    const corners = spokes.map((line) => requiredSketchEntity(next, "point", line.endPointId))
+    expect(corners.map((p) => [p.x, p.y])).toEqual(
+      expect.arrayContaining([
+        [expect.closeTo(0), expect.closeTo(0)],
+        [expect.closeTo(24), expect.closeTo(0)],
+        [expect.closeTo(0), expect.closeTo(16)],
+        [expect.closeTo(24), expect.closeTo(16)],
+      ]),
+    )
+  })
+
+  it("uses solved start and end markers to place a center-point arc", async () => {
+    const draft = lineSketchFixture("b301", [{ start: { x: 0, y: 0 }, end: { x: 0, y: -8 } }])
+    const line = requiredSketchEntity(draft, "line")
+    const positions = new Map([
+      [line.startPointId, { x: 12, y: 0 }],
+      [line.endPointId, { x: 0, y: 12 }],
+    ])
+    const onDraftChange = vi.fn()
+    renderViewport({
+      draft,
+      sketch: draft,
+      editorTool: "arc",
+      onDraftChange,
+      solveSketch: vi.fn(async () => solveResult(positions)),
+    })
+    const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
+    mockDrawingRectangle(drawing)
+    const start = drawing.querySelector(`circle[data-sketch-entity-id="${line.startPointId}"]`)
+    const end = drawing.querySelector(`circle[data-sketch-entity-id="${line.endPointId}"]`)
+    if (!start || !end) throw new Error("Missing arc pick markers.")
+    await waitFor(() => expect(start.getAttribute("cx")).toBe("12"))
+    fireEvent.pointerDown(drawing, clientPointForSketch(drawing, { x: 0, y: 0 }))
+    fireEvent.pointerDown(start, clientPointForSketch(drawing, { x: 12, y: 0 }))
+    fireEvent.pointerDown(end, clientPointForSketch(drawing, { x: 0, y: 12 }))
+    expect(onDraftChange).toHaveBeenCalledTimes(1)
+    const next: SketchRecord = onDraftChange.mock.calls[0]?.[0]
+    const arc = requiredSketchEntity(next, "arc")
+    expect(requiredSketchEntity(next, "point", arc.startPointId)).toMatchObject({ x: 12, y: 0 })
+    expect(requiredSketchEntity(next, "point", arc.endPointId)).toMatchObject({
+      x: 0,
+      y: expect.closeTo(12),
+    })
+  })
+
   it("anchors a dragged circle center to the origin in one draft edit", async () => {
     const fixture = appendSketchCircle(
       { ...sketch, entities: [], constraints: [] },
@@ -1149,16 +1258,19 @@ describe("SketchViewport", () => {
     ])
   })
 
-  it("selects a fixed circle center without relocating it", () => {
-    const fixture = appendSketchCircle(
-      { ...sketch, entities: [], constraints: [] },
-      {
-        center: { kind: "new", point: { x: 0, y: 0 } },
-        perimeterPoint: { x: 8, y: 0 },
-        construction: false,
-        createEntityId: sequentialIdFactory(sketchEntityIdSchema.parse, "b281"),
-      },
-    ).sketch
+  it.each(["circle", "rectangle"])("selects a fixed %s point without relocating it", (shape) => {
+    const fixture =
+      shape === "rectangle"
+        ? rectangleFixture
+        : appendSketchCircle(
+            { ...sketch, entities: [], constraints: [] },
+            {
+              center: { kind: "new", point: { x: 0, y: 0 } },
+              perimeterPoint: { x: 8, y: 0 },
+              construction: false,
+              createEntityId: sequentialIdFactory(sketchEntityIdSchema.parse, "b281"),
+            },
+          ).sketch
     const center = requiredSketchEntity(fixture, "point")
     const fixed: SketchRecord = {
       ...fixture,
@@ -1184,7 +1296,7 @@ describe("SketchViewport", () => {
     const drawing = screen.getByRole("img", { name: "Editable sketch geometry" })
     mockDrawingRectangle(drawing)
     const target = document.querySelector(`[data-sketch-entity-id="${center.id}"]`)
-    if (!target) throw new Error("The fixed circle center must remain selectable.")
+    if (!target) throw new Error("The fixed point must remain selectable.")
     fireEvent.pointerDown(target, { ...clientPointForSketch(drawing, center), pointerId: 13 })
     const end = { ...clientPointForSketch(drawing, { x: 5, y: 4 }), pointerId: 13 }
     fireEvent.pointerMove(drawing, end)
@@ -6805,7 +6917,13 @@ describe("SketchViewport", () => {
     )
     if (!pointElement) throw new Error("The diagonal endpoint must be rendered.")
 
-    fireEvent.pointerDown(pointElement)
+    fireEvent.pointerDown(
+      pointElement,
+      clientPointForSketch(
+        drawing,
+        requiredSketchEntity(diagonalSketch, "point", referenceLine.endPointId),
+      ),
+    )
     fireEvent.pointerMove(drawing, { clientX: 380, clientY: 140 })
     expect(document.querySelector('[data-sketch-direction-inference="perpendicular"]')).toBeTruthy()
     expect(
@@ -6860,7 +6978,10 @@ describe("SketchViewport", () => {
     const startPoint = document.querySelector(`[data-sketch-entity-id="${arc.startPointId}"]`)
     if (!startPoint) throw new Error("The arc start point must be rendered.")
 
-    fireEvent.pointerDown(startPoint)
+    fireEvent.pointerDown(
+      startPoint,
+      clientPointForSketch(drawing, requiredSketchEntity(arcSketch, "point", arc.startPointId)),
+    )
     fireEvent.pointerMove(drawing, { clientX: 420, clientY: 200 })
     expect(document.querySelector('[data-sketch-direction-inference="tangent"]')).toBeTruthy()
     expect(document.querySelector(`[data-sketch-inference-source="${arc.id}"]`)).toBeTruthy()
@@ -7084,8 +7205,8 @@ describe("SketchViewport", () => {
   it("renders selectable geometric constraint glyphs and driving dimension labels", () => {
     const onConstraintSelectionChange = vi.fn()
     renderViewport({
-      draft: sketch,
-      sketch,
+      draft: rectangleFixture,
+      sketch: rectangleFixture,
       solveSketch: vi.fn(() => new Promise<ActiveSketchSolveResult>(() => undefined)),
       onConstraintSelectionChange,
     })
@@ -7099,7 +7220,7 @@ describe("SketchViewport", () => {
     expect(dimension).toBeTruthy()
     fireEvent.click(dimension as Element)
     expect(onConstraintSelectionChange).toHaveBeenCalledWith(
-      sketch.constraints.find((constraint) => "value" in constraint)?.id,
+      rectangleFixture.constraints.find((constraint) => "value" in constraint)?.id,
     )
   })
 

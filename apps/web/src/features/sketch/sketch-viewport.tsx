@@ -7301,7 +7301,11 @@ const centerFirstTools: ReadonlySet<SketchEditorTool> = new Set([
 ])
 
 function usesOriginPlacement(tool: SketchEditorTool, pending: PendingGeometry | null) {
-  return tool === "rectangle" || (!pending && centerFirstTools.has(tool))
+  return (
+    supportsPersistentPointRelations(tool) ||
+    tool === "rectangle" ||
+    (!pending && centerFirstTools.has(tool))
+  )
 }
 
 function placementUpdate(tool: SketchEditorTool, input: PlacementInput) {
@@ -8947,7 +8951,7 @@ function placementInferenceReferences(
   candidates: ReturnType<SketchInferenceCandidateQuery<SketchInferencePoint>>,
 ) {
   return {
-    includeOrigin: supportsRelations || usesOriginPlacement(input.editorTool, input.pending),
+    includeOrigin: usesOriginPlacement(input.editorTool, input.pending),
     points: candidates.points,
     arcs: input.editorTool === "line" ? input.references.arcs : [],
     curves: supportsRelations ? input.references.curves : [],
@@ -9557,10 +9561,7 @@ function useSketchPointDrag({
   const start = useCallback(
     (event: PointerEvent<SVGCircleElement>, pointId: SketchEntityId) => {
       if (
-        draft?.entities.some(
-          (entity) => entity.type === "circle" && entity.centerPointId === pointId,
-        ) &&
-        draft.constraints.some(
+        draft?.constraints.some(
           (constraint) => constraint.type === "fixed" && constraint.pointId === pointId,
         )
       )
@@ -9641,6 +9642,7 @@ type SketchDrawingViewProps = Readonly<{
       selectionKey: string
     }> | null
     pending: PendingGeometry | null
+    previewSketch: SketchRecord
     preselectedEntityId: SketchEntityId | null
     trimGestureActive: boolean
     transform: Readonly<{
@@ -10312,7 +10314,11 @@ function SketchDrawingView({
                 geometry={state.geometry}
                 pattern={state.circularPattern}
               />
-              <PendingPreview cursor={state.cursor} pending={state.pending} sketch={sketch} />
+              <PendingPreview
+                cursor={state.cursor}
+                pending={state.pending}
+                sketch={state.previewSketch}
+              />
               <InferenceGlyph bounds={state.bounds} inference={state.inference} />
             </g>
           </svg>
@@ -12036,19 +12042,54 @@ function beginSketchOffsetFromSource(input: {
   input.setPending({ kind: "offset-distance", lineIds, referenceLineId: entity.id })
 }
 
+// Center-based builders measure existing points where the solver displays them. Only new
+// geometry and constraints belong in the edit; existing points retain their authored seeds.
+function solvedCenterPlacement(
+  draft: SketchRecord | null,
+  tool: SketchEditorTool,
+  solution: SolvedSketchWire | null,
+  displayed: SketchGeometryPresentation["localPointsById"],
+) {
+  if (!draft || !solution || !centerFirstTools.has(tool)) return null
+  const originals = new Map<SketchEntityId, SketchEntity>()
+  const entities = draft.entities.map((entity) => {
+    if (entity.type !== "point") return entity
+    const point = displayed.get(entity.id)
+    if (!point || (entity.x === point.x && entity.y === point.y)) return entity
+    originals.set(entity.id, entity)
+    return { ...entity, x: point.x, y: point.y }
+  })
+  if (!originals.size) return null
+  return {
+    sketch: { ...draft, entities },
+    restore: (next: SketchRecord): SketchRecord => ({
+      ...next,
+      entities: next.entities.map((entity) => originals.get(entity.id) ?? entity),
+    }),
+  }
+}
+
 function useAppendSketchPlacement(input: {
   configuration: Pick<
     SketchDrawingConfiguration,
-    "construction" | "draft" | "editorTool" | "onDraftChange" | "onEditorToolChange"
+    "construction" | "draft" | "editorTool" | "onDraftChange" | "onEditorToolChange" | "solution"
   >
+  displayed: SketchGeometryPresentation["localPointsById"]
+  previewBase: SketchRecord
   inferencePresentation: ReturnType<typeof useSketchInferencePresentation>
   pending: PendingGeometry | null
   setCreationPrecision: Dispatch<SetStateAction<SketchCreationPrecisionRequest | null>>
   setInference: Dispatch<SetStateAction<SketchPointInference | null>>
   setPending: Dispatch<SetStateAction<PendingGeometry | null>>
 }) {
-  const { construction, draft, editorTool, onDraftChange, onEditorToolChange } = input.configuration
-  return useCallback(
+  const { construction, editorTool, onDraftChange, onEditorToolChange } = input.configuration
+  const { draft: authored, solution } = input.configuration
+  const solvedPlacement = useMemo(
+    () => solvedCenterPlacement(authored, editorTool, solution, input.displayed),
+    [authored, editorTool, solution, input.displayed],
+  )
+  const draft = solvedPlacement?.sketch ?? authored
+  const appendAt = useCallback(
     (target: SketchPointTarget, pointInference?: SketchPointInference) => {
       if (!draft) return
       const commitsPlacement = editorTool !== "line" || input.pending?.kind === "line"
@@ -12074,7 +12115,7 @@ function useAppendSketchPlacement(input: {
         target,
       })
       publishPlacementResolution(safePlacementUpdate(editorTool, placementInput), {
-        onDraftChange,
+        onDraftChange: (next) => onDraftChange(solvedPlacement?.restore(next) ?? next),
         onEditorToolChange,
         setCreationPrecision: input.setCreationPrecision,
         setInference: input.setInference,
@@ -12087,6 +12128,7 @@ function useAppendSketchPlacement(input: {
       editorTool,
       input.inferencePresentation.externalCandidatesByInferenceId,
       input.pending,
+      solvedPlacement,
       input.setCreationPrecision,
       input.setInference,
       input.setPending,
@@ -12094,6 +12136,7 @@ function useAppendSketchPlacement(input: {
       onEditorToolChange,
     ],
   )
+  return { appendAt, previewSketch: solvedPlacement?.sketch ?? input.previewBase }
 }
 
 function useSketchDrawingCanvas(
@@ -12210,8 +12253,10 @@ function SketchDrawing({
     geometry,
     inference,
   })
-  const appendAt = useAppendSketchPlacement({
+  const { appendAt, previewSketch } = useAppendSketchPlacement({
     configuration,
+    displayed: geometry.localPointsById,
+    previewBase: trimDisplay.sketch,
     inferencePresentation,
     pending,
     setCreationPrecision: creationPrecision.setRequest,
@@ -12534,6 +12579,7 @@ function SketchDrawing({
           inference,
           linearPattern: linearPattern.presentation,
           pending,
+          previewSketch,
           preselectedEntityId: editorTool === "trim" ? trimGesture.preselectedEntityId : null,
           transform: transform.presentation,
           trimGestureActive: trimGesture.active,
