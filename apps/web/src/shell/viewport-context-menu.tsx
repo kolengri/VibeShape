@@ -32,7 +32,14 @@ import {
 } from "@vibeshape/ui/components/icons"
 import { viewerBodyColor } from "@vibeshape/viewer"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
-import { type ComponentType, type ReactNode, type SVGProps, useRef, useState } from "react"
+import {
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+  useCallback,
+  useRef,
+  useState,
+} from "react"
 import {
   type EditorCommandId,
   editorCommandIds,
@@ -637,19 +644,24 @@ function ContextDialogs({ props, menu }: { props: Props; menu: Menu }) {
 export function ViewportContextMenu(props: Props) {
   const menu = useViewportMenu(props)
   const target = useMenuTarget(props, menu)
-  const { t, request, part, feature, fresh } = menu
+  const { t, part, feature, fresh } = menu
+  const [state, setState] = useState<"open" | "closed" | "paused">("closed")
+  const setPaused = useCallback((paused: boolean) => setState(paused ? "paused" : "closed"), [])
+  const onOpenChange = (open: boolean) => {
+    const next = open ? "open" : "closed"
+    setState((current) => (current === "paused" ? current : next))
+  }
   return (
-    <ViewportContextTargetContext value={target}>
-      <ContextMenu
-        onOpenChange={(open) => {
-          if (!open) request?.preview(null)
-        }}
-      >
+    <ViewportContextTargetContext value={{ ...target, setPaused }}>
+      <ContextMenu open={state === "open"} onOpenChange={onOpenChange}>
         {props.children}
         <ContextMenuContent
           aria-label={t("label")}
           className="w-72"
-          onCloseAutoFocus={menu.closeMenuFocus}
+          onCloseAutoFocus={(event) => {
+            menu.request?.preview(null)
+            menu.closeMenuFocus(event)
+          }}
         >
           <ContextMenuLabel className="max-w-72 truncate">
             {part?.part.name ?? feature?.label ?? t("label")}

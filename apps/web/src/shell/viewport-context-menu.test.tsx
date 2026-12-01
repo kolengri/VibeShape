@@ -1,10 +1,10 @@
 import "../../../../tests/unit/support/dom"
-import { afterEach, expect, it, mock } from "bun:test"
+import { afterEach, expect, it, mock, spyOn } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { I18nProvider } from "@vibeshape/i18n/provider"
 import { ContextMenuTrigger } from "@vibeshape/ui/components/context-menu"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
-import { useContext } from "react"
+import { type ReactNode, useContext, useState } from "react"
 import { builtInEditorCommandDescriptors } from "../commands/built-in-editor-commands"
 import { editorCommandIds, type ResolvedEditorCommand } from "../commands/editor-command"
 import type { DocumentControllerState } from "../document/document-controller"
@@ -18,6 +18,7 @@ import type { EditorWorkspaceActions } from "./editor-workspace"
 import { ViewportContextMenu } from "./viewport-context-menu"
 import {
   ViewportContextTargetContext,
+  ViewportContextTrigger,
   ViewportSelectionProperties,
 } from "./viewport-context-target"
 
@@ -114,6 +115,7 @@ function renderMenu(
   mode: "read-write" | "read-only",
   commands: readonly ResolvedEditorCommand[] = [],
   faceOrdinals: readonly number[] = [],
+  children?: ReactNode,
 ) {
   const { controller, body } = fixture(mode)
   render(
@@ -136,6 +138,7 @@ function renderMenu(
             faceOrdinal,
           }))}
         />
+        {children}
         <ViewportSelectionProperties />
       </ViewportContextMenu>
     </I18nProvider>,
@@ -182,3 +185,46 @@ it("preserves one-based face ordinals in overlapping-face menu labels", async ()
   expect(screen.getByRole("menuitem", { name: "Box 1 · Face 7" })).toBeTruthy()
   expect(screen.queryByRole("menuitem", { name: "Box 1 · Face 2" })).toBeNull()
 })
+
+function LongPressViewport() {
+  const [contextLost, setContextLost] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setContextLost(true)}>
+        Pause graphics
+      </button>
+      <ViewportContextTrigger
+        contextLost={contextLost}
+        viewportRef={{ current: null }}
+        selection={null}
+        onSelect={() => {}}
+      >
+        <canvas aria-label="Model canvas" />
+      </ViewportContextTrigger>
+    </>
+  )
+}
+
+it.each(["pending", "open"] as const)(
+  "dismisses the pen menu when graphics pause (long press %s)",
+  async (phase) => {
+    renderMenu("read-write", [], [], <LongPressViewport />)
+    const canvas = screen.getByLabelText("Model canvas")
+    const pause = screen.getByRole("button", { name: "Pause graphics" })
+    const timer = spyOn(window, "setTimeout")
+    let queued: TimerHandler | undefined
+    try {
+      fireEvent.pointerDown(canvas, { pointerType: "pen", button: 0 })
+      queued = timer.mock.calls.find(([, delay]) => delay === 700)?.[0]
+    } finally {
+      timer.mockRestore()
+    }
+    if (typeof queued !== "function") throw new Error("Expected a Radix long-press callback.")
+    if (phase === "open") await screen.findByRole("menu")
+    fireEvent.click(pause)
+    expect(canvas.hasAttribute("data-disabled")).toBe(true)
+    // A callback already queued for delivery can outlive timer cancellation.
+    if (phase === "pending") act(() => queued())
+    expect(screen.queryByRole("menu")).toBeNull()
+  },
+)
