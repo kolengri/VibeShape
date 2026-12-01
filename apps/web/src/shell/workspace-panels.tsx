@@ -22,7 +22,10 @@ import { useWorkspaceTask } from "./workspace-task-context"
 function IdleModelTreeToggle({ taskActive, narrow }: { taskActive: boolean; narrow: boolean }) {
   if (taskActive || !narrow) return null
   return (
-    <div className="pointer-events-auto absolute bottom-[calc(var(--workspace-chrome-bottom,0px)+var(--workspace-gap))] left-[calc(var(--workspace-chrome-left,0px)+var(--workspace-gap))] z-30">
+    <div
+      data-idle-model-tree-toggle
+      className="pointer-events-auto absolute bottom-[calc(var(--workspace-chrome-bottom,0px)+var(--workspace-gap))] left-[calc(var(--workspace-chrome-left,0px)+var(--workspace-gap))] z-30 h-(--idle-model-tree-toggle-height) [&>button]:h-full"
+    >
       <CompactModelTreeToggle />
     </div>
   )
@@ -194,7 +197,9 @@ export function WorkspacePanels({
       >
         <div className="workspace-viewport">
           {children}
-          {interactive && <IdleModelTreeToggle taskActive={taskActive} narrow={narrow} />}
+          {interactive && !drawer.open && (
+            <IdleModelTreeToggle taskActive={taskActive} narrow={narrow} />
+          )}
         </div>
         <TreeSlot drawer={drawer} interactive={interactive} transparent={transparent}>
           {left}

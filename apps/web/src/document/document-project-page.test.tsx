@@ -360,7 +360,7 @@ describe("DocumentProjectPage", () => {
   it("imports a dropped .vshape file through the same validation and activation flow", async () => {
     controllerMocks.importProjectBackup.mockResolvedValue({ ok: true, documentId: otherDocumentId })
     renderPage()
-    const dropArea = screen.getByRole("button", { name: "Drop a .vshape project" })
+    const dropArea = screen.getByRole("region", { name: "Open project (.vshape)" })
 
     fireEvent.drop(dropArea, {
       dataTransfer: dropPayload([projectFile()]),
@@ -384,7 +384,7 @@ describe("DocumentProjectPage", () => {
     )
     expect(controllerMocks.importProjectBackup).not.toHaveBeenCalled()
 
-    fireEvent.drop(screen.getByRole("button", { name: "Drop a .vshape project" }), {
+    fireEvent.drop(screen.getByRole("region", { name: "Open project (.vshape)" }), {
       dataTransfer: dropPayload([projectFile("one.vshape"), projectFile("two.vshape")]),
     })
     expect(controllerMocks.importProjectBackup).not.toHaveBeenCalled()
@@ -403,7 +403,7 @@ describe("DocumentProjectPage", () => {
     })
     controllerMocks.importProjectBackup.mockResolvedValue({ ok: true, documentId: otherDocumentId })
     renderPage()
-    const dropArea = screen.getByRole("button", { name: "Drop a .vshape project" })
+    const dropArea = screen.getByRole("region", { name: "Open project (.vshape)" })
     fireEvent.drop(dropArea, { dataTransfer: dropPayload([pendingFile]) })
 
     await waitFor(() => expect(pendingFile.arrayBuffer).toHaveBeenCalledTimes(1))
@@ -426,7 +426,7 @@ describe("DocumentProjectPage", () => {
     const input = screen.getByLabelText("Choose VibeShape project file") as HTMLInputElement
 
     await user.upload(input, pendingFile)
-    fireEvent.drop(screen.getByRole("button", { name: "Drop a .vshape project" }), {
+    fireEvent.drop(screen.getByRole("region", { name: "Open project (.vshape)" }), {
       dataTransfer: dropPayload([projectFile()]),
     })
     expect(controllerMocks.importProjectBackup).not.toHaveBeenCalled()
@@ -446,8 +446,11 @@ describe("DocumentProjectPage", () => {
   })
   it("keeps Open first and refuses replacing actions while an edit is active", async () => {
     renderPage(controller, "editor-draft")
-    const open = screen.getByRole("button", { name: "Drop a .vshape project" })
-    expect(open.getAttribute("aria-disabled")).toBe("true")
+    const open = screen.getByRole<HTMLButtonElement>("button", { name: "Choose .vshape file" })
+    expect(open.disabled).toBe(true)
+    expect(screen.getByLabelText<HTMLInputElement>("Choose VibeShape project file").disabled).toBe(
+      true,
+    )
     expect(
       ((await screen.findByRole("button", { name: "New project" })) as HTMLButtonElement).disabled,
     ).toBe(true)
@@ -612,16 +615,18 @@ describe("full-page project chooser", () => {
   })
 })
 
-it("opens the file picker directly from the drop surface with pointer or keyboard", async () => {
+it("opens the file picker once per pointer or keyboard activation", async () => {
   renderPage()
-  const surface = screen.getByRole("button", { name: "Drop a .vshape project" })
+  const button = screen.getByRole("button", { name: "Choose .vshape file" })
   const input = screen.getByLabelText("Choose VibeShape project file")
+  expect(getComputedStyle(input).display).toBe("none")
   const choose = vi.spyOn(input, "click").mockImplementation(() => {})
   const user = userEvent.setup()
-  await user.click(surface)
+  await user.click(button)
   expect(choose).toHaveBeenCalledTimes(1)
-  surface.focus()
+  button.focus()
   await user.keyboard("{Enter}")
   expect(choose).toHaveBeenCalledTimes(2)
-  expect(surface.querySelector("button")).toBeNull()
+  await user.keyboard(" ")
+  expect(choose).toHaveBeenCalledTimes(3)
 })

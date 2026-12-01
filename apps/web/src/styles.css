@@ -98,6 +98,15 @@
   margin-inline: calc(-1 * var(--workspace-gap));
 }
 
+.editor-workbench:has([data-compact-model-toolbar]) [data-empty-model-wide],
+.cad-workspace-grid[data-task-active="true"] [data-empty-viewport-message] {
+  display: none;
+}
+
+.editor-workbench:has([data-compact-model-toolbar]) [data-empty-model-compact] {
+  display: inline;
+}
+
 .workspace-history {
   position: relative;
   z-index: 20;
@@ -165,6 +174,7 @@
 }
 
 .workspace-viewport {
+  --idle-model-tree-toggle-height: calc(var(--spacing) * 8);
   pointer-events: auto;
   z-index: 0;
   position: absolute;
@@ -173,6 +183,23 @@
   display: grid;
   min-height: 0;
   min-width: 0;
+}
+
+.workspace-viewport:has(> [data-idle-model-tree-toggle]) {
+  --idle-model-tree-clearance: calc(var(--idle-model-tree-toggle-height) + var(--workspace-gap));
+}
+
+.workspace-viewport:has(> [data-idle-model-tree-toggle]) [data-viewport-orientation-offset] {
+  height: calc(var(--workspace-chrome-bottom) + var(--idle-model-tree-clearance));
+}
+
+.world-axes-area {
+  position: absolute;
+  pointer-events: none;
+  container-type: size;
+  inset: calc(8px + var(--workspace-chrome-top, 0px)) 8px
+    calc(8px + var(--workspace-chrome-bottom, 0px) + var(--idle-model-tree-clearance, 0px))
+    calc(8px + var(--workspace-chrome-left, 0px));
 }
 
 .workspace-panel {
