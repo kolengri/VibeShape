@@ -678,6 +678,7 @@ export function orderedEligibleViewerSelections(
 }
 
 export type GeometryViewportOptions = Readonly<{
+  onContextLostChange?: (lost: boolean) => void
   /** Pauses background work through navigation gestures and 200 ms of camera inactivity. */
   onNavigationActivityChange?: (active: boolean) => void
   /** Reports asynchronous mesh-preparation failures; surfaces and fallback picking remain usable. */
@@ -1493,6 +1494,8 @@ class ThreeGeometryViewport implements GeometryViewport {
   #controlsNavigationOrientation: Quaternion | null = null
   #controlsNavigationPivot: Vector3 | null = null
   #pointerOrbitPivot: Vector3 | null = null
+  #contextLost = false
+  readonly #onContextLostChange: GeometryViewportOptions["onContextLostChange"]
   #disposed = false
   #pointerDown: Readonly<{ x: number; y: number; pointerId: number }> | null = null
   #originPlaneSelection: ViewerOriginPlane | null = null
@@ -1604,6 +1607,7 @@ class ThreeGeometryViewport implements GeometryViewport {
     })
     if (!context) throw new Error("WebGL2 is unavailable.")
     this.#renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+    this.#onContextLostChange = options.onContextLostChange
     this.#renderer.localClippingEnabled = true
     this.#renderer.setClearAlpha(0)
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO))
@@ -1709,7 +1713,6 @@ class ThreeGeometryViewport implements GeometryViewport {
     canvas.addEventListener("pointerup", this.#onPointerUp)
     canvas.addEventListener("pointerleave", this.#onPointerLeave)
     canvas.addEventListener("contextmenu", this.#onSketchContextMenuCapture, true)
-    canvas.addEventListener("contextmenu", this.#onSketchContextMenuBubble)
     canvas.addEventListener("pointercancel", this.#cancelSurfaceTextureStroke)
     canvas.addEventListener("lostpointercapture", this.#cancelSurfaceTextureStroke)
     document.addEventListener("keydown", this.#surfaceTextureKeyDown, true)
@@ -1719,6 +1722,8 @@ class ThreeGeometryViewport implements GeometryViewport {
     document.addEventListener("keydown", this.#onTranslationGestureKeyDown, true)
     window.addEventListener("blur", this.#cancelTranslationGesture)
 
+    canvas.addEventListener("webglcontextlost", this.#onContextLost)
+    canvas.addEventListener("webglcontextrestored", this.#onContextRestored)
     this.#resizeObserver = this.#observeLayout(canvas)
   }
 
@@ -1735,6 +1740,9 @@ class ThreeGeometryViewport implements GeometryViewport {
     this.#camera.position.copy(position)
     controls.enabled = enabled
     controls.connect(this.#canvas)
+    // Restore input only after the current OrbitControls context-menu handler has run.
+    this.#canvas.removeEventListener("contextmenu", this.#onSketchContextMenuBubble)
+    this.#canvas.addEventListener("contextmenu", this.#onSketchContextMenuBubble)
     controls.update()
     controls.addEventListener("change", this.#onControlsChange)
     controls.addEventListener("start", this.#onControlsStart)
@@ -1807,7 +1815,8 @@ class ThreeGeometryViewport implements GeometryViewport {
   }
 
   captureImage() {
-    if (this.#disposed) throw new Error("The viewport is unavailable.")
+    if (this.#disposed || this.#contextLost || this.#renderer.getContext().isContextLost())
+      throw new Error("The viewport is unavailable.")
     const background = this.#canvas.parentElement
       ? getComputedStyle(this.#canvas.parentElement).backgroundColor
       : "transparent"
@@ -2266,7 +2275,7 @@ class ThreeGeometryViewport implements GeometryViewport {
     this.#controls.dispose()
     this.#controls = this.#createOrbitControls(target, enabled)
     this.#sketchNavigationElement = element
-    if (element) {
+    if (element && !this.#contextLost) {
       this.#controls.disconnect()
       this.#controls.connect(element)
       element.addEventListener("pointerdown", this.#onSketchNavigationPointerDown, true)
@@ -2436,6 +2445,8 @@ class ThreeGeometryViewport implements GeometryViewport {
     this.#analysisDecoration.dispose()
     if (this.#disposed) return
     this.#disposed = true
+    this.#canvas.removeEventListener("webglcontextlost", this.#onContextLost)
+    this.#canvas.removeEventListener("webglcontextrestored", this.#onContextRestored)
     this.#navigationActivity.dispose()
     this.#edgePresentation.dispose()
     this.#orientationInteraction.dispose()
@@ -3532,7 +3543,7 @@ class ThreeGeometryViewport implements GeometryViewport {
   }
 
   #onPointerOrbitMove = (event: PointerEvent) => {
-    if (event.pointerType !== "mouse") return
+    if (this.#contextLost || event.pointerType !== "mouse") return
     const overDrawing =
       event.target === this.#canvas ||
       (event.target instanceof Node && this.#sketchNavigationElement?.contains(event.target))
@@ -3777,6 +3788,21 @@ class ThreeGeometryViewport implements GeometryViewport {
 
   readonly #renderFrames = createLatestFramePublisher<null>(() => this.#renderNow())
 
+  #onContextLost = (event: Event) => {
+    event.preventDefault()
+    this.#contextLost = true
+    this.#renderFrames.cancel()
+    this.cancelInteractions()
+    this.#onContextLostChange?.(true)
+  }
+
+  #onContextRestored = () => {
+    this.#contextLost = false
+    if (this.#sketchNavigationElement) this.#replaceOrbitControls()
+    this.#render()
+    this.#onContextLostChange?.(false)
+  }
+
   #render = () => {
     // Every scene mutation (including asynchronous preparation) uses this invalidating path.
     this.#scenePreparationDirty = true
@@ -3784,7 +3810,7 @@ class ThreeGeometryViewport implements GeometryViewport {
   }
 
   #renderCamera = () => {
-    if (!this.#disposed) this.#renderFrames.push(null)
+    if (!this.#disposed && !this.#contextLost) this.#renderFrames.push(null)
   }
 
   #renderNow = () => {
@@ -3830,6 +3856,7 @@ class ThreeGeometryViewport implements GeometryViewport {
   }
 
   #orientationInsetPlacement() {
+    if (this.#contextLost) return { x: 0, y: 0, size: 0 }
     const element = this.#orientationInsetOffsetElement
     const topOffset = element
       ? Number.parseFloat(
