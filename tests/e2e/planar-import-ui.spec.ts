@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Page } from "@playwright/test"
 import { readExtrusionFeatureParameters } from "../../packages/domain/src/part-design"
-import { viewerSketchProfileKey } from "../../packages/viewer/src/three-viewport"
+import { viewerSketchProfileKey } from "../../packages/viewer/src/sketch-reference-identity"
 import { openApplicationMenuItem } from "./application-menu-support"
 import { openProject, saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
