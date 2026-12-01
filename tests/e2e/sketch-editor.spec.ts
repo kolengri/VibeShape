@@ -2615,7 +2615,7 @@ test.describe("full sketch editor", () => {
     await expect(centerMarkers).toHaveCount(2)
     await expect(centerMarkers.locator("line")).toHaveCount(4)
     await expect(
-      drawing.locator('[data-sketch-entity-type="circle"][stroke-dasharray="6 4"]'),
+      drawing.locator('[data-sketch-entity-type="circle"][stroke-dasharray]'),
     ).toHaveCount(1)
   })
 
@@ -2635,16 +2635,24 @@ test.describe("full sketch editor", () => {
     const bounds = await unobscuredDrawingBounds(page, drawing)
 
     await selectSketchTool(page, "Rectangle tools", "Center rectangle R")
-    await page.mouse.click(bounds.x + bounds.width * 0.5, bounds.y + bounds.height * 0.5)
+    const origin = await sketchScreenPoint(drawing, 0, 0)
+    await page.mouse.move(origin.x + 2, origin.y - 2)
+    await expect(drawing.locator('[data-sketch-inference="coincident"]')).toBeVisible()
+    await page.mouse.click(origin.x + 2, origin.y - 2)
     await page.mouse.move(bounds.x + bounds.width * 0.7, bounds.y + bounds.height * 0.35)
     await expect(drawing.locator('[data-sketch-preview-tool="center-rectangle"]')).toBeVisible()
     await page.mouse.click(bounds.x + bounds.width * 0.7, bounds.y + bounds.height * 0.35)
 
+    const fixedCenter = drawing.locator('[data-sketch-entity-type="point"][cx="0"][cy="0"]')
+    await expect(fixedCenter).toHaveCount(1)
+    await expect(
+      page.getByRole("button", { name: "Select constraint Fixed", exact: true }),
+    ).toBeVisible()
     await expect(drawing.locator('[data-sketch-entity-type="point"]')).toHaveCount(5)
     await expect(drawing.locator('[data-sketch-entity-type="line"]')).toHaveCount(8)
-    await expect(
-      drawing.locator('[data-sketch-entity-type="line"][stroke-dasharray="6 4"]'),
-    ).toHaveCount(4)
+    await expect(drawing.locator('[data-sketch-entity-type="line"][stroke-dasharray]')).toHaveCount(
+      4,
+    )
     await expect(page.getByRole("button", { name: /^Set exact Horizontal:/ })).toBeVisible()
     await expect(page.getByText("Under-constrained", { exact: true })).toBeVisible()
 
@@ -3210,14 +3218,24 @@ test.describe("full sketch editor", () => {
     // The drawing spans the full viewport, so the free region's center is not the sketch origin;
     // place the centered slot at exact sketch coordinates through the plane projection.
     const slotCenter = await sketchScreenPoint(drawing, 0, 0)
-    const slotEnd = await sketchScreenPoint(drawing, 30, 0)
+    const projectedEnd = await sketchScreenPoint(drawing, 30, 0)
+    const slotEnd = { x: Math.round(projectedEnd.x), y: Math.round(projectedEnd.y) }
     const slotWidth = await sketchScreenPoint(drawing, 30, 12)
     await selectSketchTool(page, "Slot tools", "Centered slot")
     await page.mouse.click(slotCenter.x, slotCenter.y)
     await page.mouse.move(slotEnd.x, slotEnd.y)
-    // The preview follows the sub-pixel pointer; 0.001 mm is far below one screen pixel.
+    // Use a whole CSS pixel so every browser delivers the same pointer position.
     const slotPreview = drawing.locator('[data-sketch-preview-tool="centered-slot-end"] line')
-    await expect.poll(async () => Number(await slotPreview.getAttribute("x2"))).toBeCloseTo(30, 3)
+    await expect
+      .poll(async () => {
+        const end = await sketchScreenPoint(
+          drawing,
+          Number(await slotPreview.getAttribute("x2")),
+          Number(await slotPreview.getAttribute("y2")),
+        )
+        return Math.hypot(end.x - slotEnd.x, end.y - slotEnd.y)
+      })
+      .toBeLessThan(0.01)
     await page.mouse.click(slotEnd.x, slotEnd.y)
     await page.mouse.move(slotWidth.x, slotWidth.y)
     await expect(
@@ -3230,9 +3248,9 @@ test.describe("full sketch editor", () => {
     await expect(drawing.locator('[data-sketch-entity-type="arc"]')).toHaveCount(2)
     await expect(drawing.locator("[data-sketch-profile-index]")).toHaveCount(1)
     await openConstraintManager(page)
-    await expect(
-      drawing.locator('[data-sketch-entity-type="line"][stroke-dasharray="6 4"]'),
-    ).toHaveCount(1)
+    await expect(drawing.locator('[data-sketch-entity-type="line"][stroke-dasharray]')).toHaveCount(
+      1,
+    )
     await expect(page.getByText("Midpoint", { exact: true })).toBeVisible()
     await expect(page.getByText("Equal", { exact: true })).toHaveCount(2)
     await expect(page.getByText("Tangent", { exact: true })).toHaveCount(3)
@@ -3273,9 +3291,9 @@ test.describe("full sketch editor", () => {
     await expect(drawing.locator('[data-sketch-entity-type="line"]')).toHaveCount(3)
     await expect(drawing.locator('[data-sketch-entity-type="arc"]')).toHaveCount(2)
     await expect(drawing.locator("[data-sketch-profile-index]")).toHaveCount(1)
-    await expect(
-      drawing.locator('[data-sketch-entity-type="line"][stroke-dasharray="6 4"]'),
-    ).toHaveCount(1)
+    await expect(drawing.locator('[data-sketch-entity-type="line"][stroke-dasharray]')).toHaveCount(
+      1,
+    )
     await expect(page.getByText("Under-constrained", { exact: true })).toBeVisible()
   })
 

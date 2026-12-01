@@ -70,6 +70,8 @@ export type SketchAppendResult = Readonly<{
   sketch: SketchRecord
 }>
 
+type CenteredSketchAppendResult = SketchAppendResult & Readonly<{ centerPointId: SketchEntityId }>
+
 export type SketchConstraintDefinition<Constraint extends SketchConstraint = SketchConstraint> =
   Constraint extends SketchConstraint ? Omit<Constraint, "id" | "schemaVersion"> : never
 
@@ -302,7 +304,7 @@ export function appendSketchMidpointLine(
     endpoint: SketchPointTarget
     midpoint: SketchPointTarget
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const midpoint = resolvePointTarget(sketch, input.midpoint, true, input.createEntityId)
   const sketchWithMidpoint = midpoint.entity
@@ -352,6 +354,7 @@ export function appendSketchMidpointLine(
     lineId,
   } as const
   return {
+    centerPointId: midpoint.id,
     sketch: sketchRecordSchema.parse({
       ...sketch,
       entities: [...sketch.entities, ...additions],
@@ -370,7 +373,7 @@ export function appendSketchRectangle(
     firstCorner: SketchPoint2
     oppositeCorner: SketchPoint2
   },
-): SketchAppendResult {
+): SketchAppendResult & Readonly<{ cornerIds: FourEntityIds }> {
   const construction = input.construction ?? false
   const width = Math.abs(input.oppositeCorner.x - input.firstCorner.x)
   const height = Math.abs(input.oppositeCorner.y - input.firstCorner.y)
@@ -394,6 +397,7 @@ export function appendSketchRectangle(
     { schemaVersion: 0, id: input.createConstraintId(), type: "vertical", lineId: lineD },
   ]
   return {
+    cornerIds: pointIds,
     sketch: sketchRecordSchema.parse({
       ...sketch,
       entities: [...sketch.entities, ...entities],
@@ -600,7 +604,7 @@ export function appendSketchCenteredAlignedRectangle(
     sidePoint: SketchPointTarget
     widthPoint: SketchPoint2
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const center = resolvePointTarget(sketch, input.center, true, input.createEntityId)
   const sketchWithCenter = center.entity
@@ -656,6 +660,7 @@ export function appendSketchCenteredAlignedRectangle(
     input.createConstraintId,
   )
   return {
+    centerPointId: center.id,
     sketch: sketchRecordSchema.parse({
       ...sketch,
       entities: [...sketch.entities, ...additions],
@@ -716,7 +721,7 @@ export function appendSketchCenterRectangle(
     createConstraintId: ConstraintIdFactory
     createEntityId: EntityIdFactory
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult & Readonly<{ cornerIds: FourEntityIds }> {
   const center = resolvePointTarget(sketch, input.center, true, input.createEntityId)
   const sketchWithCenter = center.entity
     ? parsedSketch(sketch, [...sketch.entities, center.entity])
@@ -731,20 +736,14 @@ export function appendSketchCenterRectangle(
     },
     oppositeCorner: input.corner,
   })
-  const [pointA, pointB, pointC, pointD] = rectangle.createdEntityIds
-  if (!pointA || !pointB || !pointC || !pointD) {
-    throw new TypeError("Center rectangle corner identity allocation failed.")
-  }
-  const spokes = centerRectangleSpokes(
-    center.id,
-    [pointA, pointB, pointC, pointD],
-    input.createEntityId,
-  )
+  const spokes = centerRectangleSpokes(center.id, rectangle.cornerIds, input.createEntityId)
   const symmetryConstraints = centerRectangleSymmetryConstraints(
     [spokes.ids[0], spokes.ids[2]],
     input.createConstraintId,
   )
   return {
+    centerPointId: center.id,
+    cornerIds: rectangle.cornerIds,
     sketch: sketchRecordSchema.parse({
       ...rectangle.sketch,
       entities: [...rectangle.sketch.entities, ...spokes.entities],
@@ -998,7 +997,7 @@ export function appendSketchCenteredSlot(
     endCenter: SketchPointTarget
     widthPoint: SketchPoint2
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const centerLine = appendSketchMidpointLine(sketch, {
     construction: true,
     createConstraintId: input.createConstraintId,
@@ -1014,6 +1013,7 @@ export function appendSketchCenteredSlot(
     widthPoint: input.widthPoint,
   })
   return {
+    centerPointId: centerLine.centerPointId,
     sketch: slot.sketch,
     createdEntityIds: [...centerLine.createdEntityIds, ...slot.createdEntityIds],
   }
@@ -1027,7 +1027,7 @@ export function appendSketchCircle(
     createEntityId: EntityIdFactory
     perimeterPoint: SketchPoint2
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const center = resolvePointTarget(sketch, input.center, construction, input.createEntityId)
   const radius = distance(center.point, input.perimeterPoint)
@@ -1047,6 +1047,7 @@ export function appendSketchCircle(
     },
   ]
   return {
+    centerPointId: center.id,
     sketch: parsedSketch(sketch, [...sketch.entities, ...additions]),
     createdEntityIds: additions.map(({ id }) => id),
   }
@@ -1329,7 +1330,7 @@ export function appendSketchEllipse(
     primaryAxisPoint: SketchPointTarget
     secondaryRadiusPoint: SketchPoint2
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const center = resolvePointTarget(sketch, input.center, construction, input.createEntityId)
   const primaryAxisPoint = resolvePointTarget(
@@ -1370,6 +1371,7 @@ export function appendSketchEllipse(
     },
   ]
   return {
+    centerPointId: center.id,
     sketch: parsedSketch(sketch, [...sketch.entities, ...additions]),
     createdEntityIds: additions.map(({ id }) => id),
   }
@@ -1414,7 +1416,7 @@ export function appendSketchEllipticalArc(
     secondaryAxisPoint: SketchPoint2
     startPoint: SketchPointTarget
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const center = resolvePointTarget(sketch, input.center, construction, input.createEntityId)
   const primaryAxisPoint = resolvePointTarget(
@@ -1490,6 +1492,7 @@ export function appendSketchEllipticalArc(
     },
   ]
   return {
+    centerPointId: center.id,
     sketch: parsedSketch(sketch, [...sketch.entities, ...additions]),
     createdEntityIds: additions.map(({ id }) => id),
   }
@@ -1810,7 +1813,7 @@ export function appendSketchRegularPolygon(
     radiusPoint: SketchPointTarget
     sideCount: number
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const center = resolvePointTarget(sketch, input.center, true, input.createEntityId)
   const sketchWithCenter = center.entity
@@ -1832,7 +1835,7 @@ export function appendSketchRegularPolygon(
     throw new RangeError("A regular polygon requires a positive construction radius.")
   }
   const append = input.mode === "inscribed" ? appendInscribedPolygon : appendCircumscribedPolygon
-  return append(sketch, {
+  const result = append(sketch, {
     center,
     construction,
     createConstraintId: input.createConstraintId,
@@ -1840,6 +1843,7 @@ export function appendSketchRegularPolygon(
     geometry,
     radiusPoint,
   })
+  return { ...result, centerPointId: center.id }
 }
 
 export function appendSketchArc(
@@ -1851,7 +1855,7 @@ export function appendSketchArc(
     end: SketchPoint2
     start: SketchPoint2
   },
-): SketchAppendResult {
+): CenteredSketchAppendResult {
   const construction = input.construction ?? false
   const radius = distance(input.center, input.start)
   const endDistance = distance(input.center, input.end)
@@ -1884,6 +1888,7 @@ export function appendSketchArc(
     },
   ]
   return {
+    centerPointId,
     sketch: parsedSketch(sketch, [...sketch.entities, ...entities]),
     createdEntityIds: entities.map(({ id }) => id),
   }

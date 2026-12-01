@@ -382,14 +382,21 @@ type SketchGeometryPresentation = Readonly<{
   solvedCircles: ReadonlyMap<string, number>
 }>
 
-type PendingGeometry =
+type PendingGeometry = PendingPlacement &
+  Readonly<{ centerRelations?: readonly SketchPointRelationInference[] }>
+
+type PendingPlacement =
   | Readonly<{
       kind: "line"
       start: SketchPointTarget
       startRelations: readonly SketchPointRelationInference[]
     }>
   | Readonly<{ kind: "midpoint-line"; midpoint: SketchPointTarget }>
-  | Readonly<{ kind: "rectangle"; firstCorner: SketchPoint2 }>
+  | Readonly<{
+      kind: "rectangle"
+      firstCorner: SketchPoint2
+      firstCornerRelations: readonly SketchPointRelationInference[]
+    }>
   | Readonly<{ kind: "center-rectangle"; center: SketchPointTarget }>
   | Readonly<{ kind: "aligned-rectangle-end"; start: SketchPointTarget }>
   | Readonly<{
@@ -406,7 +413,6 @@ type PendingGeometry =
   | Readonly<{
       kind: "circle"
       center: SketchPointTarget
-      centerRelations: readonly SketchPointRelationInference[]
     }>
   | PendingSpline
   | Readonly<{
@@ -1878,13 +1884,12 @@ type SketchPointDrawingProps = Readonly<{
   control: boolean
   draggable: boolean
   dragging: boolean
-  editable: boolean
   markerScale: number
   modificationTarget: boolean
   onEntityAction: (event: PointerEvent<SVGElement>, entityId: SketchEntityId) => void
   onPointPointerDown: (event: PointerEvent<SVGCircleElement>, pointId: SketchEntityId) => void
   onSelect: (entityId: SketchEntityId, additive: boolean) => void
-  onTarget: (target: SketchPointTarget) => void
+  onTarget: ((target: SketchPointTarget) => void) | null
   point: DisplayPoint
   selectable: boolean
   selected: boolean
@@ -1993,7 +1998,6 @@ const SketchPoint = memo(function SketchPoint({
   control,
   draggable,
   dragging,
-  editable,
   markerScale,
   modificationTarget,
   onEntityAction,
@@ -2017,13 +2021,15 @@ const SketchPoint = memo(function SketchPoint({
         stroke="none"
         onPointerDown={(event) => {
           if (event.button !== 0) return
-          event.stopPropagation()
           if (selectable) {
+            event.stopPropagation()
             onSelect(point.id, event.metaKey || event.ctrlKey || event.shiftKey)
             if (draggable) onPointPointerDown(event, point.id)
           } else if (modificationTarget) {
+            event.stopPropagation()
             onEntityAction(event, point.id)
-          } else if (editable) {
+          } else if (onTarget && !event.shiftKey) {
+            event.stopPropagation()
             onTarget({ kind: "existing", pointId: point.id })
           }
         }}
@@ -2045,7 +2051,6 @@ const stableSketchPointDrawingKeys = [
   "control",
   "draggable",
   "dragging",
-  "editable",
   "markerScale",
   "modificationTarget",
   "onEntityAction",
@@ -2178,7 +2183,6 @@ function SketchGeometry({
           control={presentation.controlPointIds.has(point.id)}
           draggable={tool === "select"}
           dragging={point.id === draggingPointId}
-          editable={editable && (!modifiable || mirrorSourceSelection || transformSourceSelection)}
           markerScale={markerScale}
           modificationTarget={mirrorSourceSelection || transformSourceSelection}
           onEntityAction={geometryPointerDown}
@@ -2187,7 +2191,9 @@ function SketchGeometry({
           selected={selectedIds.has(point.id)}
           onPointPointerDown={onPointPointerDown}
           onSelect={onSelect}
-          onTarget={onTarget}
+          onTarget={
+            editable && !modifiable && !usesOriginPlacement(tool, pending) ? onTarget : null
+          }
         />
       ))}
     </g>
@@ -5771,6 +5777,17 @@ function placePoint(input: PlacementInput): PlacementUpdate {
   }
 }
 
+function applyCenterRelations(
+  result: { sketch: SketchRecord; centerPointId: SketchEntityId },
+  pending: PendingGeometry | null,
+) {
+  return appendInferredPointRelations(
+    result.sketch,
+    result.centerPointId,
+    pending?.centerRelations ?? [],
+  )
+}
+
 function appendInferredPointRelations(
   sketch: SketchRecord,
   pointId: SketchEntityId,
@@ -5990,16 +6007,22 @@ function appendInferredCoincidence(
       )
 }
 
+// Coordinate-based builders create their own point even when the pick lands on an existing one.
+function coordinatePointRelations(
+  inference: Pick<SketchPointInference, "target" | "relations">,
+): readonly SketchPointRelationInference[] {
+  return inference.target.kind === "existing"
+    ? [{ type: "coincident", pointId: inference.target.pointId }]
+    : inference.relations
+}
+
 function applyDraggedPointInference(
   sketch: SketchRecord,
   pointId: SketchEntityId,
   inference: SketchPointInference | null,
 ) {
   if (!inference) return sketch
-  if (inference.target.kind === "existing") {
-    return appendInferredCoincidence(sketch, pointId, inference.target.pointId)
-  }
-  return appendInferredPointRelations(sketch, pointId, inference.relations)
+  return appendInferredPointRelations(sketch, pointId, coordinatePointRelations(inference))
 }
 
 function appendInferredDirection(
@@ -6097,7 +6120,7 @@ function placeMidpointLine(input: PlacementInput): PlacementUpdate {
   ])
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -6443,43 +6466,23 @@ function directionInferenceGlyph(direction: SketchDirectionInference) {
   }
 }
 
-function createdRectanglePoint(
-  result: ReturnType<typeof appendSketchRectangle>,
-  point: SketchPoint2,
-) {
-  const createdIds = new Set<string>(result.createdEntityIds)
-  return result.sketch.entities.find(
-    (entity): entity is Extract<SketchEntity, { type: "point" }> =>
-      entity.type === "point" &&
-      createdIds.has(entity.id) &&
-      entity.x === point.x &&
-      entity.y === point.y,
-  )
-}
-
 function rectangleCreationPrecision(
   result: ReturnType<typeof appendSketchRectangle>,
   firstCorner: SketchPoint2,
   oppositeCorner: SketchPoint2,
-): SketchCreationPrecisionRequest | undefined {
-  const first = createdRectanglePoint(result, firstCorner)
-  const widthEnd = createdRectanglePoint(result, {
-    x: oppositeCorner.x,
-    y: firstCorner.y,
-  })
-  const opposite = createdRectanglePoint(result, oppositeCorner)
-  if (!first || !widthEnd || !opposite) return undefined
+): SketchCreationPrecisionRequest {
+  const [first, widthEnd, opposite] = result.cornerIds
   return {
     activeStep: 0,
     steps: [
       {
         anchor: { x: (firstCorner.x + oppositeCorner.x) / 2, y: firstCorner.y },
-        entityIds: [first.id, widthEnd.id],
+        entityIds: [first, widthEnd],
         initialKind: "horizontal-distance",
       },
       {
         anchor: { x: oppositeCorner.x, y: (firstCorner.y + oppositeCorner.y) / 2 },
-        entityIds: [widthEnd.id, opposite.id],
+        entityIds: [widthEnd, opposite],
         initialKind: "vertical-distance",
       },
     ],
@@ -6630,7 +6633,14 @@ function slotCreationPrecision(
 
 function placeRectangle(input: PlacementInput): PlacementUpdate {
   if (input.pending?.kind !== "rectangle") {
-    return { draft: null, pending: { kind: "rectangle", firstCorner: input.point } }
+    return {
+      draft: null,
+      pending: {
+        kind: "rectangle",
+        firstCorner: input.point,
+        firstCornerRelations: coordinatePointRelations(input),
+      },
+    }
   }
   const result = appendSketchRectangle(input.draft, {
     construction: input.construction,
@@ -6644,9 +6654,18 @@ function placeRectangle(input: PlacementInput): PlacementUpdate {
     input.pending.firstCorner,
     input.point,
   )
+  const firstSnapped = appendInferredPointRelations(
+    result.sketch,
+    result.cornerIds[0],
+    input.pending.firstCornerRelations,
+  )
   return {
-    ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    creationPrecision,
+    draft: appendInferredPointRelations(
+      firstSnapped,
+      result.cornerIds[2],
+      coordinatePointRelations(input),
+    ),
     pending: null,
   }
 }
@@ -6669,8 +6688,8 @@ function placeCenterRectangle(input: PlacementInput): PlacementUpdate {
   })
   const creationPrecision = rectangleCreationPrecision(result, reflectedCorner, input.point)
   return {
-    ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    creationPrecision,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -6754,7 +6773,7 @@ function placeCenteredAlignedRectangle(input: PlacementInput): PlacementUpdate {
     : undefined
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -6824,7 +6843,7 @@ function placeCenteredSlot(input: PlacementInput): PlacementUpdate {
     : undefined
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -6859,7 +6878,7 @@ function placeCircle(input: PlacementInput): PlacementUpdate {
   if (input.pending?.kind !== "circle") {
     return {
       draft: null,
-      pending: { kind: "circle", center: input.target, centerRelations: input.relations },
+      pending: { kind: "circle", center: input.target },
     }
   }
   const result = appendSketchCircle(input.draft, {
@@ -6871,19 +6890,9 @@ function placeCircle(input: PlacementInput): PlacementUpdate {
   const creationPrecision = curveCreationPrecision(result, "circle", [
     { anchor: input.point, initialKind: "diameter" },
   ])
-  const circle = result.sketch.entities.find(
-    (entity) => entity.type === "circle" && result.createdEntityIds.includes(entity.id),
-  )
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft:
-      circle?.type === "circle"
-        ? appendInferredPointRelations(
-            result.sketch,
-            circle.centerPointId,
-            input.pending.centerRelations,
-          )
-        : result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -6963,7 +6972,7 @@ function placeEllipse(input: PlacementInput): PlacementUpdate {
   ])
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -7027,7 +7036,7 @@ function placeEllipticalArcEnd(
   ])
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -7093,7 +7102,7 @@ function completeRegularPolygon(
   ])
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -7173,7 +7182,7 @@ function placeArc(input: PlacementInput): PlacementUpdate {
   ])
   return {
     ...(creationPrecision ? { creationPrecision } : {}),
-    draft: result.sketch,
+    draft: applyCenterRelations(result, input.pending),
     pending: null,
   }
 }
@@ -7278,14 +7287,39 @@ const placementBuilders = {
   (input: PlacementInput) => PlacementUpdate
 >
 
+const centerFirstTools: ReadonlySet<SketchEditorTool> = new Set([
+  "arc",
+  "center-rectangle",
+  "centered-aligned-rectangle",
+  "centered-slot",
+  "circle",
+  "circumscribed-polygon",
+  "ellipse",
+  "elliptical-arc",
+  "inscribed-polygon",
+  "midpoint-line",
+])
+
+function usesOriginPlacement(tool: SketchEditorTool, pending: PendingGeometry | null) {
+  return (
+    supportsPersistentPointRelations(tool) ||
+    tool === "rectangle" ||
+    (!pending && centerFirstTools.has(tool))
+  )
+}
+
 function placementUpdate(tool: SketchEditorTool, input: PlacementInput) {
-  return isSketchSelectionTool(tool) ||
-    tool === "use" ||
-    tool === "intersection" ||
-    tool === "pierce" ||
-    isSketchModificationTool(tool)
-    ? null
-    : placementBuilders[tool as keyof typeof placementBuilders](input)
+  if (!Object.hasOwn(placementBuilders, tool)) return null
+  const update = placementBuilders[tool as keyof typeof placementBuilders](input)
+  if (!update.pending || !centerFirstTools.has(tool)) return update
+  const centerRelations = input.pending
+    ? input.pending.centerRelations
+    : tool === "arc"
+      ? coordinatePointRelations(input)
+      : input.relations
+  return centerRelations?.length
+    ? { ...update, pending: { ...update.pending, centerRelations } }
+    : update
 }
 
 function safePlacementUpdate(tool: SketchEditorTool, input: PlacementInput) {
@@ -8099,7 +8133,7 @@ function inferredExternalEntityIds(
       if (reference) ids.add(reference.id)
     }
   }
-  appendRelations(pendingPointRelations(pending))
+  if (pending?.kind === "line") appendRelations(pending.startRelations)
   if (inference) {
     appendRelations(inference.relations)
     if (inference.direction?.type === "parallel" || inference.direction?.type === "perpendicular") {
@@ -8107,17 +8141,6 @@ function inferredExternalEntityIds(
     }
   }
   return ids
-}
-
-function pendingPointRelations(pending: PendingGeometry | null) {
-  switch (pending?.kind) {
-    case "line":
-      return pending.startRelations
-    case "circle":
-      return pending.centerRelations
-    default:
-      return []
-  }
 }
 
 function remapPointRelation(
@@ -8142,14 +8165,6 @@ function remapPendingExternalInference(
   pending: PendingGeometry | null,
   projectedIds: ReadonlyMap<SketchEntityId, SketchEntityId>,
 ): PendingGeometry | null {
-  if (pending?.kind === "circle") {
-    return {
-      ...pending,
-      centerRelations: pending.centerRelations.map((relation) =>
-        remapPointRelation(relation, projectedIds),
-      ),
-    }
-  }
   return pending?.kind === "line"
     ? {
         ...pending,
@@ -8366,7 +8381,7 @@ const alwaysSupportsPointInference = () => true
 const neverSupportsPointInference = () => false
 const pointInferenceSupport = {
   "aligned-rectangle": alwaysSupportsPointInference,
-  arc: neverSupportsPointInference,
+  arc: (pending) => !pending,
   circle: (pending) => pending?.kind !== "circle",
   ellipse: (pending) => pending?.kind !== "ellipse-secondary",
   "elliptical-arc": (pending) =>
@@ -8391,7 +8406,7 @@ const pointInferenceSupport = {
   mirror: neverSupportsPointInference,
   offset: neverSupportsPointInference,
   point: alwaysSupportsPointInference,
-  rectangle: neverSupportsPointInference,
+  rectangle: alwaysSupportsPointInference,
   select: neverSupportsPointInference,
   use: neverSupportsPointInference,
   slot: (pending) => pending?.kind !== "slot-width",
@@ -8936,6 +8951,8 @@ function placementInferenceReferences(
   candidates: ReturnType<SketchInferenceCandidateQuery<SketchInferencePoint>>,
 ) {
   return {
+    includeOrigin: usesOriginPlacement(input.editorTool, input.pending),
+    points: candidates.points,
     arcs: input.editorTool === "line" ? input.references.arcs : [],
     curves: supportsRelations ? input.references.curves : [],
     directionLines: supportsRelations ? input.directionLines : [],
@@ -8986,9 +9003,7 @@ function placementInference(input: {
   return inferSketchPoint({
     ...placementInferenceAnchorOptions(anchor),
     ...references,
-    includeOrigin: input.editorTool === "circle" || supportsRelations,
     point: input.point,
-    points: candidates.points,
     tolerance,
   })
 }
@@ -9546,10 +9561,7 @@ function useSketchPointDrag({
   const start = useCallback(
     (event: PointerEvent<SVGCircleElement>, pointId: SketchEntityId) => {
       if (
-        draft?.entities.some(
-          (entity) => entity.type === "circle" && entity.centerPointId === pointId,
-        ) &&
-        draft.constraints.some(
+        draft?.constraints.some(
           (constraint) => constraint.type === "fixed" && constraint.pointId === pointId,
         )
       )
@@ -9630,6 +9642,7 @@ type SketchDrawingViewProps = Readonly<{
       selectionKey: string
     }> | null
     pending: PendingGeometry | null
+    previewSketch: SketchRecord
     preselectedEntityId: SketchEntityId | null
     trimGestureActive: boolean
     transform: Readonly<{
@@ -10301,7 +10314,11 @@ function SketchDrawingView({
                 geometry={state.geometry}
                 pattern={state.circularPattern}
               />
-              <PendingPreview cursor={state.cursor} pending={state.pending} sketch={sketch} />
+              <PendingPreview
+                cursor={state.cursor}
+                pending={state.pending}
+                sketch={state.previewSketch}
+              />
               <InferenceGlyph bounds={state.bounds} inference={state.inference} />
             </g>
           </svg>
@@ -12025,19 +12042,54 @@ function beginSketchOffsetFromSource(input: {
   input.setPending({ kind: "offset-distance", lineIds, referenceLineId: entity.id })
 }
 
+// Center-based builders measure existing points where the solver displays them. Only new
+// geometry and constraints belong in the edit; existing points retain their authored seeds.
+function solvedCenterPlacement(
+  draft: SketchRecord | null,
+  tool: SketchEditorTool,
+  solution: SolvedSketchWire | null,
+  displayed: SketchGeometryPresentation["localPointsById"],
+) {
+  if (!draft || !solution || !centerFirstTools.has(tool)) return null
+  const originals = new Map<SketchEntityId, SketchEntity>()
+  const entities = draft.entities.map((entity) => {
+    if (entity.type !== "point") return entity
+    const point = displayed.get(entity.id)
+    if (!point || (entity.x === point.x && entity.y === point.y)) return entity
+    originals.set(entity.id, entity)
+    return { ...entity, x: point.x, y: point.y }
+  })
+  if (!originals.size) return null
+  return {
+    sketch: { ...draft, entities },
+    restore: (next: SketchRecord): SketchRecord => ({
+      ...next,
+      entities: next.entities.map((entity) => originals.get(entity.id) ?? entity),
+    }),
+  }
+}
+
 function useAppendSketchPlacement(input: {
   configuration: Pick<
     SketchDrawingConfiguration,
-    "construction" | "draft" | "editorTool" | "onDraftChange" | "onEditorToolChange"
+    "construction" | "draft" | "editorTool" | "onDraftChange" | "onEditorToolChange" | "solution"
   >
+  displayed: SketchGeometryPresentation["localPointsById"]
+  previewBase: SketchRecord
   inferencePresentation: ReturnType<typeof useSketchInferencePresentation>
   pending: PendingGeometry | null
   setCreationPrecision: Dispatch<SetStateAction<SketchCreationPrecisionRequest | null>>
   setInference: Dispatch<SetStateAction<SketchPointInference | null>>
   setPending: Dispatch<SetStateAction<PendingGeometry | null>>
 }) {
-  const { construction, draft, editorTool, onDraftChange, onEditorToolChange } = input.configuration
-  return useCallback(
+  const { construction, editorTool, onDraftChange, onEditorToolChange } = input.configuration
+  const { draft: authored, solution } = input.configuration
+  const solvedPlacement = useMemo(
+    () => solvedCenterPlacement(authored, editorTool, solution, input.displayed),
+    [authored, editorTool, solution, input.displayed],
+  )
+  const draft = solvedPlacement?.sketch ?? authored
+  const appendAt = useCallback(
     (target: SketchPointTarget, pointInference?: SketchPointInference) => {
       if (!draft) return
       const commitsPlacement = editorTool !== "line" || input.pending?.kind === "line"
@@ -12049,7 +12101,11 @@ function useAppendSketchPlacement(input: {
             pending: input.pending,
           })
         : { draft, inference: pointInference, pending: input.pending }
-      const point = pointForTarget(materialized.draft, target)
+      const coordinatePick = editorTool === "rectangle" || editorTool === "arc"
+      const point =
+        coordinatePick && pointInference
+          ? pointInference.point
+          : pointForTarget(materialized.draft, target)
       const placementInput = placementInputWithInference({
         construction,
         draft: materialized.draft,
@@ -12059,7 +12115,7 @@ function useAppendSketchPlacement(input: {
         target,
       })
       publishPlacementResolution(safePlacementUpdate(editorTool, placementInput), {
-        onDraftChange,
+        onDraftChange: (next) => onDraftChange(solvedPlacement?.restore(next) ?? next),
         onEditorToolChange,
         setCreationPrecision: input.setCreationPrecision,
         setInference: input.setInference,
@@ -12072,6 +12128,7 @@ function useAppendSketchPlacement(input: {
       editorTool,
       input.inferencePresentation.externalCandidatesByInferenceId,
       input.pending,
+      solvedPlacement,
       input.setCreationPrecision,
       input.setInference,
       input.setPending,
@@ -12079,6 +12136,7 @@ function useAppendSketchPlacement(input: {
       onEditorToolChange,
     ],
   )
+  return { appendAt, previewSketch: solvedPlacement?.sketch ?? input.previewBase }
 }
 
 function useSketchDrawingCanvas(
@@ -12195,8 +12253,10 @@ function SketchDrawing({
     geometry,
     inference,
   })
-  const appendAt = useAppendSketchPlacement({
+  const { appendAt, previewSketch } = useAppendSketchPlacement({
     configuration,
+    displayed: geometry.localPointsById,
+    previewBase: trimDisplay.sketch,
     inferencePresentation,
     pending,
     setCreationPrecision: creationPrecision.setRequest,
@@ -12519,6 +12579,7 @@ function SketchDrawing({
           inference,
           linearPattern: linearPattern.presentation,
           pending,
+          previewSketch,
           preselectedEntityId: editorTool === "trim" ? trimGesture.preselectedEntityId : null,
           transform: transform.presentation,
           trimGestureActive: trimGesture.active,
