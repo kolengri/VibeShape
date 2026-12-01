@@ -678,23 +678,29 @@ def _conditions(request, mesh, nodes, cells, cell_size, source, deadline):
             terms.append({"force": force, "facets": keys})
         loads.append({"name": name, **terms[0], **({"additionalLoads": terms[1:]} if len(terms) > 1 else {})})
     protected = set()
-    surface_protected = np.zeros(len(cells), dtype=bool)
+    protected_mask = np.zeros(len(cells), dtype=bool)
     for region in surfaces:
         selected_facets = _surface_mask(facet_matches, region, surface_band)
         if any(region is preserved for preserved in preserve):
             _require(np.any(selected_facets), "no-preserve-cells", "A preserved surface selects no actual exterior FEM facet; adjust its surface selection or resolution.")
-        surface_protected[owners[selected_facets]] = True
+        protected_mask[owners[selected_facets]] = True
         # The nearest full-source surface defines membership, including curved
         # and trimmed faces.  A half-cell diagonal conservatively rounds depth
         # to whole cells; depth does not cross another surface's nearest region.
-        surface_protected |= _surface_mask(cell_matches, region, region["depth"] / cell_size + math.sqrt(3) / 2)
-    boxes = [region for region in preserve if not isinstance(region, dict)]
+        protected_mask |= _surface_mask(cell_matches, region, region["depth"] / cell_size + math.sqrt(3) / 2)
+    for index, region in enumerate(preserve):
+        if isinstance(region, dict):
+            continue
+        rlo, rhi = region
+        selected = np.ones(len(cells), dtype=bool)
+        for axis in range(3):
+            selected &= origin[axis] + cells[:, axis] * cell_size <= rhi[axis] + tolerance
+            selected &= origin[axis] + (cells[:, axis] + 1) * cell_size >= rlo[axis] - tolerance
+        _require(np.any(selected), "no-preserve-cells",
+                 f"Preservation box {index + 1} selects no actual FEM cell; adjust its bounds or resolution.")
+        protected_mask |= selected
     for index, cell in enumerate(cells):
-        corners = cell + HEX_CORNERS
-        if any(tuple(p) in protected_keys for p in corners):
-            protected.add(tuple(cell))
-        lo, hi = origin + cell * cell_size, origin + (cell + 1) * cell_size
-        if surface_protected[index] or any(np.all((lo <= rhi + tolerance) & (hi >= rlo - tolerance)) for rlo, rhi in boxes):
+        if protected_mask[index] or any(tuple(p) in protected_keys for p in cell + HEX_CORNERS):
             protected.add(tuple(cell))
     return fixed_keys, loads, protected
 

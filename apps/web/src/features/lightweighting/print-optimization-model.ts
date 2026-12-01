@@ -1,7 +1,10 @@
-import { preparePrintOptimization } from "@vibeshape/structural-optimization/print-optimization"
+import { hasCertifiedPlane } from "@vibeshape/application/model-body-topology"
+import {
+  PrintOptimizationSetupError,
+  preparePrintOptimization,
+} from "@vibeshape/structural-optimization/print-optimization"
 import type { LightweightingFields, LightweightingSource } from "./lightweighting-model"
 import { sameLightweightingSource } from "./lightweighting-model"
-import { faceTriangleIndices } from "./lightweighting-surface-selection"
 
 export type PrintOptimizationFields = {
   captured: LightweightingSource | null
@@ -67,19 +70,57 @@ export function samePrintOptimizationSource(
   )
 }
 
+export function printFaceTriangles(
+  source: LightweightingSource,
+  bedFaceId: number,
+  preserveFaceIds: readonly number[],
+) {
+  const preserved = new Set(preserveFaceIds)
+  const selected = new Set([bedFaceId, ...preserved])
+  const bindings = source.body.topologyCandidates.filter(
+    (face) =>
+      face.kind === "face" && face.meshFaceId !== undefined && selected.has(face.meshFaceId),
+  )
+  if (
+    bindings.length !== selected.size ||
+    new Set(bindings.map((face) => face.meshFaceId)).size !== selected.size
+  )
+    throw new PrintOptimizationSetupError(
+      "invalid-settings",
+      "The selected faces have no unique current native tessellation binding.",
+    )
+  const bed = bindings.find((face) => face.meshFaceId === bedFaceId)
+  if (!bed || !hasCertifiedPlane(bed))
+    throw new PrintOptimizationSetupError("nonplanar-bed", "Select an exact planar print face.")
+
+  const bedTriangleIndices: number[] = []
+  const preserveTriangleIndices: number[] = []
+  source.body.mesh.triangleFaceIds.forEach((face, triangle) => {
+    selected.delete(face)
+    if (face === bedFaceId) bedTriangleIndices.push(triangle)
+    if (preserved.has(face)) preserveTriangleIndices.push(triangle)
+  })
+  if (selected.size)
+    throw new PrintOptimizationSetupError(
+      "invalid-settings",
+      "A selected face has no current native tessellation triangles.",
+    )
+  return { bedTriangleIndices, preserveTriangleIndices }
+}
+
 export function preparePrintFields(
   source: LightweightingSource,
   material: LightweightingFields,
   fields: PrintOptimizationFields,
 ) {
   if (!samePrintOptimizationSource(source, fields.captured) || fields.bedFace === null) return null
+  const faces = printFaceTriangles(source, fields.bedFace, fields.preserveFaces)
   const prepared = preparePrintOptimization({
     mesh: {
       vertices: Array.from(source.body.mesh.precisePositions ?? source.body.mesh.positions),
       indices: Array.from(source.body.mesh.indices),
     },
-    bedTriangleIndices: faceTriangleIndices(source, [fields.bedFace]),
-    preserveTriangleIndices: faceTriangleIndices(source, fields.preserveFaces),
+    ...faces,
     material: {
       youngModulusMpa: numeric(material.youngModulusMpa),
       poissonRatio: numeric(material.poissonRatio),
@@ -99,7 +140,7 @@ export function preparePrintFields(
     analysisContext: {
       scenarioBasis: "normalized-longest-span-end-clamped" as const,
       sourceToPrintFrame: prepared.frame,
-      bedTriangleIndices: faceTriangleIndices(source, [fields.bedFace]),
+      bedTriangleIndices: faces.bedTriangleIndices,
       materialModel: "isotropic-without-layer-adhesion" as const,
     },
   }

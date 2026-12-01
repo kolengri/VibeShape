@@ -10,8 +10,7 @@ import {
   preparePrintOptimization,
 } from "@vibeshape/structural-optimization/print-optimization"
 import type { LightweightingSource } from "./lightweighting-model"
-import { faceTriangleIndices } from "./lightweighting-surface-selection"
-import { defaultPrintOptimizationParameters } from "./print-optimization-model"
+import { defaultPrintOptimizationParameters, printFaceTriangles } from "./print-optimization-model"
 
 function resolvePrintFace(source: LightweightingSource, reference: BodyFaceRef) {
   if (reference.featureId !== source.featureId || reference.outputRole !== source.outputRole)
@@ -36,13 +35,7 @@ function resolvePrintFace(source: LightweightingSource, reference: BodyFaceRef) 
     ({ candidateId }) => candidateId === resolved.candidateIds[0],
   )
   const faceId = candidate?.meshFaceId
-  if (
-    faceId === undefined ||
-    source.body.topologyCandidates.filter(
-      (face) => face.kind === "face" && face.meshFaceId === faceId,
-    ).length !== 1 ||
-    faceTriangleIndices(source, [faceId]).length === 0
-  )
+  if (faceId === undefined)
     throw new PrintOptimizationSetupError(
       "invalid-settings",
       "The selected face has no unique current native tessellation binding.",
@@ -80,8 +73,7 @@ export function prepareAutomatedPrintOptimization(
       vertices: Array.from(source.body.mesh.precisePositions ?? source.body.mesh.positions),
       indices: Array.from(source.body.mesh.indices),
     },
-    bedTriangleIndices: faceTriangleIndices(source, [bedFaceId]),
-    preserveTriangleIndices: faceTriangleIndices(source, preserveFaceIds),
+    ...printFaceTriangles(source, bedFaceId, preserveFaceIds),
   })
   return { ...prepared, configuration, preserveFaceIds }
 }

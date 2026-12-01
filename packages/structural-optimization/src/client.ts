@@ -15,6 +15,7 @@ import {
 import { StructuralOptimizationError } from "./errors"
 import { invalidInputMessage } from "./input-diagnostics"
 import { encodeStructuralSnapshot } from "./mesh"
+import { signedMeshVolume } from "./mesh-volume"
 
 export { StructuralOptimizationError } from "./errors"
 
@@ -324,6 +325,11 @@ function validateFeasibility(
     throw new StructuralOptimizationError(
       "invalid-result",
       "The solver returned inconsistent model metrics.",
+    )
+  if (Math.abs(signedMeshVolume(result.mesh) / result.optimized.volumeMm3 - 1) > 1e-8)
+    throw new StructuralOptimizationError(
+      "invalid-result",
+      "The snapshot mesh volume differs from the analyzed cell volume.",
     )
   encodeStructuralSnapshot(result.mesh, input.cellSizeMm)
 }

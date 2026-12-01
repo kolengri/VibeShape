@@ -1150,6 +1150,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
       format: GeometryExportFormat,
       revision: number,
       meshQuality?: MeshExportQuality,
+      partId?: string,
     ) => {
       if (!currentReport() || revision !== active.snapshot.revision)
         return automationCommitFailure(
@@ -1157,7 +1158,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
           "The active project changed before export.",
           true,
         )
-      const result = await exportActiveDocument(format, undefined, meshQuality)
+      const result = await exportActiveDocument(format, partId, meshQuality)
       if (!result.ok) return result
       if (!currentReport() || active.snapshot.revision !== revision)
         return automationCommitFailure(
@@ -1492,9 +1493,9 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
       documentId: capturedDocumentId,
       currentRevision: () => active.snapshot.revision,
       isActive: () => currentReport() !== null,
-      async prepare(format, revision, meshQuality) {
+      async prepare(format, revision, meshQuality, partId) {
         if (format !== "vshape") {
-          const result = await exportRevisionBound(format, revision, meshQuality)
+          const result = await exportRevisionBound(format, revision, meshQuality, partId)
           return preparedModelExport(result, capturedDocumentId, revision, format)
         }
         if (!currentReport() || active.snapshot.revision !== revision) return { ok: false as const }

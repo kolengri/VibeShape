@@ -6,6 +6,7 @@ import type {
   StructuralOptimizationInput,
   StructuralOptimizationResult,
 } from "@vibeshape/structural-optimization/contract"
+import { printOptimizationFace } from "../../../../../packages/automation-api/src/print-optimization.test-fixtures"
 import { StructuralOptimizationError } from "../../../../../packages/structural-optimization/src/errors"
 import { vi } from "../../../../../tests/unit/support/bun-test"
 import type { DocumentControllerState } from "../../document/document-controller"
@@ -1243,9 +1244,19 @@ describe("Lightweighting workflow", () => {
 })
 
 describe("Automatic print optimization", () => {
-  function printBody(): ModelBodyGeometry {
+  function printBody(bedGeometryClass = "PLANE"): ModelBodyGeometry {
     return {
       ...body,
+      topologyCandidates: [1, 3, 5].map((faceId) => ({
+        candidateId: `face:${faceId}`,
+        kind: "face",
+        lineageTokens: [],
+        signature: {
+          ...printOptimizationFace().signature,
+          geometryClass: faceId === 5 ? bedGeometryClass : "PLANE",
+        },
+        meshFaceId: faceId,
+      })),
       shape: {
         ...body.shape,
         volume: 1024,
@@ -1265,8 +1276,8 @@ describe("Automatic print optimization", () => {
       },
     }
   }
-  function setupPrint() {
-    const sourceBody = printBody()
+  function setupPrint(bedGeometryClass?: string) {
+    const sourceBody = printBody(bedGeometryClass)
     ports.exact.mockImplementation(async ({ preserveFaceIds }: { preserveFaceIds: number[] }) => {
       const { mesh: _mesh, ...verification } = result
       const digest = "c".repeat(64)
@@ -1369,6 +1380,15 @@ describe("Automatic print optimization", () => {
       expect(ports.apply).not.toHaveBeenCalled()
     },
   )
+  it("disables optimization when the picked flat mesh belongs to a curved native face", async () => {
+    setupPrint("BSPLINE_SURFACE")
+    await readyPrint()
+    expect(screen.getByText(messages.app.printOptimization.errors["nonplanar-bed"])).toBeTruthy()
+    expect(
+      (screen.getByRole("button", { name: "Optimize for printing" }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(ports.optimize).not.toHaveBeenCalled()
+  })
   it("starts with a bed face and plastic, preserves only marked regions, and generates a compound torsion case", async () => {
     setupPrint()
     const run = screen.getByRole("button", { name: "Optimize for printing" }) as HTMLButtonElement

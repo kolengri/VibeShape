@@ -61,6 +61,7 @@ export type BinaryExportSourcePort = Readonly<{
     format: ModelFormat,
     revision: number,
     meshQuality?: MeshExportQuality,
+    partId?: string,
   ) => Promise<PreparedFile>
 }>
 type PrepareOperation = Extract<
@@ -97,12 +98,10 @@ async function prepareExportSource(
       format: "vshape" as const,
       prepared: await source.prepare("vshape", operation.arguments.revision),
     }
-  const { format, revision, meshQuality } = operation.arguments
+  const { format, revision, meshQuality, partId } = operation.arguments
   return {
     format,
-    prepared: meshQuality
-      ? await source.prepare(format, revision, meshQuality)
-      : await source.prepare(format, revision),
+    prepared: await source.prepare(format, revision, meshQuality, partId),
   }
 }
 /** Retains one detached file for the paired actor; native export remains the document's responsibility. */

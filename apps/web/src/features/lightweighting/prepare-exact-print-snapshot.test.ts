@@ -388,6 +388,30 @@ describe("exact print snapshot preparation", () => {
     expect(commit).not.toHaveBeenCalled()
   })
 
+  it("reports the independently measured STEP volume after round-trip rounding", async () => {
+    const inspected = inspection()
+    const output = inspected.outputs[0]
+    if (!output) throw new Error("Expected one inspected solid.")
+    output.signature.volume = 500.00003
+    inspect.mockResolvedValueOnce(inspected)
+    const ready = await prepareExactPrintSnapshot(options())
+    expect(ready?.exact.volumeMm3).toBe(output.signature.volume)
+  })
+
+  it("rejects a STEP that round-trips to the source volume within reconstruction tolerance", async () => {
+    const native = reconstruction()
+    native.volumeMm3 = 999.99995
+    reconstruct.mockResolvedValueOnce(native)
+    const inspected = inspection()
+    const output = inspected.outputs[0]
+    if (!output) throw new Error("Expected one inspected solid.")
+    output.signature.volume = native.sourceVolumeMm3
+    inspect.mockResolvedValueOnce(inspected)
+    await expect(prepareExactPrintSnapshot(options())).rejects.toMatchObject({
+      code: "exact-reconstruction-failed",
+    })
+  })
+
   it.each(["volume", "multiple-solids", "invalid-solid"])(
     "rejects %s in the independent STEP inspection",
     async (kind) => {

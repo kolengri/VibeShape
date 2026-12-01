@@ -27,7 +27,7 @@ type Settings = {
   mode: QuickLightweightingSettings["mode"]
   removalPercent: number
   detail: number
-  skinCells: number
+  skinThicknessMm: number | null
   cellType: "gyroid" | "schwarz-p" | "schwarz-d"
   periodFraction: number
 }
@@ -76,7 +76,13 @@ function quickGenerationInput(source: LightweightingSource | null, settings: Set
     cellType: settings.cellType,
     latticeCellSizeMm: cellSizeMm * settings.detail * settings.periodFraction,
     cellSizeMm,
-    skinThicknessMm: cellSizeMm * settings.skinCells,
+    skinThicknessMm:
+      settings.mode === "open-organic"
+        ? 0
+        : Math.max(
+            2 * cellSizeMm,
+            settings.skinThicknessMm ?? cellSizeMm * settings.detail * (2.5 / 32),
+          ),
   }
 }
 
@@ -296,7 +302,7 @@ export function useQuickLightweightingTask({
     mode: "open-organic",
     removalPercent: 50,
     detail: 32,
-    skinCells: 2.5,
+    skinThicknessMm: null,
     cellType: "gyroid",
     periodFraction: 6 / 32,
   })

@@ -17,6 +17,7 @@ import {
 
 import { fitEdgeBezierChain } from "./edge-bezier-chain"
 import { edgeDisplayPolyline } from "./edge-display-polyline"
+import { nativeScope } from "./occt-native-scope"
 
 type Vector3 = [number, number, number]
 type ReferenceGeometry = NonNullable<TopologyCandidate["referenceGeometry"]>
@@ -181,10 +182,36 @@ function readEllipticalReferenceGeometry(edge: Edge): ReferenceGeometry | undefi
   }
 }
 
+function splinePlane(face: Face, origin: Vector3, normal: Vector3): ReferenceGeometry | undefined {
+  const occt = getOC()
+  return nativeScope("Spline plane inspection", (own) => {
+    // Surface_2 applies the face location. BSpline conversion is exact for Bezier and spline inputs.
+    const surface = own(occt.BRep_Tool.Surface_2(face.wrapped))
+    const handle = own(occt.GeomConvert.SurfaceToBSplineSurface(surface))
+    const spline = handle.get()
+    const tolerance = occt.Precision.Confusion()
+    const nu = spline.NbUPoles()
+    const nv = spline.NbVPoles()
+    // Positive rational basis weights keep the entire surface inside the control net's slab.
+    for (let u = 1; u <= nu; u++) {
+      for (let v = 1; v <= nv; v++) {
+        const [x, y, z] = readOcctCoordinate(spline.Pole(u, v))
+        const distance =
+          (x - origin[0]) * normal[0] + (y - origin[1]) * normal[1] + (z - origin[2]) * normal[2]
+        if (!(Math.abs(distance) <= tolerance)) return undefined
+      }
+    }
+    return { kind: "plane-face", origin, normal }
+  })
+}
+
 function readAnalyticFaceGeometry(
   face: Face,
   normal: Vector3 | undefined,
+  centroid: Vector3,
 ): ReferenceGeometry | undefined {
+  if (face.geomType === "BSPLINE_SURFACE" || face.geomType === "BEZIER_SURFACE")
+    return normal ? splinePlane(face, centroid, normal) : undefined
   if (!["PLANE", "CYLINDRE", "SPHERE"].includes(face.geomType)) return undefined
   const adaptor = new (getOC().BRepAdaptor_Surface_2)(face.wrapped, true)
   try {
@@ -235,7 +262,8 @@ function readFaceSample(face: Face, index: number): TopologySample {
   const edges = face.edges
   try {
     const direction = normalizedDirection(face.normalAt())
-    const referenceGeometry = readAnalyticFaceGeometry(face, direction)
+    const centroid = properties.centerOfMass
+    const referenceGeometry = readAnalyticFaceGeometry(face, direction, centroid)
     return {
       candidateId: `face:${index}`,
       kind: "face",
@@ -246,7 +274,7 @@ function readFaceSample(face: Face, index: number): TopologySample {
         kind: "face",
         geometryClass: face.geomType,
         measure: properties.area,
-        centroid: properties.centerOfMass,
+        centroid,
         bounds: readBounds(face),
         ...(direction ? { direction, directionMode: "oriented" as const } : {}),
         boundaryCount: new Set(edges.map((edge) => edge.hashCode)).size,

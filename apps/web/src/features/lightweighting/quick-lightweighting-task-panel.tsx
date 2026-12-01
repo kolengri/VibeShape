@@ -5,7 +5,7 @@ import { Button } from "@vibeshape/ui/components/button"
 import { Field, FieldLabel, fieldVariants } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
-import { useMemo, useRef } from "react"
+import { useMemo, useRef, useState } from "react"
 import { ActionAvailability } from "../../components/action-availability"
 import { TaskPanelLayout } from "../../components/task-panel-layout"
 import { TaskPanelLifecycleActions } from "../../components/task-panel-lifecycle-actions"
@@ -25,7 +25,7 @@ function RangeControl({
   min,
   sliderMin = min,
   max,
-  limitMax,
+  exclusiveMax,
   unitScale = 1,
   step,
   disabled,
@@ -39,7 +39,7 @@ function RangeControl({
   min: number
   sliderMin?: number
   max: number
-  limitMax?: number
+  exclusiveMax?: number
   unitScale?: number
   step: number
   disabled: boolean
@@ -47,6 +47,10 @@ function RangeControl({
   onEditingChange: (control: string, editing: boolean) => void
   description: string
 }) {
+  const [numberDraft, setNumberDraft] = useState<string | null>(null)
+  const accepts = (next: number) =>
+    Number.isFinite(next) &&
+    (exclusiveMax === undefined ? next >= min : next > min && next < exclusiveMax)
   const gestures = useRef(new Set<string>())
   const changeGesture = (gesture: string, active: boolean) => {
     if (active) gestures.current.add(gesture)
@@ -67,17 +71,29 @@ function RangeControl({
         id={`${id}-value`}
         type="number"
         min={min * unitScale}
-        max={limitMax === undefined ? undefined : limitMax * unitScale}
+        max={exclusiveMax === undefined ? undefined : exclusiveMax * unitScale}
         step="any"
-        value={value * unitScale}
+        value={numberDraft ?? value * unitScale}
+        aria-invalid={
+          numberDraft !== null &&
+          (numberDraft.trim() === "" || !accepts(Number(numberDraft) / unitScale))
+        }
         disabled={disabled}
         aria-describedby={`${id}-description`}
         onFocus={() => changeGesture("number", true)}
-        onBlur={() => changeGesture("number", false)}
+        onBlur={(event) => {
+          const next = event.currentTarget.valueAsNumber / unitScale
+          if (numberDraft !== null && accepts(next)) onChange(next)
+          setNumberDraft(null)
+          changeGesture("number", false)
+        }}
+        onInput={(event) => {
+          if (gestures.current.has("number")) setNumberDraft(event.currentTarget.value)
+        }}
         onChange={(event) => {
           const next = event.currentTarget.valueAsNumber / unitScale
-          if (Number.isFinite(next) && next >= min && (limitMax === undefined || next <= limitMax))
-            onChange(next)
+          if (gestures.current.has("number")) setNumberDraft(event.currentTarget.value)
+          else if (accepts(next)) onChange(next)
         }}
         className={fieldVariants()}
       />
@@ -157,17 +173,7 @@ export function QuickLightweightingTaskPanel({
       stale: t("stale"),
       label: (name: string) => t("featureLabel", { name }),
       error: (code: string, detail: string) =>
-        code === "invalid-input"
-          ? t("invalidInput", { detail })
-          : t(
-              code === "resource-limit"
-                ? "resourceLimit"
-                : code === "disconnected-mesh"
-                  ? "disconnected"
-                  : code === "no-removable-material"
-                    ? "noRemovable"
-                    : "failed",
-            ),
+        code === "resource-limit" ? t("resourceLimit") : t("generationError", { detail }),
     }),
     [t],
   )
@@ -256,7 +262,14 @@ function QuickCellControls({ state, disabled }: { state: QuickState; disabled: b
           if (cellType === "gyroid" || cellType === "schwarz-p" || cellType === "schwarz-d")
             change({
               cellType,
-              ...(cellType === "schwarz-d" ? { periodFraction: 12 / state.settings.detail } : {}),
+              ...(cellType === "schwarz-d"
+                ? {
+                    periodFraction: Math.max(
+                      state.settings.periodFraction,
+                      12 / state.settings.detail,
+                    ),
+                  }
+                : {}),
             })
         }}
       >
@@ -298,7 +311,7 @@ function QuickControls({ state, disabled }: { state: QuickState; disabled: boole
         min={0}
         sliderMin={5}
         max={95}
-        limitMax={100}
+        exclusiveMax={100}
         step={5}
         disabled={disabled}
         onChange={(removalPercent) => change({ removalPercent })}
@@ -324,12 +337,14 @@ function QuickControls({ state, disabled }: { state: QuickState; disabled: boole
           id="quick-skin"
           unitScale={state.input?.cellSizeMm ?? 1}
           label={t("skin", { value: state.input?.skinThicknessMm ?? 0 })}
-          value={state.settings.skinCells}
+          value={state.input ? state.input.skinThicknessMm / state.input.cellSizeMm : 2.5}
           min={2}
           max={6}
           step={0.5}
           disabled={disabled}
-          onChange={(skinCells) => change({ skinCells })}
+          onChange={(skinCells) =>
+            change({ skinThicknessMm: skinCells * (state.input?.cellSizeMm ?? 1) })
+          }
           onEditingChange={state.changeEditing}
           description={t("skinDescription")}
         />

@@ -5,6 +5,9 @@
 - Extends: [ADR-0043](0043-local-stdio-mcp-browser-session.md),
   [ADR-0058](0058-remote-mcp-paired-browser-transport.md)
 
+The [current export contract](../../.agents/skills/vibeshape-export/SKILL.md#shared-mcp-file-transfer)
+also supports selecting one existing model Part by stable ID on both paired transports.
+
 ## Decision
 
 Expose four named tools through both existing MCP transports: `prepare_model_export`,
@@ -42,9 +45,9 @@ for both transports. The relay does not retain or persist file bytes.
 
 The client reconstructs chunks with its ordinary file tools, verifies byte length and SHA-256,
 then saves bytes at the requested destination. Base64 must not be printed into the conversation
-or saved as file content. A descriptor is not a delivered file. Larger files and explicit part
-selection retain the editor's ordinary export/download workflow. The legacy local `export_model`
-resource workflow remains available and remains excluded remotely.
+or saved as file content. A descriptor is not a delivered file. Files above the paired transfer limit use
+the editor's ordinary export/download workflow. The legacy local `export_model` resource workflow
+remains available and remains excluded remotely.
 
 ## Acceptance
 

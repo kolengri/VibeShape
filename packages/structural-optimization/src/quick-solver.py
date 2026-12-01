@@ -251,8 +251,14 @@ def _prepare(request):
         _ensure(np.any(envelope > 0), "no-removable-material",
                 f"Maximum sampled interior clearance {clearance_mm:g} mm does not exceed "
                 f"the sampling margin {margin_mm:g} mm. Use finer detail cells.")
+    threshold_min = amplitude * (0.65 / 1.5)
+    if cell_type == "schwarz-p":
+        # For F = cos(x) + cos(y) + cos(z), |grad F| <= sqrt(3) in phase
+        # coordinates. A half-sample phase step sets a resolution-based band
+        # floor; scaling a fixed fraction by the peak (3) overfills the cell.
+        threshold_min = math.pi * math.sqrt(3) / period_samples
     context.update({"distance": distances, "lattice": lattice, "envelope": envelope,
-                    "thresholdMin": amplitude * (0.65 / 1.5), "thresholdMax": amplitude})
+                    "thresholdMin": threshold_min, "thresholdMax": amplitude})
     return context
 
 

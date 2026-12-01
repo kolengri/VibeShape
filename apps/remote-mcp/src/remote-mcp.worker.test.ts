@@ -1344,6 +1344,14 @@ describe("remote MCP in workerd", () => {
     try {
       await client.connect(transport)
       const tools = (await client.listTools()).tools
+      expect(tools.find(({ name }) => name === "prepare_model_export")).toMatchObject({
+        description: expect.stringContaining("partId"),
+        inputSchema: {
+          properties: { partId: { type: "string" } },
+          required: ["revision", "format"],
+        },
+      })
+
       expect(tools.map((tool) => tool.name).sort()).toEqual(
         [
           ...localToolNameSchema.options.filter((name) => name !== "export_model"),

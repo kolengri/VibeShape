@@ -126,6 +126,30 @@ describe("paired print optimization source preparation", () => {
     ])
     expect(prepared.input.loadCases[3]?.additionalLoads).toHaveLength(1)
   })
+  it("rejects a bowed B-spline bed whose display mesh has two coplanar triangles", () => {
+    const { source, settings } = fixture()
+    settings.bedFace.signature.geometryClass = "BSPLINE_SURFACE"
+    const candidate = source.body.topologyCandidates[0]
+    if (!candidate) throw new Error("Missing bed face fixture.")
+    candidate.signature.geometryClass = "BSPLINE_SURFACE"
+    expect(() => prepareAutomatedPrintOptimization(source, settings)).toThrow(
+      expect.objectContaining({ code: "nonplanar-bed" }),
+    )
+  })
+  it("accepts native plane evidence with the original spline reference and curved preservation", () => {
+    const { source, settings } = fixture()
+    const [bed, preserved] = source.body.topologyCandidates
+    const preserve = settings.preserveFaces[0]
+    if (!bed || !preserved || !preserve) throw new Error("Missing face fixtures.")
+    bed.signature.geometryClass = settings.bedFace.signature.geometryClass = "BSPLINE_SURFACE"
+    preserved.signature.geometryClass = preserve.signature.geometryClass = "CYLINDRE"
+    bed.referenceGeometry = { kind: "plane-face", normal: [0, 0, -1], origin: [0, 0, 0] }
+    const prepared = prepareAutomatedPrintOptimization(source, settings)
+    expect(prepared.preserveFaceIds).toEqual([42])
+    expect(prepared.input.preserveRegions).toEqual([
+      { kind: "surface", triangleIndices: [2, 3], depthMm: 2 },
+    ])
+  })
   it("supports custom material and exact preservation of the bed face itself", () => {
     const { source, settings } = fixture()
     const properties = {

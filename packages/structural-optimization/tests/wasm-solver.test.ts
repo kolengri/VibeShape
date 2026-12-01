@@ -905,6 +905,19 @@ json.dumps({"selectionCount": len(_dense_region["triangles"]), "outOfSourceRejec
   )
 
   it(
+    "rejects each empty preservation box even alongside a matched region",
+    async () => {
+      const input = axialBar(1)
+      input.preserveRegions = [
+        { min: [-5, -1, -1], max: [-5, 1, 1] },
+        { min: [6, -1, -1], max: [7, 1, 1] },
+      ]
+      expect(await run(input)).toMatchObject({ ok: false, error: { code: "no-preserve-cells" } })
+    },
+    timeout,
+  )
+
+  it(
     "matches independent axial elasticity and mass calculations",
     async () => {
       const input = axialBar(1)

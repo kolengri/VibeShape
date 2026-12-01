@@ -155,6 +155,7 @@ type LocalSessionPort = Readonly<{
     format: ModelExportFormat,
     revision: number,
     meshQuality?: MeshExportQuality,
+    partId?: string,
   ) => Promise<LocalExportResult>
 }>
 
@@ -185,10 +186,8 @@ function encodeExport(
   session: LocalSessionPort,
   operation: Extract<LocalOperation, { tool: "export_model" }>,
 ) {
-  const { format, revision, meshQuality } = operation.arguments
-  const result = meshQuality
-    ? session.exportRevisionBound(format, revision, meshQuality)
-    : session.exportRevisionBound(format, revision)
+  const { format, revision, meshQuality, partId } = operation.arguments
+  const result = session.exportRevisionBound(format, revision, meshQuality, partId)
   return result.then((exported) => {
     if (!exported.ok) {
       const failure = modelExportFailure(exported.diagnostic)

@@ -62,6 +62,16 @@ describe("browser CAD gateway", () => {
     expect(box.tools.some((tool) => tool.name === "create_box" && Boolean(tool.inputSchema))).toBe(
       true,
     )
+    const lightweighting = pageSchema.parse(
+      await gateway("discover_cad_tools", { query: "reduce weight", limit: 6 }, signal),
+    )
+    expect(lightweighting.tools.map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        "analyze_quick_lightweighting",
+        "analyze_lightweighting",
+        "analyze_print_optimization",
+      ]),
+    )
     const dependencies = pageSchema.parse(
       await gateway("discover_cad_tools", { query: "model_dependencies" }, signal),
     ).tools[0]

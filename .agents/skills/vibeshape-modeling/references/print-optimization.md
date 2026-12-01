@@ -14,8 +14,9 @@ verification. No manual task-panel setup is needed. Follow the connection's
    Page with its exact cursor until the relevant faces are found. Retain `contentHash` and the full
    resolved `reference` objects. These are body-scoped geometric references, never native face IDs
    or triangle indices. Missing, changed, ambiguous or mesh-unavailable references fail explicitly.
-3. Choose one planar exterior `bedFace` that can support the whole part without source geometry
-   below its plane. Use the returned signature's bounds, centroid and oriented direction to choose;
+3. Choose a resolved exterior face with `certifiedPlanar: true` whose plane supports the entire part. Pass its `reference` as `bedFace`. A `PLANE` signature is a direct
+   choice. Imported Bézier or B-spline faces can also qualify when their native control points lie
+   in one plane within kernel tolerance. Coplanar display triangles alone are insufficient. Use the returned signature's bounds, centroid and oriented direction to choose;
    inspect/render the source when needed. Do not assume a face index, model origin or axis.
    `preserveFaces` optionally contains unique full references to surfaces whose original CAD shape
    and dimensions must stay exact, including holes and mating faces. A bed face can also be preserved.

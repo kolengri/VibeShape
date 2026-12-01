@@ -143,6 +143,20 @@ describe("bounded paired-browser lightweighting contracts", () => {
         ).toBe(false)
     }
   })
+  it("rejects a material saving and snapshot for a baseline-only request", () => {
+    const operation = lightweightingOperation(true)
+    operation.arguments.settings.maxIterations = 0
+    const value = {
+      documentId: lightweightingId(3),
+      baseRevision: operation.arguments.baseRevision,
+      source: operation.arguments.source,
+      summary: { ...lightweightingSummary(), iterations: 0, evaluations: 2 },
+      snapshot: lightweightingSnapshot(),
+    }
+    expect(lightweightingRequestSchema.safeParse(value).success).toBe(true)
+    expect(lightweightingResultContextMatches(operation, { ok: true, value })).toBe(false)
+  })
+
   it("advertises tessellation-independent computation and caller-selected search budgets", () => {
     const description = localToolDescriptions.analyze_lightweighting
     expect(description).toContain("no fixed vertex or triangle count cutoff for computation")

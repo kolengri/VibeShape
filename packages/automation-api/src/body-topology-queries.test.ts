@@ -141,6 +141,36 @@ describe("model body topology query", () => {
     })
   })
 
+  it.each([true, false])(
+    "exposes native spline-plane certification (%s) beside the stable face reference",
+    (certifiedPlanar) => {
+      const face = candidate("spline", "face", {
+        signature: { ...signature("face"), geometryClass: "BSPLINE_SURFACE" },
+      })
+      const result = dispatch()(snapshot, query({ topologyKind: "face" }), {
+        bodyTopology: {
+          ok: true,
+          evidence: evidence("face", [face], {
+            certifiedPlanarFaceIds: certifiedPlanar ? ["spline"] : [],
+          }),
+        },
+      })
+      expect(result).toMatchObject({
+        ok: true,
+        view: {
+          data: {
+            topology: [
+              {
+                certifiedPlanar,
+                reference: { kind: "face", signature: { geometryClass: "BSPLINE_SURFACE" } },
+              },
+            ],
+          },
+        },
+      })
+    },
+  )
+
   it("validates the dispatcher target, document revision, feature, role, kind, and suppression", () => {
     const run = dispatch()
     expect(

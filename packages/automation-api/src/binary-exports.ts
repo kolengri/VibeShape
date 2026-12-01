@@ -1,4 +1,4 @@
-import { documentIdSchema, revisionSchema } from "@vibeshape/domain/identifiers"
+import { documentIdSchema, partIdSchema, revisionSchema } from "@vibeshape/domain/identifiers"
 import { z } from "zod"
 import { prepareDrawingExportArgumentsSchema } from "./drawing-export-arguments"
 import type { LocalOperation } from "./local-tools"
@@ -83,6 +83,11 @@ export const localBinaryExportInputs = {
   prepare_model_export: z
     .object({
       revision: revisionSchema,
+      partId: partIdSchema
+        .describe(
+          "Stable Part ID from model_parts at the requested revision. Omit for all model bodies.",
+        )
+        .optional(),
       format: binaryExportFormatSchema.exclude(["vshape", "png", "svg", "dxf", "pdf"]),
       meshQuality: meshExportQualitySchema.optional(),
     })

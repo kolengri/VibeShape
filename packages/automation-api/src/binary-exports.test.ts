@@ -9,7 +9,7 @@ import {
   binaryExportResultMatches,
   localBinaryExportInputs,
 } from "./binary-exports"
-import { localOperationSchema, localToolOutputs } from "./local-tools"
+import { localOperationSchema, localToolOutputs, mcpToolInputJsonSchema } from "./local-tools"
 import {
   REMOTE_MESSAGE_MAX_BYTES,
   REMOTE_SESSION_MAX_OPERATIONS,
@@ -18,6 +18,26 @@ import {
 } from "./remote-session"
 
 const id = (n: number) => `0195b5ac-b250-7a2c-8c33-${String(n).padStart(12, "0")}`
+describe("MCP model export scope", () => {
+  it.each(["prepare_model_export", "export_model"] as const)(
+    "advertises optional stable Part identity for %s",
+    (tool) => {
+      const schema = mcpToolInputJsonSchema(tool)
+      expect(schema.properties).toHaveProperty("partId")
+      expect(schema.required).not.toContain("partId")
+      for (const format of ["step", "stl", "3mf", "glb", "obj"]) {
+        for (const partId of [undefined, id(10), "Result", ""]) {
+          const operation = { tool, arguments: { revision: 4, format, partId } }
+          const valid = partId === undefined || partId === id(10)
+          expect(localOperationSchema.safeParse(operation).success).toBe(valid)
+          expect(remoteOperationSchema.safeParse(operation).success).toBe(
+            valid && tool === "prepare_model_export",
+          )
+        }
+      }
+    },
+  )
+})
 describe("MCP export tessellation quality", () => {
   it.each(["stl", "3mf", "glb", "obj", "step"] as const)(
     "advertises bounded %s quality on both transports",

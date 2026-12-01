@@ -126,6 +126,13 @@ function selectBody(
   return body ? { ok: true, body } : { ok: false, result: { ok: false, code: "body-not-found" } }
 }
 
+export function hasCertifiedPlane(face: RebuiltBody["topologyCandidates"][number]) {
+  return (
+    face.kind === "face" &&
+    (face.signature.geometryClass === "PLANE" || face.referenceGeometry?.kind === "plane-face")
+  )
+}
+
 function projectEvidence(
   snapshot: DocumentSnapshot,
   source: Extract<SourceEvidence, { ok: true }>,
@@ -146,6 +153,11 @@ function projectEvidence(
     contentHash: source.geometry.contentHash,
     outputRole: target.outputRole,
     kind: target.kind,
+    ...(target.kind === "face" && {
+      certifiedPlanarFaceIds: body.topologyCandidates
+        .filter(hasCertifiedPlane)
+        .map((face) => face.candidateId),
+    }),
     candidates,
   })
   return evidence.success

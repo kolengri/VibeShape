@@ -60,6 +60,7 @@ const bodyTopologyViewBaseSchema = z
             z
               .object({
                 reference: bodyTopoRefSchema,
+                certifiedPlanar: z.boolean().optional(),
                 resolution: z.enum(["resolved", "ambiguous", "missing"]),
               })
               .strict(),
@@ -82,7 +83,8 @@ export const modelBodyTopologyViewSchema = bodyTopologyViewBaseSchema
   .refine(
     (view) =>
       view.data.topology.every(
-        ({ reference }) =>
+        ({ reference, certifiedPlanar }) =>
+          (certifiedPlanar === undefined || reference.kind === "face") &&
           reference.featureId === view.featureId &&
           reference.outputRole === view.outputRole &&
           reference.kind === view.topologyKind,
@@ -190,9 +192,17 @@ function topologyPage(
 ): QueryResult {
   const project = createBodyTopologyReferenceProjector(evidence)
   const resolve = createBodyTopologyReferenceResolver(evidence)
+  const planes = new Set(evidence.certifiedPlanarFaceIds)
   const topology = evidence.candidates.slice(offset, offset + query.limit).map((candidate) => {
     const reference = project(candidate)
-    return { reference, resolution: resolve(reference).status }
+    return {
+      reference,
+      resolution: resolve(reference).status,
+      ...(candidate.kind === "face" && {
+        certifiedPlanar:
+          candidate.signature.geometryClass === "PLANE" || planes.has(candidate.candidateId),
+      }),
+    }
   })
   const next = offset + topology.length
   const view = modelBodyTopologyViewSchema.parse({

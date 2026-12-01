@@ -196,12 +196,16 @@ async function inspectExactPrintStep(
   })
   if (!active()) return null
   const inspection = sourceImportInspectionSchema.parse(inspected)
+  const volumeMm3 = inspection.outputs[0]?.signature.volume
   if (
     inspection.outputs.length !== 1 ||
-    !sameVolume(inspection.outputs[0]?.signature.volume ?? 0, exact.volumeMm3)
+    volumeMm3 === undefined ||
+    !sameVolume(volumeMm3, exact.volumeMm3)
   )
     throw new Error("The STEP snapshot does not reproduce the reconstructed exact solid.")
-  return { prepared, inspection }
+  if (volumeMm3 >= Math.min(source.body.shape.volume, exact.sourceVolumeMm3))
+    throw new Error("The inspected STEP solid does not remove material from the source.")
+  return { prepared, inspection, volumeMm3 }
 }
 
 /** Prepares an independently inspected STEP snapshot without publishing document changes. */
@@ -230,10 +234,11 @@ export async function prepareExactPrintSnapshot(
     const inspected = await inspectExactPrintStep(options, exact, active)
     if (!active() || !inspected) return null
     return {
-      ...inspected,
+      prepared: inspected.prepared,
+      inspection: inspected.inspection,
       exact: {
         sourceVolumeMm3: exact.sourceVolumeMm3,
-        volumeMm3: exact.volumeMm3,
+        volumeMm3: inspected.volumeMm3,
         preservedFaceCount: exact.preservedFaceCount,
         verification,
       },

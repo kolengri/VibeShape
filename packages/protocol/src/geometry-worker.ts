@@ -1598,7 +1598,10 @@ const topologyCandidateBaseSchema = z
   .strict()
 
 const REFERENCE_GEOMETRY_CANDIDATE_KIND = {
-  "plane-face": { geometryClass: "PLANE", topologyKind: "face" },
+  "plane-face": {
+    geometryClass: ["PLANE", "BSPLINE_SURFACE", "BEZIER_SURFACE"],
+    topologyKind: "face",
+  },
   "cylinder-face": { geometryClass: "CYLINDRE", topologyKind: "face" },
   "sphere-face": { geometryClass: "SPHERE", topologyKind: "face" },
   vertex: { geometryClass: "POINT", topologyKind: "vertex" },
