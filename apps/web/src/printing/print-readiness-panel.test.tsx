@@ -35,6 +35,7 @@ const report: PrintReadinessResult = {
       unknownTriangles: 0,
       minimumThicknessMm: 0.4,
       thinAreaMm2: 100,
+      bedContactAreaMm2: 0,
       overhangAreaMm2: 100,
     },
   ],

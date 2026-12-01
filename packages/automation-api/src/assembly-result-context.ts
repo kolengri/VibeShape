@@ -1,3 +1,4 @@
+import { assemblyMotionTimes } from "@vibeshape/domain/assembly-authority"
 import { assemblyLibraryItemSchema } from "@vibeshape/domain/assembly-library"
 import { canonicalJson } from "@vibeshape/domain/canonical-json"
 import type { z } from "zod"
@@ -212,25 +213,31 @@ function sampledStudyMatches(
     belongs(view.documentId) &&
     view.revision === input.revision &&
     view.studyId === input.studyId &&
-    view.samples.length === input.sampleCount &&
+    motionSampleTimesMatch(view.samples, input) &&
     motionSamplesMatch(view, input)
+  )
+}
+function motionSampleTimesMatch(
+  samples: z.infer<typeof assemblyMotionSamplesViewSchema>["samples"],
+  {
+    timesSeconds,
+    sampleCount = 13,
+    reverse = false,
+  }: Extract<AssemblyOperation, { tool: "sample_assembly_motion_study" }>["arguments"],
+) {
+  const duration = (reverse ? samples[0] : samples.at(-1))?.timeSeconds
+  if (!timesSeconds && !duration) return false
+  const expected = timesSeconds ?? assemblyMotionTimes(duration ?? 0, sampleCount, reverse)
+  return (
+    samples.length === expected.length &&
+    samples.every((sample, index) => sample.timeSeconds === expected[index])
   )
 }
 function motionSamplesMatch(
   view: z.infer<typeof assemblyMotionSamplesViewSchema>,
   input: Extract<AssemblyOperation, { tool: "sample_assembly_motion_study" }>["arguments"],
 ) {
-  const endpoint = input.reverse ? view.samples.at(-1) : view.samples[0]
-  if (endpoint?.timeSeconds !== 0) return false
-  return view.samples.every((sample, index) => {
-    const previous = view.samples[index - 1]
-    if (
-      previous &&
-      (input.reverse
-        ? sample.timeSeconds >= previous.timeSeconds
-        : sample.timeSeconds <= previous.timeSeconds)
-    )
-      return false
+  return view.samples.every((sample) => {
     const identities = sample.occurrences.map(
       ({ instanceId, sourceIndex }) => `${instanceId}:${sourceIndex}`,
     )

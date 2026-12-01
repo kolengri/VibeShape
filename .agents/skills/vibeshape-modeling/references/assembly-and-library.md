@@ -48,6 +48,7 @@ Reset, project changes and revision changes discard disposable results. Interfer
 assembly and does not prove that an entire motion is collision-free.
 
 The labelled **Motion studies** toolbar control opens new/saved studies and Drive actions.
+**Create study from sweep** in Drive opens an unsaved two-key study on the active coordinate. It carries the entered endpoints in playback order, including Reverse. Set the duration and save the study to retain it.
 **Play animation** starts playback inside an open study or Drive panel. An assembly without movable
 joints explains why a study cannot start; Model bodies alone are not a kinematic assembly. The UI
 labels tracks with named component endpoints and edits values in project display units (degrees by
@@ -70,7 +71,7 @@ keys require repairing/removing tracks in the same transaction. Saving study int
 its pose or upgrade a legacy assembly.
 
 Read `sample_assembly_motion_study` at the exact committed revision to solve 2–64 samples, optionally
-in reverse. Select 1–32 occurrence IDs to bound the response. An optional trace selects one source
+in reverse. To inspect specific keys or one intermediate pose, supply `timesSeconds` with 1–64 strictly increasing times in the closed interval from zero to the study duration. Omit `sampleCount` and `reverse` in that mode. Select 1–32 occurrence IDs to bound the response. An optional trace selects one source
 index and local point in millimeters; the returned point uses its actual solved geometry frame. Any
 solver, limit, cancellation, revision or response-budget failure returns no partial sample result.
 Reduce sample/occurrence counts when the 128 KiB response budget is exceeded. Sampling never saves a
@@ -80,6 +81,15 @@ MCP exposes study authoring and exact sampling, not continuous UI playback or im
 visible study panel exports actual solved JSON/CSV poses and optional point traces, or up to 64 PNG
 frames in a ZIP with one fixed camera and a manifest. GIF encoding, contact response, gears/cams and
 new mate types are outside this animation contract.
+
+## Worked example — opening a hinged lid
+
+Use two source parts, a base and a lid. For this example the hinge is the world Z axis, the lid starts along +X, and its single source mesh uses the hinge origin as its local origin. For other source frames, transform the actual points into the reported source frame first.
+
+1. In an assembly draft capture the two definitions, ground the base occurrence and leave the lid occurrence mobile. Add a revolute joint from base to lid. Put both joint frames on the same hinge axis at the closed pose. Use limits `0` to `1.5707963267948966` radians and an initial drive of zero. Retain the returned instance and joint IDs.
+2. Stage `create_assembly_motion_study` in the same draft. Give the study and its track fresh UUIDv7 IDs. Use duration `2`, the lid joint ID, coordinate `angle`, and keys `[{"time":0,"value":0},{"time":2,"value":1.5707963267948966}]`. Preview and commit through the assembly workflow above. Use the resulting saved revision for sampling.
+3. Call `sample_assembly_motion_study` with both instance IDs, the saved study ID, `timesSeconds: [0, 1, 2]`, and a trace on the lid's actual source index at local point `[20,0,0]` mm. With identity frames at the closed pose, the expected world points are `[20,0,0]`, approximately `[14.1421,14.1421,0]`, and `[0,20,0]`. Compare within the applicable model tolerance. Check that the base geometry frame stays fixed at all three times. Repeat the trace at the lid's local hinge origin and check it remains at the world origin.
+4. If the rim point stays still, check the trace target and its distance from the axis. If its arc has the wrong center or direction, inspect the joint frames and signed drive. Report the verified poses and saved revision. Check interference separately if clearance is part of the task.
 
 ## Select topology frames
 

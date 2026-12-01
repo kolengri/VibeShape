@@ -26,3 +26,36 @@ describe("canonical MCP input JSON schemas", () => {
     expect(callAgentSkillTool({}).isError).toBe(false)
   })
 })
+
+describe("explicit motion sample inputs", () => {
+  const tool = "sample_assembly_motion_study"
+  const id = "0195b5ac-b250-7a2c-8c33-000000000030"
+  const input = { revision: 4, studyId: id, instanceIds: [id] }
+
+  it("retains explicit times and the project guard through repeated operation parsing", () => {
+    const timesSeconds = Array.from({ length: 64 }, (_, index) => index)
+    expect(parseMcpToolCall(tool, { ...input, timesSeconds, projectId: id })).toMatchObject({
+      success: true,
+      data: { tool, projectId: id, arguments: { ...input, timesSeconds } },
+    })
+  })
+
+  it("rejects invalid time lists and explicitly supplied sweep arguments", () => {
+    for (const timesSeconds of [
+      [],
+      [0.5, 0.5],
+      [1, 0.5],
+      [-1],
+      [3601],
+      [Number.NaN],
+      [Number.POSITIVE_INFINITY],
+      Array.from({ length: 65 }, (_, index) => index),
+    ])
+      expect(parseMcpToolCall(tool, { ...input, timesSeconds }).success).toBe(false)
+
+    for (const sweep of [{ sampleCount: 13 }, { reverse: false }, { reverse: true }])
+      expect(parseMcpToolCall(tool, { ...input, timesSeconds: [0.5], ...sweep }).success).toBe(
+        false,
+      )
+  })
+})

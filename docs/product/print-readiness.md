@@ -29,6 +29,14 @@ check the echoed document/revision, orientation and thresholds. Source changes d
 reject the report. No document is saved. An over-budget source leaves all bodies unknown rather
 than preparing a potentially unbounded export solely for analysis.
 
+Compare rotations at a single revision using overall `heightMm`, per-body projected
+`bedContactAreaMm2`, and `overhangAreaMm2`. Supply an optional nonzero model-space
+`tensileDirection` to measure `tensileAcrossLayersFraction`, the absolute projection of its unit
+direction onto print Z. Zero is in-plane and one is perpendicular to the layers. This geometric
+proxy supports orientation comparisons for a known tensile axis. Actual strength and surface finish
+depend on the part, load and printing process. Rank only the tested orientations with sufficient
+coverage. See [Prusa's design guidance](https://help.prusa3d.com/article/modeling-with-3d-printing-in-mind_164135).
+
 ## Shared fit allowance
 
 The **Print fit clearance** tab in **Variables** explicitly creates or updates the ordinary length variable

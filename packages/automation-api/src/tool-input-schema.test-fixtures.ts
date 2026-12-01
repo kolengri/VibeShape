@@ -34,6 +34,14 @@ export const toolInputDefaultFixtures: { name: LocalToolName; arguments: unknown
     name: "inspect_motion_clearance",
     arguments: { revision: 4, jointId: id, coordinate: "translation", start: 0, end: 1 },
   },
+  {
+    name: "sample_assembly_motion_study",
+    arguments: { revision: 4, studyId: id, instanceIds: [id] },
+  },
+  {
+    name: "sample_assembly_motion_study",
+    arguments: { revision: 4, studyId: id, instanceIds: [id], timesSeconds: [0.25] },
+  },
   { name: "analyze_print_optimization", arguments: printArguments },
   { name: "request_print_optimization", arguments: { ...printArguments, label: "Exact print" } },
   { name: "list_projects", arguments: {} },

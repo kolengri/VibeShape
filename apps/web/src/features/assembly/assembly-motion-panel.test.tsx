@@ -13,7 +13,7 @@ import { identityAssemblyPose } from "./assembly-model"
 import { type AssemblyMotionCoordinate, assemblyMotionCoordinates } from "./assembly-motion"
 import { AssemblyMotionPanel } from "./assembly-motion-panel"
 
-const ports = { preview: vi.fn(), apply: vi.fn(), close: vi.fn() }
+const ports = { preview: vi.fn(), apply: vi.fn(), close: vi.fn(), study: vi.fn() }
 const controllerModule = { ...(await import("../../document/document-controller")) }
 mock.module("../../document/document-controller", () => ({
   ...controllerModule,
@@ -66,6 +66,7 @@ function Harness({ resetOnPreview = false }: { resetOnPreview?: boolean }) {
           motion={motion}
           disabled={false}
           error={null}
+          onCreateStudy={ports.study}
           onCoordinate={setKind}
           onClose={ports.close}
         />
@@ -77,6 +78,7 @@ beforeEach(() => {
   ports.preview.mockReset()
   ports.apply.mockReset()
   ports.close.mockReset()
+  ports.study.mockReset()
   ports.preview.mockResolvedValue({ ok: true, inspection: { occurrences: [], interference: [] } })
   ports.apply.mockResolvedValue(true)
 })
@@ -206,6 +208,25 @@ describe("Assembly motion controls", () => {
     ])
     expect(ports.apply).not.toHaveBeenCalled()
   })
+  it("transfers a reversed cylindrical translation in millimeters only for a valid sweep", () => {
+    render(<Harness />)
+    const start = screen.getByRole("spinbutton", { name: "Sweep start (in)" })
+    const end = screen.getByRole("spinbutton", { name: "Sweep end (in)" })
+    const create = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Create study from sweep",
+    })
+    fireEvent.change(start, { target: { value: "1" } })
+    fireEvent.change(end, { target: { value: "1" } })
+    expect(create.disabled).toBe(true)
+    fireEvent.change(end, { target: { value: "4" } })
+    expect(create.disabled).toBe(true)
+    fireEvent.change(end, { target: { value: "2" } })
+    fireEvent.click(screen.getByRole("checkbox", { name: "Reverse" }))
+    fireEvent.click(create)
+    expect(ports.study).toHaveBeenCalledWith(50.8, 25.4)
+    expect(ports.apply).not.toHaveBeenCalled()
+  })
+
   it("makes Pause an independent enabled action while a sweep is running", async () => {
     render(<Harness />)
     const play = screen.getByRole("button", { name: "Play animation" })

@@ -56,6 +56,7 @@ export function AssemblyMotionTask({
       motion={motion.state}
       disabled={view.disabled}
       error={view.mutations.error}
+      onCreateStudy={view.studyFromDrive}
       onCoordinate={view.setMotionCoordinate}
       onClose={() => view.closeMotion()}
     />

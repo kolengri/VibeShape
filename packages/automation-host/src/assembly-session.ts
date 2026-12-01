@@ -356,6 +356,11 @@ export function createAssemblyAutomationSession(configuration: AssemblySessionCo
       )
     const study = authority.assembly.motionStudies?.find(({ id }) => id === input.studyId)
     if (!study) return localFailure("assembly-operation-failed", "The motion study is missing.")
+    if (input.timesSeconds?.some((time) => time > study.duration))
+      return localFailure(
+        "invalid-operation",
+        "Motion sample times must lie within the study duration.",
+      )
     if (
       input.instanceIds.some(
         (id) => !authority.assembly.instances.some((instance) => instance.id === id),

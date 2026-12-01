@@ -182,12 +182,56 @@ it("advertises accepted input defaults through the actual local SDK catalog", as
       })
       expect(validate(fixture.arguments).valid).toBe(true)
     }
+    expectMotionSamplingSchemas(
+      tools.find(({ name }) => name === "sample_assembly_motion_study"),
+      validator,
+    )
   } finally {
     await client.close()
     await adapter.close()
     broker.dispose()
   }
 })
+
+function expectMotionSamplingSchemas(tool: Tool | undefined, validator: AjvJsonSchemaValidator) {
+  if (!tool?.outputSchema) throw new Error("Missing advertised motion sampling schemas.")
+  const validateInput = validator.getValidator({
+    ...tool.inputSchema,
+    properties: tool.inputSchema.properties ?? {},
+    required: tool.inputSchema.required ?? [],
+  })
+  const id = "0195b5ac-b250-7a2c-8c33-000000000030"
+  const args = { revision: 4, studyId: id, instanceIds: [id], timesSeconds: [0.25] }
+  expect(validateInput({ ...args, sampleCount: 13 }).valid).toBe(false)
+  expect(validateInput({ ...args, reverse: false }).valid).toBe(false)
+  expect(validateInput({ ...args, timesSeconds: [] }).valid).toBe(false)
+  expect(validateInput({ ...args, timesSeconds: [3601] }).valid).toBe(false)
+  const validateOutput = validator.getValidator({
+    ...tool.outputSchema,
+    properties: tool.outputSchema.properties ?? {},
+    required: tool.outputSchema.required ?? [],
+  })
+  const pose = { translation: [0, 0, 0], quaternion: [0, 0, 0, 1] }
+  expect(
+    validateOutput({
+      result: {
+        ok: true,
+        value: {
+          schemaVersion: 1,
+          documentId: id,
+          revision: 4,
+          studyId: id,
+          samples: [
+            {
+              timeSeconds: 0.25,
+              occurrences: [{ instanceId: id, sourceIndex: 0, geometryFrame: pose }],
+            },
+          ],
+        },
+      },
+    }).valid,
+  ).toBe(true)
+}
 
 function expectPreviewInputSchema(schema: Tool["inputSchema"]) {
   const validate = new AjvJsonSchemaValidator().getValidator({

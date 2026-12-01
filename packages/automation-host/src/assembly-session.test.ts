@@ -254,8 +254,25 @@ async function draft(fixture: ReturnType<typeof setup>) {
     ),
   )
 }
-function motionFixture() {
+function motionFixture({ savedStudy = false } = {}) {
   const f = setup()
+  const study = assemblyMotionStudySchema.parse({
+    schemaVersion: 1,
+    id: id(73),
+    name: "Quarter turn",
+    duration: 2,
+    tracks: [
+      {
+        id: id(74),
+        jointId: id(72),
+        coordinate: "angle",
+        keys: [
+          { time: 0, value: 0 },
+          { time: 2, value: Math.PI / 2 },
+        ],
+      },
+    ],
+  })
   let authority: DocumentSnapshotV4 = documentSnapshotV4Schema.parse({
     ...f.read(),
     assembly: {
@@ -292,24 +309,8 @@ function motionFixture() {
           limits: { min: -2, max: 2 },
         },
       ],
+      ...(savedStudy ? { motionStudies: [study] } : {}),
     },
-  })
-  const study = assemblyMotionStudySchema.parse({
-    schemaVersion: 1,
-    id: id(73),
-    name: "Quarter turn",
-    duration: 2,
-    tracks: [
-      {
-        id: id(74),
-        jointId: id(72),
-        coordinate: "angle",
-        keys: [
-          { time: 0, value: 0 },
-          { time: 2, value: Math.PI / 2 },
-        ],
-      },
-    ],
   })
   const solve: AssemblySessionConfiguration["preview"] = async (changes, revision) => {
     const assembly = applyCapturedAssemblyMutations(authority.assembly, changes, {
@@ -515,7 +516,10 @@ describe("owned motion study automation", () => {
     expect(f.read().revision).toBe(6)
     expect(f.commit).toHaveBeenCalledTimes(1)
   })
-  it("returns no partial sample result after cancellation or a revision change", async () => {
+  it.each([
+    ["sweep", { sampleCount: 3 }],
+    ["explicit times", { timesSeconds: [0.25, 1.5] }],
+  ])("returns no partial %s after cancellation or a revision change", async (_mode, sampling) => {
     const f = motionFixture()
     const created = assemblyDraftStateSchema.parse(
       success(
@@ -538,7 +542,7 @@ describe("owned motion study automation", () => {
     )
     const operation = {
       tool: "sample_assembly_motion_study",
-      arguments: { revision: 6, studyId: f.study.id, sampleCount: 3, instanceIds: [id(71)] },
+      arguments: { revision: 6, studyId: f.study.id, instanceIds: [id(71)], ...sampling },
     }
     f.preview.mockImplementationOnce(async (changes, revision, blobs) => {
       const result = await f.solve(changes, revision, blobs)
@@ -563,6 +567,79 @@ describe("owned motion study automation", () => {
       ),
     ).toMatchObject({ ok: false, diagnostic: { code: "session-revoked" } })
     expect(f.commit).toHaveBeenCalledTimes(1)
+  })
+  it("solves only the requested times, including a nonzero singleton and the duration endpoint", async () => {
+    const f = motionFixture({ savedStudy: true })
+    for (const timesSeconds of [[1], [0, 0.25, 2]]) {
+      f.preview.mockClear()
+      const sampled = assemblyMotionSamplesViewSchema.parse(
+        success(
+          await f.session.execute(actor, {
+            tool: "sample_assembly_motion_study",
+            arguments: {
+              revision: 5,
+              studyId: f.study.id,
+              instanceIds: [id(71)],
+              trace: { instanceId: id(71), sourceIndex: 0, point: [1, 0, 0] },
+              timesSeconds,
+            },
+          }),
+        ),
+      )
+      expect(sampled.samples.map(({ timeSeconds }) => timeSeconds)).toEqual(timesSeconds)
+      expect(f.preview).toHaveBeenCalledTimes(timesSeconds.length)
+      for (const { timeSeconds, tracePointMm } of sampled.samples) {
+        expect(tracePointMm?.[0]).toBeCloseTo(Math.cos((timeSeconds * Math.PI) / 4), 12)
+        expect(tracePointMm?.[1]).toBeCloseTo(Math.sin((timeSeconds * Math.PI) / 4), 12)
+      }
+    }
+    expect(f.read().revision).toBe(5)
+    expect(f.commit).not.toHaveBeenCalled()
+  })
+  it("rejects times beyond the committed duration before solving and retains the default sweep", async () => {
+    const f = motionFixture({ savedStudy: true })
+    const tool = "sample_assembly_motion_study"
+    const input = { revision: 5, studyId: f.study.id, instanceIds: [id(71)] }
+    expect(
+      await f.session.execute(actor, { tool, arguments: { ...input, timesSeconds: [0.25, 2.01] } }),
+    ).toMatchObject({ ok: false, diagnostic: { code: "invalid-operation" } })
+    expect(f.preview).not.toHaveBeenCalled()
+
+    const sampled = assemblyMotionSamplesViewSchema.parse(
+      success(await f.session.execute(actor, { tool, arguments: input })),
+    )
+    expect(sampled.samples.map(({ timeSeconds }) => timeSeconds)).toEqual(
+      Array.from({ length: 13 }, (_, index) => index / 6),
+    )
+  })
+  it("returns no partial explicit samples when solved occurrences exceed the response budget", async () => {
+    const f = motionFixture({ savedStudy: true })
+    f.preview.mockImplementation(async (changes, revision, blobs) => {
+      const solved = success(await f.solve(changes, revision, blobs))
+      const occurrence = solved.occurrences.find(({ instanceId }) => instanceId === id(71))
+      if (!occurrence) throw new Error("Expected a solved occurrence.")
+      return {
+        ok: true,
+        value: {
+          ...solved,
+          occurrences: Array.from({ length: 32 }, (_, sourceIndex) => ({
+            ...occurrence,
+            sourceIndex,
+          })),
+        },
+      }
+    })
+    const result = await f.session.execute(actor, {
+      tool: "sample_assembly_motion_study",
+      arguments: {
+        revision: 5,
+        studyId: f.study.id,
+        instanceIds: [id(71)],
+        timesSeconds: Array.from({ length: 64 }, (_, index) => index / 32),
+      },
+    })
+    expect(result).toMatchObject({ ok: false, diagnostic: { code: "query-result-too-large" } })
+    expect(result).not.toHaveProperty("value")
   })
 })
 const args = (state: ReturnType<typeof assemblyDraftStateSchema.parse>) => ({

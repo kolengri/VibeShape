@@ -2,6 +2,7 @@ import {
   type LocalOperation,
   localFailure,
   printReadinessViewSchema,
+  tensileAcrossLayersFraction,
 } from "@vibeshape/automation-api/local-tools"
 import {
   analyzePrintReadiness,
@@ -117,6 +118,10 @@ async function analyzeBodies(
     documentId,
     ...request,
     status: analysis.status,
+    heightMm: prepared.report.bounds[2],
+    ...(request.tensileDirection && {
+      tensileAcrossLayersFraction: tensileAcrossLayersFraction(request.tensileDirection, settings),
+    }),
     bodies: analysis.bodies.map((body) => ({
       ...body,
       thinTriangles: body.thinTriangles.length,

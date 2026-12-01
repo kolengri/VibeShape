@@ -1,4 +1,8 @@
-import type { AssemblyAuthority, AssemblyMutation } from "@vibeshape/domain/assembly-authority"
+import type {
+  AssemblyAuthority,
+  AssemblyMotionStudy,
+  AssemblyMutation,
+} from "@vibeshape/domain/assembly-authority"
 import type { AssemblyInstanceRecord as AssemblyInstance } from "@vibeshape/domain/assembly-mates"
 import { useTranslations } from "@vibeshape/i18n"
 import { useCallback, useRef, useState } from "react"
@@ -17,7 +21,11 @@ import {
   createAssemblyTransaction,
   groundAssemblyInstanceChanges,
 } from "./assembly-model"
-import { type AssemblyMotionCoordinate, assemblyMotionCoordinates } from "./assembly-motion"
+import {
+  type AssemblyMotionCoordinate,
+  assemblyMotionCoordinates,
+  studyFromSweep,
+} from "./assembly-motion"
 import type { AssemblyRemoval } from "./assembly-remove-dialog"
 import { useAssemblyInspection } from "./use-assembly-inspection"
 
@@ -43,7 +51,7 @@ export type AssemblyTask =
     }
 
 type AssemblyMotionTask = {
-  id: string
+  id: AssemblyMotionStudy["tracks"][number]["jointId"]
   coordinate: AssemblyMotionCoordinate["kind"]
   documentKey: string
   revision: number
@@ -152,7 +160,12 @@ function inspectionContext(context: AssemblyDocumentContext | null) {
     ? context
     : null
 }
-type StudyTask = { id: string | null; documentKey: string; revision: number }
+type StudyTask = {
+  seed?: AssemblyMotionStudy
+  id: string | null
+  documentKey: string
+  revision: number
+}
 function assemblyDocumentKey(context: AssemblyDocumentContext | null) {
   return context ? `${context.documentId}:${context.revision}` : "unavailable"
 }
@@ -160,8 +173,9 @@ function useAssemblyStudyTask(context: AssemblyDocumentContext | null) {
   const [selection, setSelection] = useState<StudyTask | null>(null)
   const documentKey = assemblyDocumentKey(context)
   const task = selection?.documentKey === documentKey ? selection : null
-  const open = (id: string | null) => {
-    if (context) setSelection({ id, documentKey, revision: context.revision })
+  const open = (id: string | null, seed?: StudyTask["seed"]) => {
+    if (context)
+      setSelection({ id, documentKey, revision: context.revision, ...(seed && { seed }) })
   }
   return { task, open, close: () => setSelection(null) }
 }
@@ -177,8 +191,13 @@ function useAssemblyMotionTask(
     if (!context || blocked || motion) return
     const joint = assembly.joints.find((joint) => joint.id === id)
     const coordinate = joint ? assemblyMotionCoordinates(joint)[0] : null
-    if (coordinate)
-      setTask({ id, coordinate: coordinate.kind, documentKey, revision: context.revision })
+    if (joint && coordinate)
+      setTask({
+        id: joint.id,
+        coordinate: coordinate.kind,
+        documentKey,
+        revision: context.revision,
+      })
   }
   const closeMotion = (expectedKey?: string) =>
     setTask((previous) => (expectedKey && previous?.documentKey !== expectedKey ? previous : null))
@@ -290,6 +309,11 @@ export function useAssemblyWorkspace(controller: DocumentControllerState) {
     studyTask,
     openStudy: (id: string | null) => {
       if (!taskActionsDisabled) study.open(id)
+    },
+    studyFromDrive: (start: number, end: number) => {
+      if (!motion || disabled || inspection.pending) return
+      study.open(null, studyFromSweep(motion.id, motion.coordinate, start, end))
+      closeMotion()
     },
     closeStudy: study.close,
     ...panelState,

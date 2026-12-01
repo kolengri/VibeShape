@@ -71,6 +71,7 @@ function fixture(): AssemblyWorkspaceView {
     motion: null,
     studyTask: null,
     openStudy: vi.fn(),
+    studyFromDrive: vi.fn(),
     closeStudy: vi.fn(),
     idle: true,
     panelKey: "assembly",

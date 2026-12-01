@@ -76,8 +76,10 @@ export async function sampleAssemblyMotion({
   input: Input
   current: () => LocalFailure | null
 }): Promise<AssemblyResult<z.infer<typeof assemblyMotionSamplesViewSchema>>> {
+  const times =
+    input.timesSeconds ?? assemblyMotionTimes(study.duration, input.sampleCount, input.reverse)
   const samples: Sample[] = []
-  for (const timeSeconds of assemblyMotionTimes(study.duration, input.sampleCount, input.reverse)) {
+  for (const timeSeconds of times) {
     const interrupted = current()
     if (interrupted) return interrupted
     const solved = await configuration.preview(
