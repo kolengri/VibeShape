@@ -2210,6 +2210,7 @@
         "worldAxes": "World axes",
         "unknownFeature": "Unknown feature",
         "unknownSketch": "Unknown sketch",
+        "contextLost": "3D view paused. Waiting for the browser to restore graphics.",
         "unavailable": "WebGL2 is unavailable in this browser or device. Modeling data remains saved.",
         "edgeTreatmentSelection": "Select source edges. Click a selected edge again to remove it.",
         "edgeTreatmentCandidate": "Source edge: {label}",

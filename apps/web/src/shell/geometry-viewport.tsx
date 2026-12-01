@@ -134,6 +134,7 @@ type ViewportMount = {
   cancelled: boolean
   viewport: GeometryViewportPort | null
   onEdgePreparationError: () => void
+  onContextLostChange: (lost: boolean) => void
   onNavigationActivityChange: (active: boolean) => void
 }
 
@@ -443,6 +444,9 @@ async function initializeViewport(
 ) {
   try {
     const viewport = await createViewport(canvas, {
+      onContextLostChange: (lost) => {
+        if (!mount.cancelled) mount.onContextLostChange(lost)
+      },
       onNavigationActivityChange: (active) => {
         if (!mount.cancelled) mount.onNavigationActivityChange(active)
       },
@@ -843,11 +847,14 @@ function useViewportGizmoSynchronization(
 }
 
 function useViewportRendererStatus() {
+  const [contextLost, setContextLost] = useState(false)
   const [rendererStatus, setRendererStatus] = useState<"loading" | "ready" | "error">("loading")
   const [edgePreparationFailed, setEdgePreparationFailed] = useState(false)
   const t = useTranslations("app.shell.viewport")
   useReportApplicationError(edgePreparationFailed ? t("edgePreparationFailed") : null)
   return {
+    contextLost,
+    setContextLost,
     rendererFailed: rendererStatus === "error",
     rendererPending: rendererStatus === "loading",
     setRendererStatus,
@@ -955,23 +962,30 @@ function useViewportRenderer(
       onSelectionChange,
     },
   })
-  const { rendererFailed, rendererPending, setRendererStatus, setEdgePreparationFailed } =
-    useViewportRendererStatus()
+  const {
+    contextLost,
+    setContextLost,
+    rendererFailed,
+    rendererPending,
+    setRendererStatus,
+    setEdgePreparationFailed,
+  } = useViewportRendererStatus()
   const sketchReferenceInteraction = useViewportSketchReferenceInteractionState()
   const profileInteraction = useViewportProfileInteractionState()
   const selectionCandidates = useSelectionCandidateEvents(originPlaneSelectionActive)
-  const shouldInitialize = true
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!shouldInitialize || !canvas) return
+    if (!canvas) return
     setRendererStatus("loading")
+    setContextLost(false)
     onNavigationActivityChange(false)
     setEdgePreparationFailed(false)
     const mount: ViewportMount = {
       cancelled: false,
       viewport: null,
       onEdgePreparationError: () => setEdgePreparationFailed(true),
+      onContextLostChange: setContextLost,
       onNavigationActivityChange,
     }
     void initializeViewport(
@@ -1044,7 +1058,6 @@ function useViewportRenderer(
     modelEdges.onPreselectionChange,
     modelEdges.onSelectionChange,
     modelEdges.synchronize,
-    shouldInitialize,
     onNavigationActivityChange,
   ])
 
@@ -1081,6 +1094,7 @@ function useViewportRenderer(
   return {
     canvasRef,
     modelEdges,
+    contextLost,
     rendererFailed,
     rendererPending,
     selectionCandidateCommit: selectionCandidates.commit,
@@ -2159,6 +2173,7 @@ function useGeometryViewportInteraction(
   const {
     canvasRef,
     modelEdges,
+    contextLost,
     rendererFailed,
     rendererPending,
     selectionCandidateCommit,
@@ -2209,6 +2224,7 @@ function useGeometryViewportInteraction(
     dismissSketchProfileSelectionRequest,
     originPlaneInteraction,
     originPlanePreselection,
+    contextLost,
     rendererFailed,
     rendererPending,
     sketchPointPreselection,
@@ -2253,7 +2269,9 @@ function useGeometryViewportModel(props: GeometryViewportProps) {
   )
   return {
     ...viewportHighlightIdentity(scene),
-    rendererFailed: interaction.rendererFailed,
+    contextLost: interaction.contextLost,
+    interactionBlocked: interaction.rendererPending || interaction.contextLost,
+    rendererFailed: interaction.rendererFailed || interaction.contextLost,
     rendererPending: interaction.rendererPending,
     printReport: interaction.printReport,
     canvasRef: interaction.canvasRef,
@@ -3722,7 +3740,7 @@ function useGeometryViewportHost(props: GeometryViewportProps) {
     selectOther,
   )
   const modelEdgeSelectOther = useModelEdgeSelectOther(model.modelEdges, sketchReferenceRegionRef)
-  const regionInteraction: ReturnType<typeof viewportRegionInteraction> = model.rendererPending
+  const regionInteraction: ReturnType<typeof viewportRegionInteraction> = model.interactionBlocked
     ? {}
     : model.modelEdges.active
       ? modelEdgeSelectOther.regionInteraction
@@ -3914,11 +3932,12 @@ function GeometryViewport(props: GeometryViewportProps) {
       tabIndex={referenceInteraction.tabIndex ?? -1}
     >
       <div
-        className="contents bg-inherit"
-        inert={model.rendererPending}
-        aria-hidden={model.rendererPending}
+        className={cn("contents bg-inherit", model.contextLost && "invisible")}
+        inert={model.interactionBlocked}
+        aria-hidden={model.interactionBlocked}
       >
         <ViewportContextTrigger
+          contextLost={model.contextLost}
           viewportRef={viewportRef}
           selection={props.selection}
           onSelect={props.onSelectionChange}
@@ -3931,47 +3950,76 @@ function GeometryViewport(props: GeometryViewportProps) {
             className={cn("peer", regionClassNames.canvas)}
           />
         </ViewportContextTrigger>
-        <PrintViewportStatus
-          profile={props.printerProfile}
-          visible={props.printBedVisible}
-          report={model.printReport}
-          count={model.meshes.length}
-        />
-        {!props.readOnlyPresentation && <SurfaceTextureViewportTools viewportRef={viewportRef} />}
         <div
           aria-hidden="true"
           data-viewport-orientation-offset
           className="pointer-events-none absolute left-0 top-0 box-content h-[var(--workspace-chrome-bottom,0px)] w-[var(--workspace-chrome-left,0px)] pt-[var(--workspace-chrome-top,0px)]"
         />
-        <GeometryViewportContextChrome
-          viewControls={viewportAdditionalControls(props.viewControls, {
-            disabled: passive || activeSection !== section,
-            section,
-            onChange: setSection,
-            meshes: model.meshes,
-          })}
-          model={model}
-          profileSelectOther={profileSelectOther}
-          props={viewportProps}
-          selectOther={selectOther}
-          supportFaceSelectOther={supportFaceSelectOther}
-        />
-        <ViewportAxialControls props={props} axial={axial} />
-        <FaceMeasurementChrome
-          props={props}
-          model={model}
-          passive={passive}
-          selectOtherActive={supportFaceSelectOther.activeIndex !== null}
-        />
-        <ModelEdgeViewportChrome edges={model.modelEdges} selectOther={modelEdgeSelectOther} />
+        {!model.contextLost && (
+          <>
+            <PrintViewportStatus
+              profile={props.printerProfile}
+              visible={props.printBedVisible}
+              report={model.printReport}
+              count={model.meshes.length}
+            />
+            {!props.readOnlyPresentation && (
+              <SurfaceTextureViewportTools viewportRef={viewportRef} />
+            )}
+            <GeometryViewportContextChrome
+              viewControls={viewportAdditionalControls(props.viewControls, {
+                disabled: passive || activeSection !== section,
+                section,
+                onChange: setSection,
+                meshes: model.meshes,
+              })}
+              model={model}
+              profileSelectOther={profileSelectOther}
+              props={viewportProps}
+              selectOther={selectOther}
+              supportFaceSelectOther={supportFaceSelectOther}
+            />
+            <ViewportAxialControls props={props} axial={axial} />
+            <FaceMeasurementChrome
+              props={props}
+              model={model}
+              passive={passive}
+              selectOtherActive={supportFaceSelectOther.activeIndex !== null}
+            />
+            <ModelEdgeViewportChrome edges={model.modelEdges} selectOther={modelEdgeSelectOther} />
+          </>
+        )}
       </div>
-      {model.rendererPending && <ViewportLoadingSkeleton />}
-      {(model.rendererPending || props.controller.status === "loading") && (
-        <ProjectLoadingProgress
-          phase={props.controller.status === "loading" ? "refining" : "viewport"}
-        />
-      )}
+      <ViewportAvailability
+        contextLost={model.contextLost}
+        rendererPending={model.rendererPending}
+        documentLoading={props.controller.status === "loading"}
+      />
     </section>
+  )
+}
+
+function ViewportAvailability({
+  contextLost,
+  rendererPending,
+  documentLoading,
+}: {
+  contextLost: boolean
+  rendererPending: boolean
+  documentLoading: boolean
+}) {
+  const t = useTranslations("app.shell.viewport")
+  if (contextLost)
+    return (
+      <ViewportMessage title={t("title")} message={{ kind: "status", text: t("contextLost") }} />
+    )
+  return (
+    <>
+      {rendererPending && <ViewportLoadingSkeleton />}
+      {(rendererPending || documentLoading) && (
+        <ProjectLoadingProgress phase={documentLoading ? "refining" : "viewport"} />
+      )}
+    </>
   )
 }
 

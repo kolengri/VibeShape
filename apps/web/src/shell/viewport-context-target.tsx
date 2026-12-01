@@ -11,6 +11,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type RefObject,
   useContext,
+  useLayoutEffect,
   useRef,
 } from "react"
 
@@ -24,6 +25,7 @@ export type ViewportContextTarget = Readonly<{
 
 export const ViewportContextTargetContext = createContext<{
   enabled: boolean
+  setPaused: (paused: boolean) => void
   request: (target: ViewportContextTarget) => void
   inspect: (focus: HTMLElement) => void
   hasSelection: boolean
@@ -170,25 +172,34 @@ function pickViewportContextTarget(
 /** The canvas supplies picking; the editor owns command eligibility and document authority. */
 export function ViewportContextTrigger({
   children,
+  contextLost,
   viewportRef,
   selection,
   onSelect,
 }: {
   children: ReactElement
+  contextLost: boolean
   viewportRef: RefObject<GeometryViewport | null>
   selection: ViewerSelection | null
   onSelect: (face: ViewerSelection | null) => void
 }) {
   const context = useContext(ViewportContextTargetContext)
   const { acceptContextMenu, ...gestureHandlers } = useViewportContextGesture()
+  const setPaused = context?.setPaused
+  useLayoutEffect(() => {
+    if (!contextLost || !setPaused) return
+    setPaused(true)
+    return () => setPaused(false)
+  }, [contextLost, setPaused])
   if (!context) return children
+  const disabled = contextLost || !context.enabled
   return (
     <ContextMenuTrigger
       asChild
-      disabled={!context.enabled}
+      disabled={disabled}
       {...gestureHandlers}
       onContextMenuCapture={(event) => {
-        if (!context.enabled || !acceptContextMenu(event)) return
+        if (disabled || !acceptContextMenu(event)) return
         context.request(pickViewportContextTarget(event, viewportRef.current, selection, onSelect))
       }}
     >

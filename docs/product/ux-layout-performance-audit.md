@@ -41,8 +41,8 @@ highlight geometry are already present in current source.
 A parallel browser run additionally encountered a WebKit multisample allocation failure followed by
 context loss, and Firefox document-startup assertion timeouts. These do not establish a memory leak.
 The renderer caps device-pixel ratio at two and always requests antialiasing, but has no backing-buffer
-pixel budget. Three.js handles its own context restoration; the application does not yet publish a
-post-initialization context-loss state or explicitly request an on-demand repaint after restoration.
+pixel budget. The editor now pauses viewport interaction during context loss, shows a recovery message, and
+redraws the current scene at the same camera pose when Three.js restores its graphics resources.
 Explicit renderer/scene disposal already exists. Reproduce these resource conditions independently
 before attributing them to canvas size, multisampling, concurrent browser load, or retained resources.
 
@@ -67,9 +67,8 @@ before attributing them to canvas size, multisampling, concurrent browser load, 
 3. Preserve the current searchable toolbar and model-browser keyboard behavior in the
    [design contract](design-and-ux-guidelines.md); compact tool search, focus restoration, hidden
    selection, and clearing the model search now have browser regression coverage.
-4. Add a reviewed backing-buffer budget and explicit context-loss/restoration feedback and repaint.
-   Test DPR/resize limits, preserved camera/document state, restored rendering and recovery without
-   hiding real renderer errors. Include a controlled low-memory/context-loss browser fixture.
+4. Evaluate a backing-buffer pixel budget under measured device memory pressure. The controlled
+   context-loss regression covers browser restoration separately from allocation pressure.
 5. Profile dense pointer picking and active thumbnail rendering/encoding on a reproducible
    model/device. Superseded thumbnail preparation is now debounced and cancellable; its CPU evidence
    does not establish GPU or application-wide latency gains.
