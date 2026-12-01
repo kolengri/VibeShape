@@ -14,7 +14,7 @@ import {
 import { PenLine } from "@vibeshape/ui/components/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@vibeshape/ui/components/tooltip"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
-import { type ComponentProps, useState } from "react"
+import { type ComponentProps, type ReactNode, useState } from "react"
 import type { z } from "zod"
 
 export type SemanticRenameResult =
@@ -50,6 +50,7 @@ function SemanticRenameForm({
   copy,
   currentName,
   nameSchema,
+  renderNameSuggestion,
   onPendingChange,
   onRename,
   onRenamed,
@@ -58,6 +59,7 @@ function SemanticRenameForm({
   copy: SemanticRenameDialogCopy
   currentName: string
   nameSchema: z.ZodType<string>
+  renderNameSuggestion?: ((accept: (name: string) => void) => ReactNode) | undefined
   onPendingChange: (pending: boolean) => void
   onRename: (name: string) => Promise<SemanticRenameResult>
   onRenamed: (name: string) => void
@@ -108,14 +110,22 @@ function SemanticRenameForm({
           }}
         >
           {(field) => (
-            <field.TextField
-              autoFocus
-              required
-              autoComplete="off"
-              disabled={pending}
-              label={copy.fieldLabel}
-              description={copy.fieldDescription}
-            />
+            <>
+              <field.TextField
+                autoFocus
+                required
+                autoComplete="off"
+                disabled={pending}
+                label={copy.fieldLabel}
+                description={copy.fieldDescription}
+              />
+              {!pending &&
+                !field.state.meta.isDirty &&
+                renderNameSuggestion?.((name) => {
+                  if (form.state.values.name === currentName && !form.getFieldMeta("name")?.isDirty)
+                    field.handleChange(name)
+                })}
+            </>
           )}
         </form.AppField>
         {message ? <Alert>{message}</Alert> : null}
@@ -135,9 +145,11 @@ function SemanticRenameForm({
 export function SemanticRenameDialog({
   copy,
   currentName,
+  formKey,
   disabled = false,
   disabledTooltip,
   nameSchema,
+  renderNameSuggestion,
   onOpenChange,
   onRename,
   onRenamed,
@@ -148,13 +160,15 @@ export function SemanticRenameDialog({
   onCloseAutoFocus,
 }: {
   copy: SemanticRenameDialogCopy
+  formKey?: string
   currentName: string
   disabled?: boolean
   disabledTooltip?: string
   nameSchema: z.ZodType<string>
+  renderNameSuggestion?: ((accept: (name: string) => void) => ReactNode) | undefined
   onOpenChange: (open: boolean) => void
   onRename: (name: string) => Promise<SemanticRenameResult>
-  onRenamed?: (name: string) => void
+  onRenamed?: ((name: string) => void) | undefined
   open: boolean
   triggerLabel: string
   triggerTooltip: string
@@ -197,9 +211,11 @@ export function SemanticRenameDialog({
           <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         <SemanticRenameForm
+          key={formKey}
           copy={copy}
           currentName={currentName}
           nameSchema={nameSchema}
+          renderNameSuggestion={renderNameSuggestion}
           onPendingChange={setPending}
           onRename={onRename}
           onRenamed={(name) => {

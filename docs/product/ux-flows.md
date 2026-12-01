@@ -275,9 +275,20 @@ Model / Assembly mode switch. Create, open, and rename actions live in the appli
 of repeated header buttons. Double-clicking the active project title or pressing F2 while its tab
 is focused opens the same revision-checked rename dialog as Rename project in the menu. Rename
 is unavailable for read-only documents or while project actions are blocked. Closing the dialog
-restores focus to its originating tab or the application-menu trigger. Mode selection stays above
-the command toolbar
-and is unavailable while a feature or sketch is being edited or the document is saving.
+restores focus to its originating tab or the application-menu trigger.
+
+If the project still has its original default name, **Suggest a name with AI** fills the rename
+field with an editable suggestion. **Set up AI name suggestions** configures a Direct API model
+when needed. Desktop uses the operating system's preferred language, and the web editor uses the
+browser's preferred language. Only the explicit suggestion action sends a short list of part,
+feature, sketch and variable labels to the selected endpoint. **Rename project** saves the name.
+The packaged editor and Cloudflare Pages allow the built-in Ollama, LM Studio and OpenAI endpoint
+presets. The rename dialog shows the receiving origin before sending labels. All providers must
+allow requests from the editor origin through CORS. For a local LM Studio server, enable CORS.
+For Ollama, include the editor origin in `OLLAMA_ORIGINS` and restart the server. A custom
+endpoint also needs an editor deployment that permits its address.
+
+Mode selection stays above the command toolbar and is unavailable while a feature or sketch is being edited or the document is saving.
 The status bar exposes local **AI access** as an outlined button. It stays disabled with
 the visible **MCP client not connected** explanation until a client is available. An active
 local or remote AI session shows **AI access on**, its approval mode, and a direct outlined

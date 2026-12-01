@@ -142,7 +142,13 @@ function createWindow(url: string) {
       // The editor owns native MCP heartbeats even while minimized or occluded.
       backgroundThrottling: !editorWindow,
       preload: join(runtimeDirectory, "preload.cjs"),
-      additionalArguments: unified ? ["--vibeshape-unified-chrome"] : [],
+      additionalArguments: [
+        ...app
+          .getPreferredSystemLanguages()
+          .slice(0, 1)
+          .map((language) => `--vibeshape-system-language=${language}`),
+        ...(unified ? ["--vibeshape-unified-chrome"] : []),
+      ],
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,

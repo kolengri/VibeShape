@@ -11,6 +11,7 @@ import {
   reduceVersionedDocumentEvent,
   replayDocumentEvents,
   replayVersionedDocumentEvents,
+  type SessionId,
   sessionIdSchema,
   type VersionedDocumentEvent,
   versionedDocumentEventSchema,
@@ -53,6 +54,7 @@ import {
   requireAuthoritativeProject,
   summarizeProjects,
 } from "./project-catalog"
+import { hasUntouchedProjectName } from "./project-name-provenance"
 import {
   type CommitReport,
   type DraftCommitReport,
@@ -737,7 +739,17 @@ async function deleteProjectSemanticRecords(database: VibeShapeDatabase, documen
 }
 
 export class VersionedLocalDocumentRepository {
+  readonly #verifiedNames = new WeakMap<Parameters<typeof hasUntouchedProjectName>[1], string>()
+
   constructor(readonly database: VibeShapeDatabase) {}
+
+  hasUntouchedProjectName(
+    expected: Parameters<typeof hasUntouchedProjectName>[1],
+    sessionId: SessionId,
+    signal?: AbortSignal,
+  ) {
+    return hasUntouchedProjectName(this.database, expected, sessionId, this.#verifiedNames, signal)
+  }
 
   /** Historical targets are loaded only when selected; the stored payload/replay is verified. */
   async loadHistoryTarget(documentIdInput: unknown, revisionInput: unknown) {

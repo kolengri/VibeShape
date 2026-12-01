@@ -88,7 +88,7 @@ describe("Cloudflare static staging", () => {
       "frame-src 'self' https://challenges.cloudflare.com",
     )
   })
-  it("allows only the configured relay and Turnstile on editor documents", () => {
+  it("scopes the configured relay, Turnstile and chat endpoints to editor documents", () => {
     const { source, output } = fixture()
     prepareCloudflareSite(source, output, "https://vibeshape-mcp.example.com/mcp")
     const headers = readFileSync(join(output, "_headers"), "utf8")
@@ -96,6 +96,12 @@ describe("Cloudflare static staging", () => {
     const editor = sections.find((section) => section.startsWith("/\n"))
     expect(editor).toContain(
       "connect-src 'self' https://vibeshape-mcp.example.com wss://vibeshape-mcp.example.com",
+    )
+    expect(editor?.match(/connect-src [^;]+/)?.[0]).toContain(
+      "https://api.openai.com/v1/chat/completions",
+    )
+    expect(sections.find((section) => section.startsWith("/sources/*\n"))).not.toContain(
+      "chat/completions",
     )
     expect(editor).toContain("frame-src 'self' https://challenges.cloudflare.com")
     expect(

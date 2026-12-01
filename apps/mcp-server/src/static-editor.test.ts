@@ -145,6 +145,12 @@ describe("local static editor boundary", () => {
     expect(
       (await get("/assets/worker-entry-lookalike.js")).headers.get("content-security-policy"),
     ).not.toContain("'unsafe-eval'")
+    expect((await get("/index.html")).headers.get("content-security-policy")).toContain(
+      "http://localhost:11434/v1/chat/completions",
+    )
+    expect(
+      (await get("/assets/worker-entry-Abc123_-.js")).headers.get("content-security-policy"),
+    ).not.toContain("chat/completions")
     expect((await get("/")).headers.get("content-security-policy")).not.toContain("'unsafe-eval'")
     expect((await get("/escape.json")).status).toBe(404)
     expect((await get("/license.txt")).headers.get("content-type")).toBe(

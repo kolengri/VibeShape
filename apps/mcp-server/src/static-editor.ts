@@ -1,5 +1,6 @@
 import { readFile, realpath, stat } from "node:fs/promises"
 import { basename, extname, relative, resolve, sep } from "node:path"
+import { editorApiConnectionPolicy } from "@vibeshape/automation-api/assistant-agents"
 import { LOCAL_AUTOMATION_PATH } from "@vibeshape/automation-api/local-session"
 
 type StaticFileBody = NonNullable<ConstructorParameters<typeof Response>[0]>
@@ -46,7 +47,7 @@ function staticRequestStatus(request: Request, origin: URL, url: URL) {
 function isPanelRuntime(pathname: string) {
   return /^\/assets\/ui-panel-runtime-[A-Za-z0-9_-]{8}\.js$/.test(pathname)
 }
-function fileHeaders(path: string, mimeType: string, panelRuntime: boolean) {
+function fileHeaders(path: string, mimeType: string, panelRuntime: boolean, editor: boolean) {
   // The pinned native binding uses dynamic JS generation inside its isolated document worker.
   // Keep the editor document strict; this exception is scoped to the built worker entry response.
   const worker = /^worker-entry-[A-Za-z0-9_-]{8}\.js$/.test(basename(path))
@@ -58,7 +59,9 @@ function fileHeaders(path: string, mimeType: string, panelRuntime: boolean) {
     "Content-Type": mimeType,
     "Content-Security-Policy": worker
       ? policy.replace("'wasm-unsafe-eval'", "'unsafe-eval'")
-      : policy,
+      : editor
+        ? editorApiConnectionPolicy(policy)
+        : policy,
   }
 }
 async function resolveStaticFile(root: string, pathname: string) {
@@ -106,6 +109,7 @@ export async function createStaticEditor(input: {
           file.mimeType,
           isPanelRuntime(url.pathname) &&
             isPanelRuntime(`/${relative(root, file.path).split(sep).join("/")}`),
+          file.path === indexPath,
         ),
       })
     } catch {
