@@ -2684,8 +2684,8 @@ describe("GeometryViewport", () => {
 
     const empty = renderViewport(readyController([], []))
     await waitFor(() => expect(empty.createViewport).toHaveBeenCalledTimes(1))
-    expect(screen.getByText("Create a feature to display its rebuilt geometry.").textContent).toBe(
-      "Create a feature to display its rebuilt geometry.",
+    expect(screen.getByText("Start with Create sketch or Box.").textContent).toBe(
+      "Start with Create sketch or Box.",
     )
   })
 
@@ -2795,7 +2795,7 @@ describe("GeometryViewport", () => {
         .getByRole("region", { name: "3D viewport" })
         .getAttribute("data-rendered-sketch-count"),
     ).toBe("1")
-    expect(screen.queryByText("Create a feature to display its rebuilt geometry.")).toBeNull()
+    expect(screen.queryByText("Start with Create sketch or Box.")).toBeNull()
   })
 
   it("renders datum planes as reference geometry while keeping them independently hideable", () => {
@@ -2855,7 +2855,7 @@ describe("GeometryViewport", () => {
     await waitFor(() => expect(createViewport).toHaveBeenCalledTimes(1))
     expect(port.setMeshes).toHaveBeenCalledWith([])
     expect(port.setOriginPlaneSelection).toHaveBeenCalledWith("xz", true, false)
-    expect(screen.queryByText("Create a feature to display its rebuilt geometry.")).toBeNull()
+    expect(screen.queryByText("Start with Create sketch or Box.")).toBeNull()
     const viewport = screen.getByRole("region", { name: "3D viewport" })
     expect(viewport.getAttribute("data-origin-plane-selection")).toBe("xz")
 
