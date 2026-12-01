@@ -187,6 +187,36 @@ function expectDepthContains(camera: import("three").OrthographicCamera, point: 
   expect(depth).toBeLessThanOrEqual(camera.far + 1e-6)
 }
 
+it("redraws the latest scene at the same camera pose when the graphics context returns", () => {
+  const change = vi.fn()
+  const { canvas, viewport, flush, camera } = fixture({ onContextLostChange: change })
+  const sketch = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+  document.body.append(sketch)
+  viewport.setSketchNavigationElement(sketch)
+  const before = viewport.pictureCamera?.()
+  const loss = new Event("webglcontextlost", { cancelable: true })
+  canvas.dispatchEvent(loss)
+  expect(loss.defaultPrevented).toBe(true)
+  expect(() => viewport.captureImage?.()).toThrow("viewport is unavailable")
+  renderedScenes.clear()
+  sketch.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true }))
+  viewport.setMeshes([raisedMesh(2)])
+  flush()
+  expect(renderedScenes.size).toBe(0)
+  canvas.dispatchEvent(new Event("webglcontextrestored"))
+  flush()
+  const surface = renderedScenes.get(camera)?.getObjectByName("box\u0000result")
+  if (!(surface instanceof originalThree.Mesh)) throw new Error("Missing restored surface.")
+  expect(surface.geometry.getAttribute("position").getZ(0)).toBe(2)
+  expect(viewport.pictureCamera?.()).toEqual(before)
+  sketch.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true }))
+  expect(viewport.pictureCamera?.().viewHeightMm).not.toBe(before?.viewHeightMm)
+  expect(change.mock.calls).toEqual([[true], [false]])
+  viewport.dispose()
+  canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }))
+  expect(change).toHaveBeenCalledTimes(2)
+})
+
 describe("viewport navigation activity", () => {
   it("keeps a stationary orbit held until release and then reports a quiet interval", () => {
     vi.useFakeTimers()
