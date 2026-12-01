@@ -3,6 +3,7 @@ import { useTranslations } from "@vibeshape/i18n"
 import type { LocalProjectSummary } from "@vibeshape/persistence"
 import { useReportActivity, useReportBlockingActivity } from "@vibeshape/ui/components/activity"
 import { Alert } from "@vibeshape/ui/components/alert"
+import { Button } from "@vibeshape/ui/components/button"
 import { FilesIcon } from "@vibeshape/ui/components/icons"
 import { cn } from "@vibeshape/ui/lib/cn"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -36,11 +37,13 @@ type ProjectFeedback = Readonly<{
 }>
 
 function ProjectFileDropzone({
+  compact,
   disabled,
   loading,
   onImport,
   onRejected,
 }: {
+  compact: boolean
   disabled: boolean
   loading: boolean
   onImport: (files: readonly File[], input?: HTMLInputElement) => void
@@ -55,45 +58,56 @@ function ProjectFileDropzone({
     const input = event.target instanceof HTMLInputElement ? event.target : undefined
     onImport(acceptedFiles, input)
   }
-  const { getInputProps, getRootProps, isDragActive } = useDropzone({
+  const { getInputProps, getRootProps, isDragActive, open } = useDropzone({
     accept: { [VSHAPE_MEDIA_TYPE]: [".vshape"] },
     disabled,
     maxFiles: 1,
     maxSize: VSHAPE_MAX_ARCHIVE_BYTES,
     multiple: false,
+    noClick: true,
+    noKeyboard: true,
     onDrop,
   })
 
   return (
     <section
-      className="grid content-start gap-3 rounded-md border bg-card p-4"
-      aria-labelledby="open-project-file-title"
+      {...getRootProps({
+        className: cn(
+          "gap-3 rounded-md border bg-card",
+          compact ? "flex flex-wrap items-center justify-between p-3" : "grid p-4",
+          isDragActive && "border-primary bg-primary/5",
+        ),
+        "aria-labelledby": "open-project-file-title",
+        "aria-busy": loading,
+        role: "region",
+      })}
     >
       <div className="grid gap-1">
         <h3 id="open-project-file-title" className="text-sm font-medium">
           {t("open.title")}
         </h3>
-        <p className="text-xs text-muted-foreground">{t("open.dropDescription")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(compact ? "open.compactDropDescription" : "open.description")}
+        </p>
       </div>
-      <div
-        {...getRootProps({
-          className: cn(
-            "grid min-h-24 cursor-pointer place-items-center rounded-sm border border-dashed p-4 text-center text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isDragActive ? "border-primary bg-primary/5" : "border-border",
-            disabled && "opacity-50",
-          ),
-          "aria-disabled": disabled,
-          "aria-label": t("open.dropTitle"),
-          "aria-busy": loading,
-          role: "button",
-          tabIndex: disabled ? -1 : 0,
+      <input
+        {...getInputProps({
+          "aria-label": t("open.inputLabel"),
+          disabled,
+          style: { display: "none" },
         })}
+      />
+      <div
+        className={cn(
+          !compact &&
+            "grid min-h-24 justify-items-center gap-2 rounded-sm border border-dashed p-4 text-center",
+        )}
       >
-        <input {...getInputProps({ "aria-label": t("open.inputLabel") })} />
-        <div className="grid justify-items-center gap-2">
-          <FilesIcon aria-hidden="true" className="size-5 text-muted-foreground" />
-          <p>{t("open.dropTitle")}</p>
-        </div>
+        <Button type="button" variant="outline" disabled={disabled} onClick={open}>
+          <FilesIcon aria-hidden="true" />
+          {t("open.chooseFile")}
+        </Button>
+        {!compact && <p className="text-xs text-muted-foreground">{t("open.dropDescription")}</p>}
       </div>
     </section>
   )
@@ -364,6 +378,7 @@ export function DocumentProjectPage({
       <ProjectGuardFeedback blockedReason={blockedReason} />
       <ProjectFileFeedback feedback={feedback?.kind === "error" ? feedback : null} />
       <ProjectFileDropzone
+        compact={library.projects.length > 0}
         disabled={disabled || importInProgressRef.current}
         loading={activity === "opening-file"}
         onImport={(files, input) => void importFiles(files, input)}

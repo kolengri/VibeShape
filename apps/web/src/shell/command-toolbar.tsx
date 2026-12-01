@@ -573,6 +573,7 @@ function ModelToolbar({
       ref={layout.container}
       className="relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
       data-responsive-model-toolbar
+      data-compact-model-toolbar={layout.fit.compact || undefined}
     >
       <ModelToolbarProbe
         groups={groups}

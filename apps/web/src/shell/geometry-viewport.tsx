@@ -367,7 +367,7 @@ function viewportMessage(
     loadFailed: string
     rebuildFailed: string
     unavailable: string
-    empty: string
+    empty: ReactNode
   },
 ) {
   if (rendererFailed && (meshCount > 0 || originPlaneSelectionActive)) {
@@ -376,7 +376,7 @@ function viewportMessage(
   const documentMessage = documentViewportMessage(controller, copy)
   if (documentMessage) return documentMessage
   if (meshCount === 0 && !originPlaneSelectionActive) {
-    return { kind: "status" as const, text: copy.empty }
+    return { kind: "empty" as const, text: copy.empty }
   }
   return null
 }
@@ -1233,6 +1233,7 @@ function ViewportMessage({
   if (!message) return null
   return (
     <div
+      data-empty-viewport-message={message.kind === "empty" || undefined}
       className={cn(
         "pointer-events-none absolute inset-0 grid place-items-center px-6 text-center",
         SAFE_VIEWPORT_REGION,
@@ -1249,6 +1250,21 @@ function ViewportMessage({
         )}
       </div>
     </div>
+  )
+}
+
+function EmptyModelHint() {
+  const t = useTranslations("app.shell.viewport")
+  const tCommand = useTranslations("app.commands.items")
+  const tToolbar = useTranslations("app.shell.commandToolbar")
+  const commands = { sketch: tCommand("createSketch.label"), box: tCommand("createBox.label") }
+  return (
+    <>
+      <span data-empty-model-wide>{t("emptyModel", commands)}</span>
+      <span className="hidden" data-empty-model-compact>
+        {t("emptyModelCompact", { ...commands, menu: tToolbar("modelPrimaryLabel") })}
+      </span>
+    </>
   )
 }
 
@@ -1700,6 +1716,7 @@ function translatedViewportMessage(
   sketches: readonly ViewerSketch[],
   originPlaneSelection: GeometryViewportProps["originPlaneSelection"],
   preview: FeaturePreviewState | undefined,
+  readOnly: boolean,
   t: ReturnType<typeof useTranslations<"app.shell.viewport">>,
 ) {
   if (!previewAllowsViewportMessage(preview)) return null
@@ -1713,7 +1730,7 @@ function translatedViewportMessage(
       loadFailed: t("loadFailed"),
       rebuildFailed: t("rebuildFailed"),
       unavailable: t("unavailable"),
-      empty: t("empty"),
+      empty: readOnly ? t("empty") : <EmptyModelHint />,
     },
   )
 }
@@ -2265,6 +2282,7 @@ function useGeometryViewportModel(props: GeometryViewportProps) {
     scene.sketches,
     props.originPlaneSelection,
     props.featurePreview,
+    props.readOnlyPresentation === true,
     t,
   )
   return {
@@ -2337,14 +2355,13 @@ function ViewportControlsSlot({
 function WorldAxesLegend() {
   const t = useTranslations("app.shell.viewport")
   return (
-    <div
-      aria-label={t("worldAxes")}
-      className={cn(
-        "pointer-events-none absolute bottom-2 left-2 aspect-square h-[clamp(0px,calc(100%_-_var(--workspace-chrome-top,0px)_-_var(--workspace-chrome-bottom,0px)_-_1rem),5rem)] rounded-md border border-border/70 bg-background/10 shadow-inner",
-        SAFE_VIEWPORT_LEFT,
-      )}
-      role="img"
-    />
+    <div className="world-axes-area">
+      <div
+        aria-label={t("worldAxes")}
+        className="absolute bottom-0 left-0 size-[min(80px,100cqmin)] rounded-md bg-background/10 shadow-inner inset-ring inset-ring-border/70"
+        role="img"
+      />
+    </div>
   )
 }
 

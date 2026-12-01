@@ -74,6 +74,45 @@ async function reopenWorkspace(page: Page) {
   })
 }
 
+test("keeps the world axes frame aligned with the viewport as the compact tree opens", async ({
+  page,
+}) => {
+  await openWorkspace(page)
+  const viewport = page.getByRole("region", { name: "3D viewport", exact: true })
+  const canvas = viewport.locator("canvas").first()
+  const legend = viewport.getByRole("img", { name: "World axes" })
+  for (const size of [
+    { width: 375, height: 667 },
+    { width: 512, height: 360 },
+  ]) {
+    await page.setViewportSize(size)
+    for (const action of ["Show model tree", "Hide model tree"]) {
+      const toggle = page.getByRole("button", { name: action, exact: true })
+      await expect(toggle).toBeVisible()
+      await expect(async () => {
+        const bounds = await canvas.boundingBox()
+        const frame = await legend.boundingBox()
+        const placement = await canvas.getAttribute("data-orientation-inset")
+        if (!bounds || !frame || !placement) throw new Error("World axes must be visible")
+        const [left, bottom, side] = placement.split(",").map(Number)
+        if (left === undefined || bottom === undefined || side === undefined)
+          throw new Error(`Incomplete orientation inset: ${placement}`)
+        expect(side).toBeGreaterThan(0)
+        expect(frame.x).toBeCloseTo(bounds.x + left, 0)
+        expect(frame.y).toBeCloseTo(bounds.y + bounds.height - bottom - side, 0)
+        expect(frame.width).toBeCloseTo(side, 0)
+        expect(frame.height).toBeCloseTo(side, 0)
+        if (action === "Show model tree") {
+          const button = await toggle.boundingBox()
+          if (!button) throw new Error("The collapsed model tree button must be visible")
+          expect(frame.y + frame.height).toBeLessThanOrEqual(button.y)
+        }
+      }).toPass({ timeout: 5000 })
+      await toggle.click()
+    }
+  }
+})
+
 test("resizes panels with pointer and keyboard, restores defaults, and retains preferences", async ({
   page,
 }) => {
