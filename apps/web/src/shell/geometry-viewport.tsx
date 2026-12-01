@@ -867,18 +867,22 @@ function routeViewportSketchProfileSelection(
   intent: ViewerSketchProfileSelectionIntent,
   selection: GeometryViewportProps["sketchProfileSelection"],
   sketches: readonly ViewerSketch[],
+  viewport: GeometryViewportPort | null,
 ) {
-  if (!selection) return
-  if (!profile) {
-    selection.onSelect(null, [], "replace")
-    return
-  }
-  const source = sketches.find(({ sketchId }) => sketchId === profile.selector.sketchId)
-  selection.onSelect(
-    profile.selector as SketchProfileSelector,
+  if (!selection) return true
+  const source = profile && sketches.find(({ sketchId }) => sketchId === profile.selector.sketchId)
+  const accepted = selection.onSelect(
+    (profile?.selector as SketchProfileSelector | undefined) ?? null,
     source?.profiles?.map(({ selector }) => selector as SketchProfileSelector) ?? [],
-    intent,
+    profile ? intent : "replace",
   )
+  if (accepted === false) {
+    viewport?.setSketchProfileSelections(
+      selectedViewerSketchProfiles(sketches, selection.selectedProfiles),
+    )
+    return false
+  }
+  return true
 }
 
 function useViewportModelSynchronization(
@@ -1020,6 +1024,7 @@ function useViewportRenderer(
           intent,
           latest.sketchProfileSelectionRef.current,
           latest.sketchesRef.current,
+          viewportRef.current,
         )
       },
       mount,
@@ -1567,7 +1572,7 @@ type GeometryViewportProps = Readonly<{
       profile: SketchProfileSelector | null,
       profiles: readonly SketchProfileSelector[],
       intent: ViewerSketchProfileSelectionIntent,
-    ) => void
+    ) => boolean | void
   }>
   sketchProfilePreview?: SketchProfileSelector | null
   angularGizmo?: ViewerAngularGizmo &
@@ -2687,11 +2692,10 @@ function useSavedProfileSelectOther({
     viewportRef.current?.setSketchProfilePreselection(option.profile)
   }
   const choose = (profile: ViewerSketchProfile) => {
-    const source = sketches.find(({ sketchId }) => sketchId === profile.selector.sketchId)
-    const profiles =
-      source?.profiles?.map(({ selector }) => selector as SketchProfileSelector) ?? []
-    selection?.onSelect(profile.selector as SketchProfileSelector, profiles, "replace")
-    viewportRef.current?.setSketchProfileSelections([profile])
+    const viewport = viewportRef.current
+    if (routeViewportSketchProfileSelection(profile, "replace", selection, sketches, viewport)) {
+      viewport?.setSketchProfileSelections([profile])
+    }
     setActiveIndex(null)
     dismiss()
     focusRef.current?.focus({ preventScroll: true })

@@ -108,13 +108,22 @@ export const sketchProfileSetSchema = z
 
 export type SketchProfileSet = Readonly<z.infer<typeof sketchProfileSetSchema>>
 
-export function createSketchProfileSet(profiles: readonly SketchProfileSelector[]) {
-  return sketchProfileSetSchema.parse({
+function canonicalProfileSet(profiles: readonly SketchProfileSelector[]) {
+  return {
     schemaVersion: 0,
     profiles: [...profiles].sort((left, right) => {
       const leftKey = sketchProfileSelectorKey(left)
       const rightKey = sketchProfileSelectorKey(right)
       return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0
     }),
-  })
+  }
+}
+
+export function createSketchProfileSet(profiles: readonly SketchProfileSelector[]) {
+  return sketchProfileSetSchema.parse(canonicalProfileSet(profiles))
+}
+
+export function tryCreateSketchProfileSet(profiles: readonly SketchProfileSelector[]) {
+  if (profiles.length > MAX_SKETCH_PROFILE_SET_PROFILES) return null
+  return sketchProfileSetSchema.safeParse(canonicalProfileSet(profiles)).data ?? null
 }

@@ -14,6 +14,8 @@ import {
   type DocumentSnapshot,
   type FeatureId,
   type FeatureRecord,
+  MAX_SKETCH_PROFILE_SET_BOUNDARY_ENTITIES,
+  MAX_SKETCH_PROFILE_SET_PROFILES,
   type PartId,
   pyramidFeatureParametersSchema,
   readExtrusionFeatureParameters,
@@ -559,7 +561,7 @@ type WorkspaceContentProps = Readonly<{
       profile: SketchProfileSelector | null,
       profiles: readonly SketchProfileSelector[],
       intent: ViewerSketchProfileSelectionIntent,
-    ) => void
+    ) => boolean
     onExtrusionDistanceChange: (
       featureId: FeatureId,
       distance: number,
@@ -2179,19 +2181,25 @@ function useProfileFeatureSelection(
     () => profilesForFeatureTool(activeTool, snapshot),
     [activeTool, snapshot],
   )
-  const [state, setState] = useState<
-    Readonly<{ key: string; value: readonly SketchProfileSelector[] }>
-  >(() => ({ key, value: fallback }))
+  const initialLimit =
+    (activeTool?.kind === "create-extrusion" || activeTool?.kind === "create-revolve") &&
+    activeTool.requiresProfileSubset === true
+  const [state, setState] = useState<{
+    key: string
+    value: readonly SketchProfileSelector[]
+    requiresSubset: boolean
+  } | null>(null)
   useEffect(() => {
-    if (key !== "inactive") return
-    setState((current) => (current.key === "inactive" ? current : { key: "inactive", value: [] }))
+    if (key === "inactive") setState(null)
   }, [key])
-  const value = state.key === key ? state.value : fallback
+  const value = state?.key === key ? state.value : fallback
+  const requiresSubset = state?.key === key ? state.requiresSubset : initialLimit
   const setValue = useCallback(
-    (profiles: readonly SketchProfileSelector[]) => setState({ key, value: profiles }),
-    [key],
+    (profiles: readonly SketchProfileSelector[] | null) =>
+      setState({ key, value: profiles ?? value, requiresSubset: profiles === null }),
+    [key, value],
   )
-  return { value, setValue }
+  return { value, setValue, requiresSubset }
 }
 
 function editedSketchId(activeTool: ActiveSketchTool | null) {
@@ -2300,7 +2308,7 @@ function savedProfileSelectionAction(
   onFeatureProfileChange: (
     profile: SketchProfileSelector,
     intent: ViewerSketchProfileSelectionIntent,
-  ) => void,
+  ) => boolean,
 ) {
   return (
     profile: SketchProfileSelector | null,
@@ -2308,11 +2316,11 @@ function savedProfileSelectionAction(
     intent: ViewerSketchProfileSelectionIntent,
   ) => {
     if (isProfileFeatureTool(props.activeTool)) {
-      if (profile) onFeatureProfileChange(profile, intent)
-      return
+      return profile !== null && onFeatureProfileChange(profile, intent)
     }
     if (profile) props.actions.selectSavedSketchProfile(profile, profiles)
     else props.actions.setSketchSelectedProfile(null)
+    return true
   }
 }
 
@@ -2476,7 +2484,7 @@ function EditorContent({
   onFeatureProfileChange: (
     profile: SketchProfileSelector,
     intent: ViewerSketchProfileSelectionIntent,
-  ) => void
+  ) => boolean
   revolveAxisCandidates: readonly RevolveAxisCandidate[]
   revolveAxisSelection: RevolveAxis | null
   revolveSelectionPurpose: RevolveSelectionPurpose
@@ -2894,7 +2902,8 @@ function useWorkspaceProfileActions(
         selectingExtrusion,
       )
       featureProfileSelection.setValue(nextProfiles)
-      if (!selectingRevolve) return
+      if (!nextProfiles) return false
+      if (!selectingRevolve) return true
       const nextAxis = revolveAxisAfterProfileSelection(
         revolveAxisSelection.value,
         previousProfile,
@@ -2902,6 +2911,7 @@ function useWorkspaceProfileActions(
       )
       if (nextAxis) revolveAxisSelection.setValue(nextAxis)
       revolveSelectionPurpose.setValue("axis")
+      return true
     },
     [
       featureProfileSelection,
@@ -2914,7 +2924,9 @@ function useWorkspaceProfileActions(
   const removeFeatureProfile = useCallback(
     (profile: SketchProfileSelector) => {
       featureProfileSelection.setValue(
-        nextProfileFeatureSelection(featureProfileSelection.value, profile, "toggle", true),
+        featureProfileSelection.value.filter(
+          (candidate) => !profileSelectorsEqual(candidate, profile),
+        ),
       )
     },
     [featureProfileSelection],
@@ -3012,6 +3024,19 @@ function revealForSurface<T extends { destination?: "browser" | "timeline" }>(
   surface: "browser" | "timeline",
 ) {
   return request && (request.destination ?? "browser") === surface ? request : null
+}
+
+function ProfileSelectionLimit({ visible }: { visible: boolean }) {
+  const t = useTranslations("app.shell.taskPanel")
+  if (!visible) return null
+  return (
+    <p role="status" className="px-3 py-2 text-sm text-muted-foreground">
+      {t("profileSelectionLimit", {
+        profiles: MAX_SKETCH_PROFILE_SET_PROFILES,
+        entities: MAX_SKETCH_PROFILE_SET_BOUNDARY_ENTITIES,
+      })}
+    </p>
+  )
 }
 
 function EditorWorkspaceContent(
@@ -3117,6 +3142,7 @@ function EditorWorkspaceContent(
                 collapseLabel={taskPanelT("collapsePanel")}
                 expandLabel={taskPanelT("expandPanel")}
               >
+                <ProfileSelectionLimit visible={featureProfileSelection.requiresSubset} />
                 <EditorTaskPanel
                   preview={preview}
                   holePicking={holePicking}

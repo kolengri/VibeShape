@@ -1231,6 +1231,7 @@
         "selectionBodyEdge": "{feature} · Body {body} · Edge {edge}"
       },
       "taskPanel": {
+        "profileSelectionLimit": "Choose up to {profiles, number} profiles with at most {entities, number} boundary entities in total.",
         "previewFeedback": {
           "loading": "Building preview…",
           "progress": "Feature preview progress",
