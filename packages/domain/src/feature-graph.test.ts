@@ -6,6 +6,7 @@ import {
   type FeatureEvaluationContext,
   type FeatureEvaluationRecord,
   type FeatureRecord,
+  featureDiagnosticSchema,
   featureRecordSchema,
   featureRecordV1Schema,
   serializeFeatureRecord,
@@ -87,6 +88,33 @@ describe("feature graph", () => {
       }).success,
     ).toBe(false)
   })
+
+  it.each(["x", "я", "界", "🧩", "\n", "\ud800"])(
+    "enforces exact serialized UTF-8 limits for features and diagnostics containing %j",
+    (character) => {
+      const record = feature(featureIds.a)
+      function valueAtLimit(limit: number) {
+        const overhead = Buffer.byteLength(JSON.stringify({ text: "" }))
+        const width = Buffer.byteLength(JSON.stringify(character)) - 2
+        const available = limit - overhead
+        return character.repeat(Math.floor(available / width)) + "x".repeat(available % width)
+      }
+      const parameter = valueAtLimit(1024 * 1024)
+      const diagnostic = valueAtLimit(64 * 1024)
+      for (const suffix of ["", "x"]) {
+        expect(
+          featureRecordSchema.safeParse({ ...record, parameters: { text: parameter + suffix } })
+            .success,
+        ).toBe(suffix === "")
+        expect(
+          featureDiagnosticSchema.safeParse({
+            code: "org.test.issue",
+            values: { text: diagnostic + suffix },
+          }).success,
+        ).toBe(suffix === "")
+      }
+    },
+  )
 
   it("builds a stable topological order without replacing presentation order", () => {
     const graph = requireGraph([
