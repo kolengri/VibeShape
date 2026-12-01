@@ -172,13 +172,11 @@ describe("DocumentRenameDialog", () => {
         stream: false,
         apiKey: "",
       })
-      const request = vi
-        .spyOn(globalThis, "fetch")
-        .mockResolvedValue(
-          Response.json({
-            choices: [{ message: { content: "Old project" }, finish_reason: "stop" }],
-          }),
-        )
+      const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        Response.json({
+          choices: [{ message: { content: "Old project" }, finish_reason: "stop" }],
+        }),
+      )
       canSuggestProjectName.mockResolvedValueOnce(true)
       if (when === "before accepting response") canSuggestProjectName.mockResolvedValueOnce(true)
       canSuggestProjectName.mockResolvedValueOnce(false)
