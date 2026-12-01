@@ -9,6 +9,7 @@ import {
   technicalIdentifierSchema,
 } from "./identifiers"
 import { topoRefSchema } from "./topology"
+import { withinUtf8ByteLimit } from "./utf8-byte-limit"
 
 const MAX_FEATURES = 100_000
 const MAX_PARAMETERS = 512
@@ -45,16 +46,6 @@ export const featureParametersSchema = z
 
 function hasUniqueValues(values: readonly string[]) {
   return new Set(values).size === values.length
-}
-
-function encodedParameterBytes(parameters: Record<string, unknown>) {
-  return [...JSON.stringify(parameters)].reduce((bytes, character) => {
-    const codePoint = character.codePointAt(0) ?? 0
-    const continuationBytes = [codePoint > 0x7f, codePoint > 0x7ff, codePoint > 0xffff].filter(
-      Boolean,
-    ).length
-    return bytes + 1 + continuationBytes
-  }, 0)
 }
 
 const featureRecordShape = {
@@ -95,7 +86,7 @@ function validateFeatureRecord(
       path: ["references"],
       message: "Every topology reference must target a declared feature dependency.",
     })
-  if (encodedParameterBytes(feature.parameters) > MAX_PARAMETER_BYTES)
+  if (!withinUtf8ByteLimit(JSON.stringify(feature.parameters), MAX_PARAMETER_BYTES))
     context.addIssue({
       code: "custom",
       path: ["parameters"],
@@ -138,7 +129,7 @@ export const featureDiagnosticSchema = z
         "Feature diagnostic values are limited to 32 keys.",
       )
       .refine(
-        (values) => encodedParameterBytes(values) <= MAX_DIAGNOSTIC_VALUE_BYTES,
+        (values) => withinUtf8ByteLimit(JSON.stringify(values), MAX_DIAGNOSTIC_VALUE_BYTES),
         "Feature diagnostic values exceed the encoded-size limit.",
       ),
   })

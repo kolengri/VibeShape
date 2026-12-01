@@ -14,6 +14,7 @@ import { canonicalJson } from "./canonical-json"
 import { timestampSchema } from "./identifiers"
 import { authoredItemNameSchema } from "./parts"
 import { type SourceAsset, sourceAssetDigestSchema, sourceAssetsSchema } from "./source-assets"
+import { withinUtf8ByteLimit } from "./utf8-byte-limit"
 
 export * from "./assembly-library-binding"
 
@@ -53,15 +54,6 @@ export function assemblyLibraryDefinitionAssets(
   )
 }
 
-function withinRecordBudget(value: unknown) {
-  let bytes = 0
-  for (const character of canonicalJson(value)) {
-    const point = character.codePointAt(0) ?? 0
-    bytes += point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4
-    if (bytes > 16 * 1024 * 1024) return false
-  }
-  return true
-}
 export const assemblyLibraryDefinitionSchema = pinnedAssemblyDefinitionSchema.superRefine(
   (definition, context) => {
     const validated = assemblyAuthoritySchema.safeParse({
@@ -78,7 +70,7 @@ export const assemblyLibraryDefinitionSchema = pinnedAssemblyDefinitionSchema.su
         assets,
       )
       if (issue) context.addIssue({ code: "custom", message: issue })
-      if (!withinRecordBudget(definition))
+      if (!withinUtf8ByteLimit(canonicalJson(definition), 16 * 1024 * 1024))
         context.addIssue({
           code: "custom",
           message: "A library definition exceeds its record budget.",
