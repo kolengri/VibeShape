@@ -93,14 +93,16 @@ Reload, disconnect, manual project navigation or connection failures require a n
 If a connection ends during Apply, inspect the current revision; a save already accepted by ordinary
 persistence may finish. Requests with uncertain outcomes are never automatically retried.
 
-Use `prepare_model_export` for exact committed STEP/STL/3MF or `prepare_project_backup` for an
+Use `prepare_model_export` for committed STEP/STL/3MF/GLB/OBJ geometry or `prepare_project_backup` for an
 editable `.vshape`, then `read_export_chunk` and `discard_export`. Both transports expose these
 actor-owned transfers with a 6 MiB file limit, 90 KiB decoded chunks and five-minute expiry.
 Reconstruct bytes outside the conversation and verify the descriptor's byte count and SHA-256.
 Preparation evicts the prior file; reads do not renew expiry. Respect the shared remote rate and
 128-operation lifetime budgets. See [the export workflow](../.agents/skills/vibeshape-export/SKILL.md)
 and [ADR-0087](adr/0087-paired-binary-export-chunks.md). Legacy `export_model` and its local resources
-remain excluded remotely. Larger files and explicit part exports use the editor's ordinary dialog.
+remain excluded remotely. For a single model Part, pass its stable `partId` from `model_parts` at
+the same revision. Omission includes all model bodies, including hidden Parts. STEP requires an
+exact body. The editor handles larger files and placed assembly exports.
 
 ## Required deployment configuration
 

@@ -114,10 +114,16 @@ describe("bounded structural worker client", () => {
     expect(construct).not.toHaveBeenCalled()
   })
   function gridFixture() {
-    const source = { ...structuredClone(input), includeVoxelGrid: true }
+    const source: StructuralOptimizationInput = {
+      ...structuredClone(input),
+      includeVoxelGrid: true,
+      maxIterations: 1,
+    }
     const output = result()
     output.status = "improved"
     output.finalCellCount = 1
+    output.iterations = 1
+    output.evaluations = 3
     output.optimized.volumeMm3 = 1
     output.optimized.massKg = 1e-6
     output.mesh.vertices = output.mesh.vertices.map((value, index) =>
@@ -127,6 +133,23 @@ describe("bounded structural worker client", () => {
     output.voxelGrid = grid
     return { source, output, grid }
   }
+  it.each(["wrong-volume", "baseline-only"] as const)(
+    "rejects a %s improvement without a private voxel grid",
+    async (failure) => {
+      const { source, output } = gridFixture()
+      delete source.includeVoxelGrid
+      delete output.voxelGrid
+      source.maxIterations = failure === "baseline-only" ? 0 : 1
+      if (failure === "wrong-volume") output.mesh = structuredClone(mesh)
+      else {
+        output.iterations = 0
+        output.evaluations = 2
+      }
+      const pending = optimizeStructuralModel(source, options)
+      FakeWorker.instance.emit({ type: "complete", response: { ok: true, result: output } })
+      await expect(pending).rejects.toMatchObject({ code: "invalid-result" })
+    },
+  )
   it("accepts request-bound grid evidence matching the full oriented cube surface", async () => {
     const { source, output } = gridFixture()
     const pending = optimizeStructuralModel(source, options)

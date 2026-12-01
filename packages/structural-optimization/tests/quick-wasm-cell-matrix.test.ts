@@ -8,6 +8,12 @@ import { createQuickWasmHarness, input, root, timeout, volume } from "./quick-wa
 const wasm = createQuickWasmHarness()
 const { run } = wasm
 const cellMatrixReceipts: unknown[] = []
+// The reference cube retains its exterior and still admits thinner Schwarz P bands
+// when sampling the same nodal field more densely per period.
+const measuredRemovalFloors: Record<string, number> = {
+  "schwarz-p/preserve-exterior/6": 18,
+  "schwarz-p/preserve-exterior/12": 30,
+}
 afterAll(() => {
   writeFileSync(
     resolve(root, ".artifacts/quick-lightweighting-cell-matrix.json"),
@@ -19,12 +25,17 @@ describe("load-free TPMS nodal geometry in the pinned WASM runtime", () => {
   it.each(
     (["gyroid", "schwarz-p", "schwarz-d"] as const).flatMap((cellType) =>
       (["preserve-exterior", "open-organic"] as const).flatMap((mode) =>
-        ([6, 12] as const).map((samples) => ({ cellType, mode, samples })),
+        ([6, 12] as const).map((samples) => ({
+          cellType,
+          mode,
+          samples,
+          removalFloor: measuredRemovalFloors[`${cellType}/${mode}/${samples}`] ?? 0.5,
+        })),
       ),
     ),
   )(
     "validates $cellType $mode geometry with $samples samples per cell",
-    async ({ cellType, mode, samples }) => {
+    async ({ cellType, mode, samples, removalFloor }) => {
       const request = input(mode)
       request.cellSizeMm = 10 / 32
       request.skinThicknessMm = mode === "preserve-exterior" ? 2 * request.cellSizeMm : 0
@@ -71,7 +82,7 @@ describe("load-free TPMS nodal geometry in the pinned WASM runtime", () => {
       expect(result.latticeCellSizeMm).toBe(samples * request.cellSizeMm)
       expect(volume(result.mesh)).toBeCloseTo(result.resultVolumeMm3, 6)
       expect(result.sourceVolumeMm3).toBeCloseTo(1000, 8)
-      expect(result.removedPercent).toBeGreaterThanOrEqual(0.5)
+      expect(result.removedPercent).toBeGreaterThanOrEqual(removalFloor)
       if (mode === "preserve-exterior") {
         expect(result.mesh.vertices.slice(0, request.mesh.vertices.length)).toEqual(
           request.mesh.vertices,

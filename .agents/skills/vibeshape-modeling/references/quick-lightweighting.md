@@ -10,9 +10,10 @@ use the editor's browser worker. These tools generate periodic lattice geometry 
 material strength, stiffness, safety factors, fatigue, buckling or printing performance.
 For explicit loads and constraints, use [structural lightweighting](lightweighting.md).
 
-Follow the [numerical job workflow](numerical-jobs.md). Both tools return a receipt immediately;
-read `get_numerical_job` until completion and inspect its nested result. A receipt is not a mesh
-result or a saved snapshot. Explicit cancellation uses `cancel_numerical_job`.
+Follow the [numerical job workflow](numerical-jobs.md) for your connection. The browser API
+returns the final result directly. Embedded native chat resumes on completion. External MCP
+clients poll the returned job ID with `get_numerical_job`. Use the completed result to report
+measurements or a saved snapshot.
 
 ## Capture the source and settings
 
@@ -34,6 +35,21 @@ Supply the complete `settings`:
 - `cellSizeMm`: positive sampling detail in mm. Smaller detail increases calculation time and memory. Keep this separate from the requested physical lattice period.
 - `skinThicknessMm`: nonnegative mm; preserve-exterior requires at least two sampling cells.
   Open-organic ignores skin thickness; use zero.
+
+For a first analysis, read the measured bounding-box spans in mm. Start with sampling
+spacing equal to the longest span divided by 32 and the default period for the chosen cell.
+For example, an openly perforated 20 mm cube at 50% requested removal uses:
+
+```json
+{"mode":"open-organic","cellType":"gyroid","removalPercent":50,"cellSizeMm":0.625,"latticeCellSizeMm":3.75,"skinThicknessMm":0}
+```
+
+For a required outer wall, use `preserve-exterior` and the requested physical wall thickness.
+If half the smallest span is at most the wall thickness plus one sampling-cell diagonal
+(`sqrt(3) * cellSizeMm`), this setting cannot leave room for interior voids. Refine the
+sampling with the physical period and wall held fixed. If the wall alone consumes the
+available space, report the limitation. Compare the measured volume of the saved candidate
+with the original and report the achieved percentage.
 
 Live schemas remain authoritative. Source and result meshes have no fixed vertex or triangle
 count cutoff in computation. Local geometry serialization, import and durable source storage have no fixed geometry-size

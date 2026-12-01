@@ -4,6 +4,7 @@ import type { ModelBodyTopologyView } from "../../packages/automation-api/src/bo
 import { localToolOutputs } from "../../packages/automation-api/src/local-tools"
 import { numericalJobReceiptSchema } from "../../packages/automation-api/src/numerical-jobs"
 import {
+  type PrintOptimizationRequest,
   printOptimizationAnalysisSchema,
   printOptimizationRequestSchema,
 } from "../../packages/automation-api/src/print-optimization-tools"
@@ -20,7 +21,8 @@ const id = (n: number) => `0195b5ac-b250-7a2c-8c33-${String(n).padStart(12, "0")
 
 function selectPrintFaces(faces: ModelBodyTopologyView) {
   const bed = faces.data.topology.find(
-    ({ reference, resolution }) =>
+    ({ reference, resolution, certifiedPlanar }) =>
+      certifiedPlanar &&
       resolution === "resolved" &&
       reference.signature.centroid[2] ===
         Math.min(...faces.data.topology.map(({ reference: face }) => face.signature.centroid[2])),
@@ -33,6 +35,51 @@ function selectPrintFaces(faces: ModelBodyTopologyView) {
   )?.reference
   if (!bed || !preserve) throw new Error("The expected source faces did not resolve.")
   return { bed, preserve }
+}
+
+async function expectSavedPrintBody(
+  call: (name: string, args: Record<string, unknown>) => Promise<unknown>,
+  applied: PrintOptimizationRequest,
+  preserve: ModelBodyTopologyView["data"]["topology"][number]["reference"]["signature"],
+) {
+  const snapshot = applied.snapshot
+  const exact = applied.summary.exact
+  if (!snapshot || !exact) throw new Error("Missing saved exact print output.")
+  const savedBody = {
+    revision: snapshot.revision,
+    featureId: snapshot.featureId,
+    outputRole: snapshot.outputRoles[0],
+  }
+  const measured = success(
+    localToolOutputs.model_body_measurements.parse(
+      await call("model_body_measurements", savedBody),
+    ),
+  )
+  expect(measured.data.bodies).toHaveLength(1)
+  expect(measured.data.bodies[0]?.shape).toMatchObject({
+    valid: true,
+    solidCount: 1,
+    volume: expect.closeTo(exact.volumeMm3, 6),
+  })
+  expect(measured.data.bodies[0]?.shape.volume).toBeLessThan(exact.sourceVolumeMm3)
+  const savedFaces = success(
+    localToolOutputs.model_body_topology.parse(
+      await call("model_body_topology", { ...savedBody, topologyKind: "face", limit: 100 }),
+    ),
+  )
+  expect(savedFaces.data.topology).toContainEqual(
+    expect.objectContaining({
+      resolution: "resolved",
+      reference: expect.objectContaining({
+        signature: expect.objectContaining({
+          geometryClass: "PLANE",
+          centroid: preserve.centroid.map((value) => expect.closeTo(value, 6)),
+          measure: expect.closeTo(preserve.measure, 6),
+          boundaryCount: preserve.boundaryCount,
+        }),
+      }),
+    }),
+  )
 }
 
 test("controls exact FDM analysis and reviewed CAD publication entirely through paired MCP tools", async ({
@@ -158,6 +205,7 @@ test("controls exact FDM analysis and reviewed CAD publication entirely through 
     await expect(page.getByRole("status", { name: "Project save status", exact: true })).toHaveText(
       "Saved",
     )
+    await expectSavedPrintBody(call, applied, preserve.signature)
     await page.getByRole("button", { name: "Undo", exact: true }).click()
     await expect(page.getByRole("treeitem", { name: /^Part / })).toHaveCount(1)
     await page.getByRole("button", { name: "Redo", exact: true }).click()

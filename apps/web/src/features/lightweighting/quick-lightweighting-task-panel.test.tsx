@@ -351,6 +351,18 @@ describe("quick lightweighting task panel", () => {
     ).toBe(false)
   })
 
+  it("shows measured clearance when the selected wall leaves no interior", async () => {
+    const detail =
+      "Maximum sampled interior clearance 1 mm does not exceed the preserved skin 2 mm plus sampling margin 0.5 mm."
+    ports.generate.mockRejectedValueOnce(
+      new QuickLightweightingError("no-removable-material", detail),
+    )
+    setup()
+    await advance(650)
+    expect(screen.getByText(`Cannot generate lightweighting: ${detail}`)).toBeTruthy()
+    expect(applyButton().disabled).toBe(true)
+  })
+
   it("shows the invalid input cause and keeps regeneration available", async () => {
     const detail =
       "Lightweighting settings are invalid. input: A preserved exterior requires a skin at least two sampling cells thick."
@@ -401,7 +413,7 @@ describe("quick lightweighting task panel", () => {
       mode: "open-organic",
       removalPercent: 50,
       cellSizeMm: 0.1875,
-      skinThicknessMm: 0.46875,
+      skinThicknessMm: 0,
       cellType: "gyroid",
       latticeCellSizeMm: 1.125,
     })
@@ -474,7 +486,7 @@ describe("quick lightweighting task panel", () => {
       mode: "open-organic",
       removalPercent: 70,
       cellSizeMm: 0.15,
-      skinThicknessMm: 0.6,
+      skinThicknessMm: 0,
     })
   })
 
@@ -565,6 +577,57 @@ describe("quick lightweighting task panel", () => {
     },
   )
 
+  it("preserves the specified wall and period when refining sampling or switching cell type", async () => {
+    setup()
+    fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Skin thickness:/ }), {
+      target: { value: "0.625" },
+    })
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Cell size:/ }), {
+      target: { value: "3" },
+    })
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Sampling detail" }), {
+      target: { value: "64" },
+    })
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Cell type" }), { key: "Enter" })
+    fireEvent.click(screen.getByRole("option", { name: "Schwarz D" }))
+    await advance(650)
+    expect(ports.generate.mock.lastCall?.[0]).toMatchObject({
+      cellType: "schwarz-d",
+      latticeCellSizeMm: 3,
+      cellSizeMm: 0.09375,
+      skinThicknessMm: 0.625,
+    })
+  })
+
+  it.each(["paste", "retype"])(
+    "records the coarse minimum wall after %s and preserves it on refinement",
+    async (entry) => {
+      setup()
+      fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
+      const wall = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Skin thickness:/ })
+      const detail = screen.getByRole("spinbutton", { name: "Sampling detail" })
+      fireEvent.change(wall, { target: { value: "0.4" } })
+      fireEvent.change(detail, { target: { value: "24" } })
+      expect(wall.valueAsNumber).toBe(0.5)
+      fireEvent.focus(wall)
+      fireEvent.blur(wall)
+      fireEvent.change(detail, { target: { value: "32" } })
+      expect(wall.valueAsNumber).toBeCloseTo(0.4)
+      fireEvent.change(detail, { target: { value: "24" } })
+      fireEvent.focus(wall)
+      if (entry === "paste") fireEvent.input(wall, { inputType: "insertFromPaste", data: "0.5" })
+      else {
+        fireEvent.change(wall, { target: { value: "" } })
+        fireEvent.change(wall, { target: { value: "0.5" } })
+      }
+      fireEvent.blur(wall)
+      fireEvent.change(detail, { target: { value: "32" } })
+      await advance(650)
+      expect(ports.generate.mock.lastCall?.[0].skinThicknessMm).toBe(0.5)
+    },
+  )
+
   it("keeps physical cell size independent of detail and enforces only the minimum six sampling spacings", async () => {
     setup()
     const period = () => screen.getByRole("slider", { name: /Cell size:/ })
@@ -619,6 +682,25 @@ describe("quick lightweighting task panel", () => {
       const request = quickLightweightingInputSchema.parse(ports.generate.mock.lastCall?.[0])
       expect(request.removalPercent).toBe(value)
     }
+  })
+
+  it("allows partial typed values and excludes zero and full removal", async () => {
+    setup()
+    const removal = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Requested removal:/ })
+    fireEvent.focus(removal)
+    for (const value of ["", "0", "100"]) {
+      fireEvent.change(removal, { target: { value } })
+      expect(removal.value).toBe(value)
+      expect(removal.getAttribute("aria-invalid")).toBe("true")
+    }
+    fireEvent.blur(removal)
+    await advance(650)
+    expect(ports.generate.mock.lastCall?.[0].removalPercent).toBe(50)
+    fireEvent.focus(removal)
+    fireEvent.change(removal, { target: { value: "0.5" } })
+    fireEvent.blur(removal)
+    await advance(650)
+    expect(ports.generate.mock.lastCall?.[0].removalPercent).toBe(0.5)
   })
 
   it("accepts physical millimeter values beyond the convenience slider ranges", async () => {

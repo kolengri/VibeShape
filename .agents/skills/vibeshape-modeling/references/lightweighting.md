@@ -48,7 +48,7 @@ Runtime errors omit traceback frames, captured inputs and sensitive URL componen
    Supports clamp selected exterior FEM nodes in all directions. Each uniquely named load case
    supplies a nonzero total `forceN` vector in newtons, distributed over complete exterior facets
    inside its region. Loaded facets must not touch support nodes. Verify the regions against the
-   current bounds and mesh resolution; they do not follow later source edits.
+   current bounds and mesh resolution. CAD bounds can include a tolerance margin; use a slab spanning the intended face when defining support or load boxes. Each preservation box must overlap an actual FEM cell. These regions do not follow later source edits.
 5. Supply `safetyFactor` (at least 1), `maxDisplacementMm`, `cellSizeMm`, `preserveRegions` (possibly
    empty), and `maxIterations` (a nonnegative search budget). Poisson ratio is limited to 0–0.45. Schema validity remains authoritative. There are no fixed grid/cell/node, filter-entry,
    shell, support/load/preservation counts or forced computation deadline. The requested resolution

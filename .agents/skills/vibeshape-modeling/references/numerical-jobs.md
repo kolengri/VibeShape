@@ -63,3 +63,11 @@ Older builds can return the original final result directly. Inspect live schemas
 presence of a receipt rather than assuming every `ok: true` already contains metrics. Ordinary
 short MCP calls can still have client-side request deadlines; those deadlines do not bound an
 already started numerical job. Do not increase them as a substitute for this workflow.
+
+## Export the saved candidate
+
+When the user wants a file of the lighter part, read `model_parts` at the committed snapshot
+revision. Match the body producer to `snapshot.featureId` and its output to `snapshot.outputRoles`.
+Pass that Part's stable `id` as `partId` to `prepare_model_export` with that revision and
+the requested format. Whole-model export also includes the retained, hidden source.
+Transfer and verify the resulting file through [the export workflow](../../vibeshape-export/SKILL.md).

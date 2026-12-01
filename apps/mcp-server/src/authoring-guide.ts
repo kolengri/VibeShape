@@ -848,8 +848,10 @@ Both transports support \`prepare_model_export\` with exact committed \`revision
 byte offsets, reconstruct base64 chunks with ordinary client file tools, verify descriptor byte
 length and SHA-256, then \`discard_export\`. Keep binary output out of conversation. Transfers
 retain one actor-owned file up to 6 MiB for five minutes; reads do not renew expiry. Preparing
-another evicts it. Remote reads share ordinary operation/rate budgets. Larger files and part
-selection use the editor. A descriptor alone is not file delivery.
+another evicts it. Remote reads share ordinary operation/rate budgets. Larger files use the editor.
+Both model export tools accept optional \`partId\` from \`model_parts\` at the same revision. Omit it for
+all model bodies, including hidden Parts. For a mesh snapshot, select its Part and a mesh format.
+STEP requires an exact body. Missing or unavailable Parts fail. A descriptor alone is not file delivery.
 
 For STL/3MF/GLB/OBJ, both export tools accept optional \`meshQuality: { chordTolerance, angularTolerance }\`.
 Chord tolerance is absolute mm from 0.005 to 1; angular deflection is radians from 0.01 to 0.5.

@@ -1,15 +1,20 @@
 import { beforeAll, describe, expect, it } from "bun:test"
-import type { PrintOptimizationReconstructionInput } from "@vibeshape/protocol"
+import {
+  type PrintOptimizationReconstructionInput,
+  topologyCandidatesSchema,
+} from "@vibeshape/protocol"
 import { measureArea, measureVolume, type Shape3D, setOC } from "replicad"
 import initializeOpenCascade, { type OpenCascadeInstance } from "replicad-opencascadejs"
 import { vi } from "../../../tests/unit/support/bun-test"
 import { copyOcctAssemblySource } from "./occt-assembly-pose"
 import { inspectOcctBody } from "./occt-body-validation"
 import { adoptOcctShape, castOcctShape } from "./occt-cast"
-import { importOcctStep } from "./occt-exchange"
+import { exportOcctStep, importOcctStep } from "./occt-exchange"
 import { meshOcctShape } from "./occt-mesh"
+import { nativeScope } from "./occt-native-scope"
 import { reconstructOcctPrintOptimization } from "./occt-print-optimization"
 import { createOcctBox, createOcctCylinder, cutOcctShapes } from "./occt-shapes"
+import { captureReplicadTopologyCandidates } from "./topology-signatures"
 
 let occt: OpenCascadeInstance
 const controlledPackage = process.env.VIBESHAPE_TEST_OCCT_PACKAGE
@@ -31,6 +36,62 @@ beforeAll(async () => {
   ])
   setOC(occt)
 }, 60_000)
+
+function splinePrismStep(sagMm: number) {
+  return nativeScope("STEP print bed fixture", (own) => {
+    const poles = own(new occt.TColgp_Array2OfPnt_2(1, 3, 1, 3))
+    for (let u = 1; u <= 3; u++)
+      for (let v = 1; v <= 3; v++) {
+        const z = u === 2 && v === 2 ? -4 * sagMm : 0
+        poles.SetValue(u, v, own(new occt.gp_Pnt_3(8 * (u - 1), 4 * (v - 1), z)))
+      }
+    const knots = own(new occt.TColStd_Array1OfReal_2(1, 2))
+    knots.SetValue(1, 0)
+    knots.SetValue(2, 1)
+    const mult = own(new occt.TColStd_Array1OfInteger_2(1, 2))
+    mult.Init(3)
+    const surface = own(
+      new occt.Handle_Geom_Surface_2(
+        new occt.Geom_BSplineSurface_1(poles, knots, knots, mult, mult, 2, 2, false, false),
+      ),
+    )
+    const face = own(own(new occt.BRepBuilderAPI_MakeFace_8(surface, 1e-7)).Face())
+    const prism = own(
+      new occt.BRepPrimAPI_MakePrism_1(face, own(new occt.gp_Vec_4(0, 0, 8)), false, true),
+    )
+    return exportOcctStep(occt, own(prism.Shape()))
+  })
+}
+
+it.each([0, 0.012])(
+  "certifies a placed STEP spline print bed from native geometry at %s mm sag",
+  (sag) => {
+    nativeScope("Placed spline inspection", (own) => {
+      const imported = own(importOcctStep(occt, splinePrismStep(sag)))
+      const transform = own(new occt.gp_Trsf_1())
+      transform.SetValues(1, 0, 0, 100, 0, 0.8, -0.6, -20, 0, 0.6, 0.8, 41)
+      const location = own(new occt.TopLoc_Location_2(transform))
+      const placed = own(castOcctShape(own(imported.wrapped.Moved(location, true))))
+      const mesh = meshOcctShape(occt, placed, { tolerance: 0.05, angularTolerance: 0.1 })
+      const candidates = topologyCandidatesSchema.parse(captureReplicadTopologyCandidates(placed))
+      const bed = candidates.find(
+        ({ signature }) =>
+          signature.geometryClass === "BSPLINE_SURFACE" && (signature.direction?.[2] ?? 0) < 0,
+      )
+      if (!bed) throw new Error("Missing original spline face after STEP import.")
+      expect(mesh.faceGroups.find((group) => group.faceId === bed.meshFaceId)?.count).toBe(6)
+      if (sag > 0) {
+        expect(bed.referenceGeometry).toBeUndefined()
+      } else {
+        expect(bed.referenceGeometry).toMatchObject({
+          kind: "plane-face",
+          origin: [108, -16.8, 43.4].map((x) => expect.closeTo(x, 8)),
+          normal: [0, 0.6, -0.8].map((x) => expect.closeTo(x, 8)),
+        })
+      }
+    })
+  },
+)
 
 function cells(
   nx: number,

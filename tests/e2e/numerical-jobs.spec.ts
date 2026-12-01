@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto"
 import { expect, type Page, test } from "@playwright/test"
 import { createMcpTestClient } from "../../apps/mcp-server/test/client"
+import { lightweightingRequestSchema } from "../../packages/automation-api/src/lightweighting-tools"
 import { localToolOutputs } from "../../packages/automation-api/src/local-tools"
 import { numericalJobReceiptSchema } from "../../packages/automation-api/src/numerical-jobs"
 import { quickLightweightingRequestSchema } from "../../packages/automation-api/src/quick-lightweighting-tools"
+import { parseGeometryImport } from "../../packages/formats/src/import"
+import { signedMeshVolume } from "../../packages/structural-optimization/src/mesh-volume"
 import { enableLocalAi } from "./application-menu-support"
 import { createEditorProject } from "./fixtures"
 
@@ -127,7 +131,7 @@ function releaseWorker(page: Page) {
   })
 }
 
-async function createSource(page: Page, local: LocalClient) {
+async function createSource(page: Page, local: LocalClient, crossSectionMm = 10) {
   await page.goto(local.origin)
   await createEditorProject(page)
   await enableLocalAi(page)
@@ -145,8 +149,8 @@ async function createSource(page: Page, local: LocalClient) {
       featureId,
       label: "Numerical source",
       widthMm: 10,
-      depthMm: 10,
-      heightMm: 10,
+      depthMm: crossSectionMm,
+      heightMm: crossSectionMm,
     }),
   ).toMatchObject({ ok: true })
   const committing = call(local, "commit_draft", { draftId: draft.draftId })
@@ -185,6 +189,130 @@ async function readJob(local: LocalClient, jobId: string) {
     localToolOutputs.get_numerical_job.parse(await call(local, "get_numerical_job", { jobId })),
   )
 }
+
+async function structuralSnapshot(page: Page, local: LocalClient) {
+  const { baseRevision, source } = await createSource(page, local, 8)
+  const tip = { min: [5, -4, 0], max: [5, 4, 8] }
+  const receipt = success(
+    localToolOutputs.request_lightweighting.parse(
+      await call(local, "request_lightweighting", {
+        baseRevision,
+        source,
+        label: "SIMP mesh",
+        settings: {
+          ...structuralSettings,
+          material: { ...structuralSettings.material, poissonRatio: 0.25 },
+          supports: [{ min: [-5, -4, 0], max: [-5, 4, 8] }],
+          loadCases: [
+            { name: "Axial", region: tip, forceN: [10, 0, 0] },
+            {
+              name: "Bending and shear",
+              region: tip,
+              forceN: [0, 0, 3],
+              additionalLoads: [{ region: tip, forceN: [0, 1.5, 0] }],
+            },
+          ],
+          cellSizeMm: 1,
+          maxIterations: 5,
+          algorithm: { kind: "simp", volumeFraction: 0.8, filterRadiusMm: 1.5, penalty: 3 },
+        },
+      }),
+    ),
+  )
+  const review = page.getByRole("region", { name: "Review AI import", exact: true })
+  await review.getByRole("button", { name: "Apply", exact: true }).click({ timeout: 120_000 })
+  const { jobId } = numericalJobReceiptSchema.parse(receipt)
+  await expect.poll(async () => (await readJob(local, jobId)).status).toBe("completed")
+  const job = await readJob(local, jobId)
+  if (job.status !== "completed") throw new Error("Expected the completed structural job.")
+  const { snapshot, summary } = lightweightingRequestSchema.parse(success<unknown>(job.result))
+  if (!snapshot) throw new Error("Expected an applied structural snapshot.")
+  expect([summary.baseline.volumeMm3, summary.optimized.volumeMm3]).toEqual([640, 538])
+  const revision = snapshot.revision
+  const { parts } = success(
+    localToolOutputs.model_parts.parse(await call(local, "model_parts", { revision })),
+  )
+  const selected = parts.find(
+    (part) =>
+      part.body?.featureId === snapshot.featureId &&
+      snapshot.outputRoles.includes(part.body.outputRole),
+  )
+  if (!selected) throw new Error("Expected a Part bound to the committed snapshot output.")
+  return { revision, partId: selected.id, sourcePartId: source.partId }
+}
+
+async function measuredStl(local: LocalClient, revision: number, partId?: string) {
+  const file = success(
+    localToolOutputs.prepare_model_export.parse(
+      await call(local, "prepare_model_export", { revision, format: "stl", partId }),
+    ),
+  )
+  const chunk = success(
+    localToolOutputs.read_export_chunk.parse(
+      await call(local, "read_export_chunk", { exportId: file.exportId, offset: 0 }),
+    ),
+  )
+  expect(chunk.nextOffset).toBeNull()
+  const bytes = Buffer.from(chunk.base64, "base64")
+  expect(bytes.byteLength).toBe(file.byteLength)
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(file.sha256)
+  const parsed = await parseGeometryImport({ format: "stl", units: "mm", bytes })
+  if (!parsed.ok || parsed.geometry.kind !== "triangle-mesh")
+    throw new Error("Expected a readable STL.")
+  const volume = parsed.geometry.meshes.reduce(
+    (sum, mesh) =>
+      sum + signedMeshVolume({ vertices: mesh.vertices.flat(), indices: mesh.triangles.flat() }),
+    0,
+  )
+  return { sha256: file.sha256, volume, triangles: bytes.readUInt32LE(80) }
+}
+
+test("exports an applied structural snapshot by Part ID and preserves whole-model export", async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000)
+  const local = await createMcpTestClient(45940 + info.parallelIndex)
+  try {
+    const { revision, partId, sourcePartId } = await structuralSnapshot(page, local)
+    const selected = await measuredStl(local, revision, partId)
+    const all = await measuredStl(local, revision)
+    expect(selected.volume).toBeCloseTo(538, 8)
+    expect(all.volume).toBeCloseTo(1178, 8)
+    expect(selected.sha256).not.toBe(all.sha256)
+    const alias = await local.callTool({
+      name: "export_model",
+      arguments: { revision, format: "stl", partId },
+    })
+    const link = alias.content.find((item) => item.type === "resource_link")
+    if (link?.type !== "resource_link") throw new Error("Expected the selected Part resource.")
+    const resource = (await local.client.readResource({ uri: link.uri })).contents[0]
+    if (!resource || !("blob" in resource)) throw new Error("Expected the exported resource bytes.")
+    expect(createHash("sha256").update(Buffer.from(resource.blob, "base64")).digest("hex")).toBe(
+      selected.sha256,
+    )
+    expect(
+      await call(local, "prepare_model_export", { revision, format: "step", partId: sourcePartId }),
+    ).toMatchObject({ ok: true })
+    expect(
+      await call(local, "prepare_model_export", { revision, format: "step", partId }),
+    ).toMatchObject({ ok: false, diagnostic: { code: "export-failed" } })
+    for (const tool of ["prepare_model_export", "export_model"]) {
+      expect(
+        await call(local, tool, {
+          revision,
+          format: "stl",
+          partId: "0195b5ac-b250-7a2c-8c33-000000000999",
+        }),
+      ).toMatchObject({ ok: false, diagnostic: { code: "part-not-found", retryable: false } })
+    }
+    await info.attach("part-export-measurements", {
+      body: JSON.stringify({ revision, partId, selected, all }, null, 2),
+      contentType: "application/json",
+    })
+  } finally {
+    await local.close()
+  }
+})
 
 test("returns all four numerical receipts and keeps MCP queries available while workers are held", async ({
   page,

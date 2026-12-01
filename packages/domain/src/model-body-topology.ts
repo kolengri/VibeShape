@@ -54,9 +54,25 @@ export const modelBodyTopologyEvidenceSchema = z
     outputRole: bodyOutputRoleSchema,
     kind: inspectedTopologyKindSchema,
     candidates: bodyTopologyCandidatesSchema,
+    certifiedPlanarFaceIds: z.array(z.string().min(1).max(256)).max(10_000).optional(),
   })
   .strict()
   .superRefine((evidence, context) => {
+    if (evidence.certifiedPlanarFaceIds) {
+      const faceIds = new Set(
+        evidence.candidates.filter((face) => face.kind === "face").map((face) => face.candidateId),
+      )
+      if (
+        evidence.kind !== "face" ||
+        !evidence.certifiedPlanarFaceIds.every((id) => faceIds.has(id))
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["certifiedPlanarFaceIds"],
+          message: "Planarity evidence must identify faces of the inspected body.",
+        })
+      }
+    }
     for (const [index, candidate] of evidence.candidates.entries()) {
       if (candidate.kind !== evidence.kind) {
         context.addIssue({

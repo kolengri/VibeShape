@@ -380,6 +380,7 @@ export function structuralAlgorithmSummaryMatches(
   finalCellCount: number,
   execution: { iterations: number; evaluations: number; maxIterations: number },
 ): boolean {
+  if (execution.maxIterations === 0 && finalCellCount !== initialCellCount) return false
   if (!settings) return summary === undefined
   if (
     !summary ||

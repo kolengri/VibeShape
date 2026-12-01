@@ -306,7 +306,7 @@ See [ADR-0122](../adr/0122-density-topology-and-adaptive-lattices.md).
 exact source solid and previews a periodic lattice without requesting structural supports or loads.
 A switch selects **Keep exterior** or **Open organic**. Choose **Gyroid**, **Schwarz P**, or
 **Schwarz D** cells, using trigonometric nodal sheet approximations of TPMS geometry. Sliders and direct numeric inputs control requested removal, physical cell size, sampling detail, and
-(when retaining the exterior) skin thickness. Generation waits until a slider pointer or keyboard
+(when retaining the exterior) skin thickness. Refining sampling preserves the requested wall thickness in mm. Coarsening can raise the effective thickness to the two-sample minimum. Open organic uses zero skin. Switching to Schwarz D preserves a larger chosen physical period. Generation waits until a slider pointer or keyboard
 gesture ends, then debounces the final settings for 650 ms. Pauses during a held gesture do not
 start a worker. Starting another adjustment cancels obsolete work and disables Apply immediately.
 Pointer cancellation, capture loss, and blur release the gesture. Generation is cancelable; source

@@ -15,10 +15,7 @@ type ModelExportResult =
   | Readonly<{ ok: true; format: ModelFormat; file: Uint8Array }>
   | Readonly<{ ok: false; diagnostic: ExportDiagnostic }>
 
-/**
- * MCP failure for a model export. A failed rebuild is final and names itself, a revision race is a
- * retryable stale revision, and anything else stays export-failed with the source's retry flag.
- */
+/** Preserve actionable revision, rebuild and Part selection failures for both export tools. */
 export function modelExportFailure(diagnostic: ExportDiagnostic) {
   // Worker messages may exceed the MCP diagnostic limit; an overlong one would fail validation.
   const message = diagnostic.message.slice(0, LOCAL_FAILURE_MESSAGE_MAX_LENGTH)
@@ -26,6 +23,8 @@ export function modelExportFailure(diagnostic: ExportDiagnostic) {
     return { code: "rebuild-failed", message, retryable: false }
   if (diagnostic.code === "stale-revision" || diagnostic.sourceCode === "stale-revision")
     return { code: "stale-revision", message, retryable: true }
+  if (diagnostic.sourceCode === "part-not-found")
+    return { code: "part-not-found", message, retryable: false }
   return { code: "export-failed", message, retryable: diagnostic.retryable }
 }
 

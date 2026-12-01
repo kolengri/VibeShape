@@ -43,9 +43,15 @@ When advertised, use `prepare_model_export` with exact committed `revision` and
 `format: "step" | "stl" | "3mf" | "glb" | "obj"`, or `prepare_project_backup` for an editable
 `.vshape`. These tools work through local
 and paired remote MCP, accept no destination path and export the committed document.
-Model export failures: `rebuild-failed` (final; the committed revision did not rebuild, repair the
-model first), `stale-revision` (retry on the current revision), otherwise `export-failed` with its
-own retry flag. `export_model` reports the same codes.
+For one authored Part, call `model_parts` at that revision and pass its stable `id` as `partId`.
+For a reviewed snapshot, match its committed feature and output role to the Part's body.
+Omitting `partId` exports the entire model, including hidden source Parts. Visibility does not
+select the exported Part. STEP requires an exact body. Export mesh snapshots as STL, 3MF, GLB or OBJ.
+A missing Part or one without a current body fails with `part-not-found`. Assembly occurrence
+export remains available through the Assembly editor.
+For `rebuild-failed`, repair the committed model first. For `stale-revision`, read the current revision
+and resolve the Part again. Other writer failures report `export-failed` with their own retry flag.
+The local `export_model` alias reports the same codes.
 
 For mesh formats (STL/3MF/GLB/OBJ), optionally pass `meshQuality: { chordTolerance, angularTolerance }` with absolute
 chord tolerance in millimeters (`0.005`–`1`) and angular deflection in radians (`0.01`–`0.5`).
@@ -72,12 +78,12 @@ Files are limited to 6 MiB and expire after five minutes without renewal. Only o
 exists per paired actor; preparing another evicts it. Disconnect or project replacement removes
 access. A later model edit does not alter detached geometry/backup bytes; the descriptor identifies the exported
 revision. Derived PNGs are revoked after revision or authored appearance/visibility changes. Pace remote reads under its ordinary operation rate limit and remaining session budget.
-Use the browser workflow for larger files or explicit part selection. A descriptor alone is not
+Use the browser workflow for larger files. A descriptor alone is not
 a delivered file.
 
 ## Legacy local MCP export
 
-When `export_model` is advertised, call it with the exact committed `revision` and `format: "step"`, `"stl"`, `"3mf"`, `"glb"`, or `"obj"` (OBJ arrives as a ZIP with its MTL). It accepts no file path and exports the committed model, not a draft or a named part selector.
+When `export_model` is advertised, call it with the exact committed `revision` and `format: "step"`, `"stl"`, `"3mf"`, `"glb"`, or `"obj"` (OBJ arrives as a ZIP with its MTL). It accepts the same optional `partId` at the committed revision and returns a local resource link.
 Its optional `meshQuality` follows the same mesh-format contract as the shared chunk tools.
 
 Read the returned `resource_link.uri` through MCP resources/read. Decode the base64 blob and save the bytes with the client's ordinary file tools at the requested destination. Do not save base64 text under the geometry extension or print the blob into conversation. Current resource limit is 6 MiB and lifetime is five minutes; revoking pairing removes access. Read and save promptly.
