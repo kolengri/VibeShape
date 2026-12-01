@@ -52,11 +52,11 @@ const python = new Map([
   ],
   [
     "packages/structural-optimization/src/solver.py",
-    "9a3e973e15be589fd04486fba30de079811676aaa815d4f298d6ea1d1b115167",
+    "4059204a0e5855b035abac6d3bf7cbe1fae3d38047cf7bbdf76d983ac0d07e41",
   ],
   [
     "packages/structural-optimization/src/quick-solver.py",
-    "97f1ae3a35da1a86cce7a8f0e4dcbf312ca6dcf53a2bca6a615554c02953d6a4",
+    "e7475bfbedf21952b1c91406553a8e024131c2ddf956b93cb11760437024b26a",
   ],
   [
     "packages/structural-optimization/tests/surface_target_fixtures.py",
@@ -114,7 +114,7 @@ const callers = new Map([
   ],
   [
     "packages/structural-optimization/tests/wasm-solver.test.ts",
-    "c53830ad66ad1b420f8b79ffb83e997302e3ec6b0c05370d9d27d096eaaeca01",
+    "5475210b1c1aa941835b9423d2a3ee08d3255b9939dd848d436bf8bb0e43a110",
   ],
 ])
 
