@@ -28,3 +28,15 @@ export function viewerSketchReferenceCandidateKey(
         : candidate.sourcePointId
   return `${candidate.sourceSketchId}:${entityId}`
 }
+
+/** Durable profile identity; boundary entity ordering is part of the selector contract. */
+export type ViewerSketchProfileSelector = Readonly<{
+  schemaVersion: 0
+  sketchId: string
+  outerBoundaryEntityIds: readonly string[]
+  holeBoundaryEntityIds: readonly (readonly string[])[]
+}>
+
+export function viewerSketchProfileKey(selector: ViewerSketchProfileSelector) {
+  return `${selector.schemaVersion}:${selector.sketchId}:${selector.outerBoundaryEntityIds.join(",")}|${selector.holeBoundaryEntityIds.map((hole) => hole.join(",")).join("|")}`
+}

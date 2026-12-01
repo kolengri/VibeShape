@@ -81,7 +81,11 @@ import { captureViewportImage } from "./viewport-image"
 
 export type { ViewerToolPlane } from "./tool-plane-decoration"
 
-import { viewerSketchReferenceCandidateKey } from "./sketch-reference-identity"
+import {
+  type ViewerSketchProfileSelector,
+  viewerSketchProfileKey,
+  viewerSketchReferenceCandidateKey,
+} from "./sketch-reference-identity"
 
 export type { ViewerAnalysisOverlay } from "./analysis-overlays"
 export { viewerFaceSurfaceGeometry } from "./face-surface-geometry"
@@ -92,6 +96,10 @@ export {
   type ViewerOriginPlaneVisibility,
   viewerOriginPlanes,
 } from "./origin-planes"
+export {
+  type ViewerSketchProfileSelector,
+  viewerSketchProfileKey,
+} from "./sketch-reference-identity"
 
 const DEFAULT_VIEW_HEIGHT = 100
 const FIT_PADDING = 1.35
@@ -173,14 +181,6 @@ export type ViewerSketch = Readonly<{
   constructionPointPositions: Float32Array
   controlPointPositions?: Float32Array
   controlHandlePositions?: Float32Array
-}>
-
-/** Durable profile identity; boundary entity ordering is part of the selector contract. */
-export type ViewerSketchProfileSelector = Readonly<{
-  schemaVersion: 0
-  sketchId: string
-  outerBoundaryEntityIds: readonly string[]
-  holeBoundaryEntityIds: readonly (readonly string[])[]
 }>
 
 export type ViewerSketchProfile = Readonly<{
@@ -892,10 +892,6 @@ export function createViewerSketchGeometry(positions: Float32Array) {
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
   return geometry
-}
-
-export function viewerSketchProfileKey(selector: ViewerSketchProfileSelector) {
-  return `${selector.schemaVersion}:${selector.sketchId}:${selector.outerBoundaryEntityIds.join(",")}|${selector.holeBoundaryEntityIds.map((hole) => hole.join(",")).join("|")}`
 }
 
 /** Triangulates a local XY profile and places its vertices in the supplied sketch frame. */

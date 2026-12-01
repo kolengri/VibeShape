@@ -9,6 +9,7 @@ import {
   type SketchId,
   type SketchProfileSelector,
   type TopoRef,
+  tryCreateSketchProfileSet,
 } from "@vibeshape/domain"
 import type { ActivePartDesignTool } from "./part-design-tool"
 
@@ -67,19 +68,19 @@ export function nextProfileFeatureSelection(
   profile: SketchProfileSelector,
   intent: "replace" | "toggle",
   multipleSketches = false,
-): readonly SketchProfileSelector[] {
+): readonly SketchProfileSelector[] | null {
   if (
     intent === "replace" ||
     (!multipleSketches && current.some(({ sketchId }) => sketchId !== profile.sketchId))
   ) {
-    return [profile]
+    return tryCreateSketchProfileSet([profile])?.profiles ?? null
   }
   const matchingIndex = current.findIndex((candidate) => profileSelectorsEqual(candidate, profile))
   const profiles =
     matchingIndex < 0
       ? [...current, profile]
       : current.filter((_, index) => index !== matchingIndex)
-  return profiles.length > 0 ? createSketchProfileSet(profiles).profiles : []
+  return profiles.length > 0 ? (tryCreateSketchProfileSet(profiles)?.profiles ?? null) : []
 }
 
 export function topologyReferencesEqual(left: TopoRef | null, right: TopoRef | null) {
@@ -125,10 +126,13 @@ export function profilesForFeatureTool(
 export function initialProfileFeatureSelection(
   profiles: readonly SketchProfileSelector[],
   activeSketchId: SketchId | null,
-): readonly SketchProfileSelector[] {
-  if (!activeSketchId) return []
+) {
   const activeProfiles = profiles.filter(({ sketchId }) => sketchId === activeSketchId)
-  return activeProfiles.length > 0 ? createSketchProfileSet(activeProfiles).profiles : []
+  if (!activeProfiles.length) return { profiles: [] }
+  const selection = tryCreateSketchProfileSet(activeProfiles)
+  return selection
+    ? { profiles: selection.profiles }
+    : { profiles: [], requiresProfileSubset: true as const }
 }
 
 export function profileSupportReference(

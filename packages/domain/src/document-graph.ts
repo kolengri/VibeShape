@@ -735,20 +735,24 @@ function extrusionProfileCandidate(
 ): RelationCandidate[] {
   const extrusion = readExtrusionFeatureParameters(feature)
   if (!extrusion) return []
-  return [
-    ...new Set(
-      (extrusion.profiles?.profiles ?? [extrusion.profile]).map(({ sketchId }) => sketchId),
-    ),
-  ].map((id, index) => ({
-    source: { kind: "sketch" as const, id },
-    target: { kind: "feature" as const, id: feature.id },
-    relation: "extrusion-profile" as const,
-    missingMessage: "An extrusion profile references a missing sketch.",
-    issue: {
-      path: `features.${featureIndex}.parameters.${extrusion.profiles ? `profiles.profiles.${index}` : "profile"}.sketchId`,
-      message: "Referenced sketch does not exist.",
-    },
-  }))
+  const candidates: RelationCandidate[] = []
+  const seen = new Set<string>()
+  const profiles = extrusion.profiles?.profiles ?? [extrusion.profile]
+  for (const [index, { sketchId }] of profiles.entries()) {
+    if (seen.has(sketchId)) continue
+    seen.add(sketchId)
+    candidates.push({
+      source: { kind: "sketch", id: sketchId },
+      target: { kind: "feature", id: feature.id },
+      relation: "extrusion-profile",
+      missingMessage: "An extrusion profile references a missing sketch.",
+      issue: {
+        path: `features.${featureIndex}.parameters.${extrusion.profiles ? `profiles.profiles.${index}` : "profile"}.sketchId`,
+        message: "Referenced sketch does not exist.",
+      },
+    })
+  }
+  return candidates
 }
 
 function revolveProfileCandidate(

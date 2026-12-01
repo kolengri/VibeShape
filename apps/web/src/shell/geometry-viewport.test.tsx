@@ -1595,6 +1595,44 @@ describe("GeometryViewport", () => {
     expect(port.setSketchProfileSelections).toHaveBeenCalledWith([profiles[1]])
   })
 
+  it("restores accepted highlights after rejection from the canvas or overlap chooser", async () => {
+    const onSelect = vi.fn(() => false)
+    const { createViewport, port } = renderViewport(
+      readyController([], [], [profileSketchDisplay, secondProfileSketchDisplay]),
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { selectedProfiles: [profileSelector], onSelect },
+    )
+    await waitFor(() => expect(port.setSketches).toHaveBeenCalled())
+    const profiles =
+      vi
+        .mocked(port.setSketches)
+        .mock.calls.at(-1)?.[0]
+        .flatMap((sketch) => sketch.profiles ?? []) ?? []
+    const [accepted, rejected] = profiles
+    if (!accepted || !rejected) throw new Error("Expected both rendered profiles.")
+    const events = createViewport.mock.calls[0]?.[1]
+    vi.mocked(port.setSketchProfileSelections).mockClear()
+    act(() => events?.onSketchProfileSelectionChange?.(rejected, "toggle"))
+    expect(port.setSketchProfileSelections).toHaveBeenLastCalledWith([accepted])
+    vi.mocked(port.setSketchProfileSelections).mockClear()
+    act(() => events?.onSketchProfileCandidateStackCommit?.(profiles))
+    const chooser = await screen.findByRole("listbox", { name: "Select profile" })
+    fireEvent.keyDown(chooser, { key: "ArrowDown" })
+    fireEvent.keyDown(chooser, { key: "Enter" })
+    expect(onSelect).toHaveBeenLastCalledWith(
+      secondProfileSelector,
+      [secondProfileSelector],
+      "replace",
+    )
+    expect(port.setSketchProfileSelections).toHaveBeenLastCalledWith([accepted])
+  })
+
   it("dismisses an overlapping-profile chooser when rendered sketches change", async () => {
     const { createViewport, port, rerenderController } = renderViewport(
       readyController([], [], [profileSketchDisplay, secondProfileSketchDisplay]),

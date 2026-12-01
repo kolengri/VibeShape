@@ -119,9 +119,17 @@ export type ActivePartDesignTool =
       kind: "edit-sphere" | "edit-cone" | "edit-torus" | "edit-pyramid"
       featureId: FeatureId
     }>
-  | Readonly<{ kind: "create-extrusion"; profiles: readonly SketchProfileSelector[] }>
+  | Readonly<{
+      kind: "create-extrusion"
+      profiles: readonly SketchProfileSelector[]
+      requiresProfileSubset?: true
+    }>
   | Readonly<{ kind: "edit-extrusion"; featureId: FeatureId }>
-  | Readonly<{ kind: "create-revolve"; profiles: readonly SketchProfileSelector[] }>
+  | Readonly<{
+      kind: "create-revolve"
+      profiles: readonly SketchProfileSelector[]
+      requiresProfileSubset?: true
+    }>
   | Readonly<{ kind: "edit-revolve"; featureId: FeatureId }>
   | Readonly<{ kind: "create-hole" }>
   | Readonly<{ kind: "edit-hole"; featureId: FeatureId }>

@@ -121,8 +121,7 @@ import { useViewportCapture, ViewportCaptureProvider } from "./shell/viewport-ca
 import { WorkspaceLayoutPreferencesProvider } from "./shell/workspace-layout-preferences"
 import { WorkspaceWidthProvider, WorkspaceWorkbench } from "./shell/workspace-width"
 
-type SketchPersistenceBeforeExtrusionResult = "failed" | "saved" | "unchanged"
-type SketchPersistenceBeforeRevolveResult = SketchPersistenceBeforeExtrusionResult
+type SketchPersistenceResult = "failed" | "saved" | "unchanged"
 
 type OpenSketchSaveRequest =
   | Readonly<{ kind: "failed" | "unchanged" }>
@@ -163,17 +162,16 @@ function openSketchSaveRequest(
   return { draft, kind: "save", revision, save }
 }
 
-async function persistOpenSketchBeforeExtrusion(
+async function persistOpenSketchBeforeProfileFeature(
   request: OpenSketchSaveRequest,
-): Promise<SketchPersistenceBeforeExtrusionResult> {
+): Promise<SketchPersistenceResult> {
   if (request.kind !== "save") return request.kind === "failed" ? "failed" : "unchanged"
   const result = await request.save(request.revision, request.draft)
   return result.ok ? "saved" : "failed"
 }
-const persistOpenSketchBeforeRevolve = persistOpenSketchBeforeExtrusion
 
 function applySavedSketchToSession(
-  persistence: SketchPersistenceBeforeExtrusionResult,
+  persistence: SketchPersistenceResult,
   request: OpenSketchSaveRequest,
   saveSketch: (sketch: SketchRecord) => void,
 ) {
@@ -218,26 +216,24 @@ function selectedSupportForPlaneTool(
   return supportFromSelection(controller, selection)
 }
 
-function profileFeatureSelectionForCommand(
+function profileCandidatesForCommand(
   profiles: readonly SketchProfileSelector[],
   selectedProfile: SketchProfileSelector | null,
-  activeSketchId: SketchId | null,
   activeSketchTool: ActiveSketchTool | null,
 ) {
-  const candidates = sketchSaveForTool(activeSketchTool)
-    ? profiles
-    : selectedProfile
-      ? [selectedProfile]
-      : profiles
-  return initialProfileFeatureSelection(candidates, activeSketchId)
+  return !sketchSaveForTool(activeSketchTool) && selectedProfile ? [selectedProfile] : profiles
 }
 
 function canStartProfileFeature(
   profiles: readonly SketchProfileSelector[],
+  activeSketchId: SketchId | null,
   activeSketchTool: ActiveSketchTool | null,
   hasSavedSketches: boolean,
 ) {
-  return profiles.length > 0 || (!activeSketchTool && hasSavedSketches)
+  return (
+    (!activeSketchTool && hasSavedSketches) ||
+    profiles.some(({ sketchId }) => sketchId === activeSketchId)
+  )
 }
 
 function preselectedConstraintForTool(
@@ -415,33 +411,47 @@ function selectedEdgeTreatmentSource(
   return selectedPlacementPart(parts, current.selectedPartId, body)?.body ?? body
 }
 
+async function startProfileFeature(
+  kind: "create-extrusion" | "create-revolve",
+  controller: ReturnType<typeof useDocumentController>,
+  store: ReturnType<typeof useEditorSessionStoreApi>,
+) {
+  const { sketch, actions } = store.getState()
+  const { profiles, selectedProfile, activeSketchId, activeSketchTool, draft } = sketch
+  const candidates = profileCandidatesForCommand(profiles, selectedProfile, activeSketchTool)
+  if (
+    !canStartProfileFeature(
+      candidates,
+      activeSketchId,
+      activeSketchTool,
+      Boolean(controller.report?.snapshot.sketches.length),
+    )
+  )
+    return false
+  const initial = initialProfileFeatureSelection(candidates, activeSketchId)
+  const request = openSketchSaveRequest(controller, activeSketchTool, draft)
+  const persistence = await persistOpenSketchBeforeProfileFeature(request)
+  if (persistence === "failed") return false
+  applySavedSketchToSession(persistence, request, actions.saveSketch)
+  actions.startPartDesignTool({ kind, ...initial })
+  return true
+}
+
 function useEditorWorkspaceActions(controller: ReturnType<typeof useDocumentController>) {
   const sessionStore = useEditorSessionStoreApi()
   const historyInsertionActions = useHistoryInsertionActions()
   const toggleAllSketchVisibility = useToggleAllSketchVisibility(controller)
-  const hasSavedSketches = Boolean(controller.report?.snapshot.sketches.length)
   const sessionActions = useEditorSession((state) => state.actions)
-  const {
-    activeSketchId,
-    activeSketchTool,
-    draft,
-    partDesignToolGeneration,
-    profiles,
-    selectedOriginPlane,
-    selectedProfile,
-    selection,
-  } = useEditorSession(
-    useShallow((state) => ({
-      activeSketchId: state.sketch.activeSketchId,
-      activeSketchTool: state.sketch.activeSketchTool,
-      draft: state.sketch.draft,
-      partDesignToolGeneration: state.partDesignToolGeneration,
-      profiles: state.sketch.profiles,
-      selectedOriginPlane: state.selectedOriginPlane,
-      selectedProfile: state.sketch.selectedProfile,
-      selection: state.selection,
-    })),
-  )
+  const { activeSketchTool, draft, partDesignToolGeneration, selectedOriginPlane, selection } =
+    useEditorSession(
+      useShallow((state) => ({
+        activeSketchTool: state.sketch.activeSketchTool,
+        draft: state.sketch.draft,
+        partDesignToolGeneration: state.partDesignToolGeneration,
+        selectedOriginPlane: state.selectedOriginPlane,
+        selection: state.selection,
+      })),
+    )
 
   const { createSketch, createDatumPlane } = useSketchCreationActions(
     controller,
@@ -460,58 +470,14 @@ function useEditorWorkspaceActions(controller: ReturnType<typeof useDocumentCont
 
   const editSketch = useSketchHistoryActivation(sessionActions)
 
-  const createExtrusion = useCallback(async () => {
-    const initialProfiles = profileFeatureSelectionForCommand(
-      profiles,
-      selectedProfile,
-      activeSketchId,
-      activeSketchTool,
-    )
-    if (!canStartProfileFeature(initialProfiles, activeSketchTool, hasSavedSketches)) return false
-    const request = openSketchSaveRequest(controller, activeSketchTool, draft)
-    const persistence = await persistOpenSketchBeforeExtrusion(request)
-    if (persistence === "failed") return false
-    applySavedSketchToSession(persistence, request, sessionActions.saveSketch)
-    sessionActions.startPartDesignTool({
-      kind: "create-extrusion",
-      profiles: initialProfiles,
-    })
-    return true
-  }, [
-    activeSketchId,
-    activeSketchTool,
-    controller.report,
-    draft,
-    hasSavedSketches,
-    profiles,
-    selectedProfile,
-    sessionActions,
-  ])
-  const createRevolve = useCallback(async () => {
-    const initialProfiles = profileFeatureSelectionForCommand(
-      profiles,
-      selectedProfile,
-      activeSketchId,
-      activeSketchTool,
-    )
-    if (!canStartProfileFeature(initialProfiles, activeSketchTool, hasSavedSketches)) return false
-    const request = openSketchSaveRequest(controller, activeSketchTool, draft)
-    const persistence: SketchPersistenceBeforeRevolveResult =
-      await persistOpenSketchBeforeRevolve(request)
-    if (persistence === "failed") return false
-    applySavedSketchToSession(persistence, request, sessionActions.saveSketch)
-    sessionActions.startPartDesignTool({ kind: "create-revolve", profiles: initialProfiles })
-    return true
-  }, [
-    activeSketchId,
-    activeSketchTool,
-    controller.report,
-    draft,
-    hasSavedSketches,
-    profiles,
-    selectedProfile,
-    sessionActions,
-  ])
+  const createExtrusion = useCallback(
+    () => startProfileFeature("create-extrusion", controller, sessionStore),
+    [controller, sessionStore],
+  )
+  const createRevolve = useCallback(
+    () => startProfileFeature("create-revolve", controller, sessionStore),
+    [controller, sessionStore],
+  )
 
   const {
     placePart,
@@ -791,12 +757,12 @@ function sketchProfileCommandAvailable(
 ) {
   if (session.activePartDesignTool) return false
   return canStartProfileFeature(
-    profileFeatureSelectionForCommand(
+    profileCandidatesForCommand(
       session.sketch.profiles,
       session.sketch.selectedProfile,
-      session.sketch.activeSketchId,
       session.sketch.activeSketchTool,
     ),
+    session.sketch.activeSketchId,
     session.sketch.activeSketchTool,
     hasSavedSketches,
   )

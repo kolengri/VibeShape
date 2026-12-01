@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Page } from "@playwright/test"
+import { readExtrusionFeatureParameters } from "../../packages/domain/src/part-design"
+import { viewerSketchProfileKey } from "../../packages/viewer/src/sketch-reference-identity"
 import { openApplicationMenuItem } from "./application-menu-support"
 import { openProject, saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
@@ -58,7 +60,12 @@ function expectSourceIdentity(project: SavedProject, sketch: ImportedSketch) {
   ).toEqual(sketch.sourceImport)
 }
 
-async function choose(page: Page, format: "svg" | "dxf", text: string) {
+async function choose(
+  page: Page,
+  format: "svg" | "dxf",
+  text: string,
+  counts = "1 path · 1 closed · 4 curves",
+) {
   await openApplicationMenuItem(page, "Import sketch…")
   const dialog = page.getByRole("dialog", { name: "Import sketch curves", exact: true })
   await dialog.getByLabel("Sketch source file", { exact: true }).setInputFiles({
@@ -77,7 +84,7 @@ async function choose(page: Page, format: "svg" | "dxf", text: string) {
   await expect(
     dialog.getByRole("img", { name: "Imported sketch curve preview", exact: true }),
   ).toBeVisible()
-  await expect(dialog.getByText("1 path · 1 closed · 4 curves", { exact: true })).toBeVisible()
+  await expect(dialog.getByText(counts, { exact: true })).toBeVisible()
   return dialog
 }
 
@@ -167,3 +174,92 @@ for (const format of ["svg", "dxf"] as const) {
     await editAndExtrude(page, sketch)
   })
 }
+
+test("opens Extrude and Revolve from 65 editable contours and applies an explicit subset", async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const circles = Array.from({ length: 65 }, (_, i) =>
+    [
+      "0",
+      "CIRCLE",
+      "8",
+      "CUT",
+      "10",
+      String((i % 10) * 5),
+      "20",
+      String(Math.floor(i / 10) * 5 + 5),
+      "40",
+      "1",
+    ].join("\n"),
+  )
+  const source = [
+    "0",
+    "SECTION",
+    "2",
+    "HEADER",
+    "9",
+    "$INSUNITS",
+    "70",
+    "4",
+    "0",
+    "ENDSEC",
+    "0",
+    "SECTION",
+    "2",
+    "ENTITIES",
+    ...circles,
+    "0",
+    "ENDSEC",
+    "0",
+    "EOF",
+    "",
+  ].join("\n")
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto("/")
+  const dialog = await choose(page, "dxf", source, "65 paths · 65 closed · 65 curves")
+  await dialog.getByRole("button", { name: "Apply sketch import", exact: true }).click()
+  await saved(page)
+  const toolbar = page.getByRole("toolbar", { name: "Model commands" })
+  const limit = page.getByText(/Choose up to 64 profiles/)
+  let chosenProfileKeys: string[] = []
+  for (const command of ["Revolve", "Extrude"]) {
+    await page.getByRole("treeitem", { name: "Imported outline.dxf", exact: true }).click()
+    await expect(page.locator("[data-sketch-profile-index]")).toHaveCount(65)
+    await toolbar.getByRole("button", { name: command, exact: true }).click()
+    await expect(limit).toBeVisible()
+    const picker = page.getByRole("combobox", { name: "Select saved profile", exact: true })
+    chosenProfileKeys = await picker.selectOption({ label: "Imported outline.dxf · Profile 1" })
+    await expect(limit).toHaveCount(0)
+    const form = page.getByRole("form", { name: `${command} profile`, exact: true })
+    if (command === "Revolve") {
+      await form.getByRole("button", { name: "Cancel", exact: true }).click()
+    } else {
+      await expect(page.getByRole("region", { name: "3D viewport" })).toHaveAttribute(
+        "data-preview-status",
+        "ready",
+        { timeout: 30_000 },
+      )
+      await form.getByRole("button", { name: "Create extrusion", exact: true }).click()
+    }
+    await expect(form).not.toBeVisible({ timeout: 30_000 })
+  }
+  await saved(page)
+  await expect(page.getByRole("region", { name: "3D viewport" })).toHaveAttribute(
+    "data-rendered-feature-count",
+    "1",
+  )
+  await expect(page.getByRole("region", { name: "3D viewport" })).toHaveAttribute(
+    "data-preview-status",
+    "idle",
+  )
+  const { project } = await saveProject(page)
+  expect(project.snapshot.features).toHaveLength(1)
+  const feature = project.snapshot.features[0]
+  if (!feature) throw new Error("Expected the saved extrusion.")
+  const extrusion = readExtrusionFeatureParameters(feature)
+  if (!extrusion) throw new Error("Expected persisted extrusion parameters.")
+  const persisted = extrusion.profiles?.profiles ?? [extrusion.profile]
+  expect(chosenProfileKeys).toHaveLength(1)
+  expect(persisted.map(viewerSketchProfileKey)).toEqual(chosenProfileKeys)
+})

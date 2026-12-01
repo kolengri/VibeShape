@@ -1317,6 +1317,7 @@ describe("multi-sketch Extrude dependency intent", () => {
         profiles: {
           schemaVersion: 0,
           profiles: [
+            { ...original.parameters.profile, outerBoundaryEntityIds: [id("8")] },
             original.parameters.profile,
             { ...original.parameters.profile, sketchId: id("2") },
           ],
@@ -1333,7 +1334,7 @@ describe("multi-sketch Extrude dependency intent", () => {
       },
     })
   }
-  it("declares both source sketches and protects both incoming relations", () => {
+  it("deduplicates source sketches and reports the original index of a missing sketch", () => {
     const record = multiSketchFeature()
     expect(projectFirstPartyFeatureSemanticInputs(record)).toEqual<unknown>({
       recognized: true,
@@ -1371,7 +1372,13 @@ describe("multi-sketch Extrude dependency intent", () => {
           { kind: "feature", id: id("3") },
         ],
       }),
-    ).toMatchObject({ ok: false, diagnostic: { code: "missing-node" } })
+    ).toMatchObject({
+      ok: false,
+      diagnostic: {
+        code: "missing-node",
+        issues: [{ path: "features.0.parameters.profiles.profiles.2.sketchId" }],
+      },
+    })
   })
   it("requires every support reference in canonical selector order and catches support cycles", () => {
     const record = multiSketchFeature([faceReference("4"), faceReference("5")])

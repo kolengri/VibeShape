@@ -33,6 +33,8 @@ const profile = sketchProfileSelectorSchema.parse({
   outerBoundaryEntityIds: ["0195b5ac-b220-7a2c-8c33-67a36a7f6111"],
   holeBoundaryEntityIds: [],
 })
+const entityId = (index: number) =>
+  sketchEntityIdSchema.parse(`0195b5ac-b220-7a2c-8c33-${String(index).padStart(12, "0")}`)
 const featureId = featureIdSchema.parse("0195b5ac-b220-7a2c-8c33-67a36a7f6201")
 const supportReference = topoRefSchema.parse({
   schemaVersion: 0,
@@ -99,7 +101,10 @@ describe("profile feature selection", () => {
       outerBoundaryEntityIds: [sketchEntityIdSchema.parse("0195b5ac-b220-7a2c-8c33-67a36a7f6112")],
     })
     const otherSketch = sketchProfileSelectorSchema.parse({ ...second, sketchId: laterSketchId })
-    const initial = initialProfileFeatureSelection([second, otherSketch, profile], firstSketchId)
+    const { profiles: initial } = initialProfileFeatureSelection(
+      [second, otherSketch, profile],
+      firstSketchId,
+    )
     const extrusionTool = {
       kind: "create-extrusion",
       profiles: initial,
@@ -109,7 +114,38 @@ describe("profile feature selection", () => {
     expect(initial).toEqual([profile, second])
     expect(profilesForFeatureTool(extrusionTool, snapshot)).toEqual([profile, second])
     expect(profilesForFeatureTool(revolveTool, snapshot)).toEqual([profile, second])
-    expect(initialProfileFeatureSelection([profile], null)).toEqual([])
+    expect(initialProfileFeatureSelection([profile], null)).toEqual({ profiles: [] })
+  })
+
+  it("opens oversized sketches with an empty selection and accepts a smaller subset", () => {
+    const profiles = Array.from({ length: 65 }, (_, i) => ({
+      ...profile,
+      outerBoundaryEntityIds: [entityId(i)],
+    }))
+    expect(initialProfileFeatureSelection(profiles, firstSketchId)).toEqual({
+      profiles: [],
+      requiresProfileSubset: true,
+    })
+    const last = profiles[64]
+    if (!last) throw new Error("Expected the 65th profile.")
+    const first64 = profiles.slice(0, 64)
+    expect(initialProfileFeatureSelection(first64, firstSketchId).profiles).toEqual(first64)
+    expect(nextProfileFeatureSelection(first64, last, "toggle", true)).toBeNull()
+    expect(nextProfileFeatureSelection(first64, last, "replace")).toEqual([last])
+  })
+
+  it("counts outer and hole boundaries together across selected profiles", () => {
+    const large = {
+      ...profile,
+      holeBoundaryEntityIds: [Array.from({ length: 1999 }, (_, i) => entityId(i))],
+    }
+    const extra = { ...profile, outerBoundaryEntityIds: [entityId(2000)] }
+    expect(initialProfileFeatureSelection([large], firstSketchId).profiles).toEqual([large])
+    expect(
+      initialProfileFeatureSelection([large, extra], firstSketchId).requiresProfileSubset,
+    ).toBe(true)
+    expect(nextProfileFeatureSelection([large], extra, "toggle")).toBeNull()
+    expect(nextProfileFeatureSelection([large], large, "toggle")).toEqual([])
   })
 
   it("keys create tools by the complete canonical profile set", () => {
@@ -160,6 +196,7 @@ describe("profile feature selection", () => {
   it("retains other sketches when Extrude toggles a profile and removes only the chosen region", () => {
     const other = { ...profile, sketchId: laterSketchId }
     const selected = nextProfileFeatureSelection([profile], other, "toggle", true)
+    if (!selected) throw new Error("Two profiles must fit.")
     expect(selected).toHaveLength(2)
     expect(selected).toContainEqual(profile)
     expect(selected).toContainEqual(other)

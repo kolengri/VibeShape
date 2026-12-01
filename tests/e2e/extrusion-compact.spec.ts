@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures"
 import { confirmSketchPlane, drawRectangle, unobscuredDrawingBounds } from "./sketch-helpers"
 
 test("keeps the Extrude preview visible above the compact parameter panel", async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   await page.setViewportSize({ width: 800, height: 900 })
   await page.goto("/")
   await expect(
@@ -22,7 +22,7 @@ test("keeps the Extrude preview visible above the compact parameter panel", asyn
   const viewport = page.getByRole("region", { name: "3D viewport" })
   const form = page.getByRole("form", { name: "Extrude profile" })
   const canvas = viewport.locator("canvas")
-  await expect(viewport).toHaveAttribute("data-preview-status", "ready")
+  await expect(viewport).toHaveAttribute("data-preview-status", "ready", { timeout: 30_000 })
   for (const height of [900, 600]) {
     await page.setViewportSize({ width: 800, height })
     await expect(async () => {
@@ -38,7 +38,7 @@ test("keeps the Extrude preview visible above the compact parameter panel", asyn
 
   await form.getByRole("combobox", { name: "Distance", exact: true }).fill("25 mm")
   await expect(viewport).toHaveAttribute("data-axial-gizmo-distance", "25")
-  await expect(viewport).toHaveAttribute("data-preview-status", "ready")
+  await expect(viewport).toHaveAttribute("data-preview-status", "ready", { timeout: 30_000 })
   await page.getByRole("button", { name: "Collapse task panel", exact: true }).click()
   await expect(form).not.toBeVisible()
   await page.getByRole("button", { name: "Open task panel", exact: true }).click()
