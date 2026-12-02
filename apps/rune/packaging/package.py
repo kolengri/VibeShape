@@ -328,14 +328,23 @@ def editor_smoke(executable, scratch):
     """Drive the packaged editor and its CAD worker with an isolated project store."""
     script = scratch / "model-actions.json"
     actions = ("project-new-design", "cad-box", "create-body", "tree-body-Body1")
-    script.write_text(json.dumps([
-        {"t": 0.1 + i * 0.4, "type": "tap", "key": key, "wait_s": 15}
-        for i, key in enumerate(actions)
-    ]), encoding="utf-8")
+    events = []
+    for i, key in enumerate(actions):
+        t = (1 + i * 4) / 10
+        events.append({"t": t, "type": "mark", "name": key})
+        events.append({"t": t, "type": "tap", "key": key, "wait_s": 15})
+    script.write_text(json.dumps(events), encoding="utf-8")
     frame, tree = scratch / "viewport.png", scratch / "model-tree.json"
     env = dict(os.environ, VIBESHAPE_PROJECTS_DIR=str(scratch / "projects"), VIBESHAPE_GPU_VIEWPORT="0")
-    command(executable, "--size", "1280x800", "--scale", "1", "--theme", "dark", "--realtime", "--at", "3.2",
-            "--settle", "--script", script, "--snap", frame, "--tree", tree, env=env, timeout=90)
+    print("Checking the packaged editor's headless entry point", flush=True)
+    windows = command(executable, "--list-windows", env=env, capture=True, timeout=30)
+    if b"main" not in windows.stdout.splitlines():
+        raise ValueError(f"Packaged editor did not list its main window: {windows.stdout!r}")
+    print("Rendering the CAD smoke using the packaged editor", flush=True)
+    # All scripted actions lie on 100 ms ticks. Avoid rendering 193 frames on software adapters.
+    command(executable, "--size", "1280x800", "--scale", "1", "--theme", "dark", "--realtime",
+            "--fps", "10", "--at", "3.2", "--settle", "--script", script,
+            "--snap", frame, "--tree", tree, env=env, timeout=180 if os.name == "nt" else 90)
     with frame.open("rb") as stream:
         header = stream.read(24)
     expected_header = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", 1280, 800)
