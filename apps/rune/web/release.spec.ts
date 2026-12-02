@@ -2,13 +2,14 @@ import { expect, test } from "bun:test"
 import { appendFile, cp, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
-import { chromium, expect as expectLocator, type Page } from "@playwright/test"
+import { chromium, type Page, expect as playwrightExpect } from "@playwright/test"
 
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: These are inputs to the standalone release test.
 const artifact = resolve(process.env.VIBESHAPE_RUNE_WEB ?? "apps/rune/target/web-release")
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: Supply an independently compiled release for a local rollover.
 const previous = process.env.VIBESHAPE_RUNE_PREVIOUS_WEB
 const publisher = resolve(import.meta.dir, "install-release.py")
+const expectLocator = playwrightExpect.configure({ timeout: 60_000 })
 
 async function install(input: string, output: string, ...args: string[]) {
   const proc = Bun.spawn(["python3", publisher, input, output, ...args], {
@@ -32,7 +33,7 @@ async function buildName(distribution: string) {
 
 async function click(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true }).first()
-  await expectLocator(button).toBeEnabled({ timeout: 60_000 })
+  await expectLocator(button).toBeEnabled()
   const box = await button.boundingBox()
   if (!box) throw new Error(`The ${name} control has no rendered bounds.`)
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
@@ -109,16 +110,14 @@ test("an open Rune tab can start its first recipe after a new Pages release", as
     await click(existing, "Run and preview")
     await expectLocator(
       existing.getByRole("button", { name: "Apply recipe", exact: true }),
-    ).toBeEnabled({ timeout: 60_000 })
+    ).toBeEnabled()
     expect(requests).toContain(oldWorker)
     expect(requests).toContain(oldQuickJs)
     expect(requests).not.toContain(`/builds/${newName}/recipes/worker.js`)
 
     const fresh = await context.newPage()
     await fresh.goto(origin)
-    await expectLocator(fresh.getByRole("main", { name: "Project chooser" })).toBeVisible({
-      timeout: 60_000,
-    })
+    await expectLocator(fresh.getByRole("main", { name: "Project chooser" })).toBeVisible()
     await expectLocator(fresh.getByText("Untitled design", { exact: true }).first()).toBeVisible()
     expect(new URL(await fresh.evaluate(() => document.baseURI)).pathname).toBe(
       `/builds/${newName}/`,
