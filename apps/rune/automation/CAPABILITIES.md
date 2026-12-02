@@ -22,6 +22,8 @@ The negotiated Rune browser worker advertises 201 General tools, matching 189 ba
 
 ## Mapped workflows and limits
 
+`render_preview` returns the PNG in an MCP image content block on both stdio and HTTPS. The structured result retains the source revision, image dimensions and requested views.
+
 - Draft edits are applied in order. Publishing a multi-operation draft pins the exact preview, requires separate approval, and creates one saved Undo entry. The paired editor validates scene data and history replay in an isolated CAD task before saving. An unreadable head or divergent journal leaves the saved revision intact.
 - Rune's `relink_assembly_definition` accepts the same draft envelope and `parameters: {itemId, version, definitionId}` as `relink_library_definition`. Both verify the exact numbered version of the same pinned item, retain occurrence identity, and stage the same canonical `relink_library_definition` operation. The old TypeScript `relink_assembly_definition` took a full assembly `definition` object. See [component library operations](assembly-library.md#component-library).
 - File uploads use a private candidate, a source SHA-256, chunks up to 90 KiB, and a 6 MiB total limit (4 MiB for SVG and DXF). Discovery accepts `step`, `step_mesh`, `stl`, `obj`, `dxf`, `svg`, `f3d`, `three_mf` (mesh), and `brep` (ASCII solid). The general upload accepts physical source units for STL, OBJ and BREP and placement for SVG/DXF. Planar aliases support physical units, SVG pixels, declared DXF units and editable XY/XZ/YZ sketches. [Upload options](README.md)

@@ -308,6 +308,65 @@ fn hash(bytes: &[u8]) -> String {
 }
 
 #[test]
+fn stdio_render_preview_emits_a_png_and_separate_model_or_draft_metadata() {
+    let root = tempfile::tempdir().unwrap();
+    let store = ProjectStore::at(root.path().to_owned());
+    let project = create(
+        &store,
+        "Preview fixture",
+        ProjectData::general(ARCHIVE.to_vec()),
+    );
+    let mut client = Client::start(root.path(), project);
+    client.pair();
+    let draft = stage_box(&mut client, project);
+    value(client.tool("preview_draft", draft.clone()));
+    let saved = json!({"source":"model","projectId":project,"revision":1});
+    let private =
+        json!({"source":"draft","draftId":draft["draftId"],"draftRevision":draft["draftRevision"]});
+    for mut args in [saved, private] {
+        args["parameters"] = json!({"quality":"overview","views":["front"]});
+        let response = client.tool("render_preview", args.clone());
+        let result = &response["result"];
+        assert_eq!(
+            result["isError"], false,
+            "{}",
+            result["structuredContent"]["message"]
+        );
+        let blocks = result["content"].as_array().unwrap();
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0]["type"], "text");
+        let text: Value = serde_json::from_str(blocks[0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(text, result["structuredContent"]);
+        let metadata = &text["result"];
+        assert_eq!(metadata["source"], args["source"]);
+        assert_eq!(metadata["projectId"], project);
+        if args["source"] == "draft" {
+            assert_eq!(metadata["draftId"], draft["draftId"]);
+            assert_eq!(metadata["revision"], draft["draftRevision"]);
+        } else {
+            assert_eq!(metadata["revision"], 1);
+        }
+        let image = &metadata["image"];
+        assert!(image.get("base64").is_none());
+        assert_eq!(image["views"], json!(["front"]));
+        assert_eq!(image["mimeType"], "image/png");
+        assert_eq!(blocks[1]["type"], "image");
+        assert_eq!(blocks[1]["mimeType"], image["mimeType"]);
+        let bytes = STANDARD
+            .decode(blocks[1]["data"].as_str().unwrap())
+            .unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+            .read_info()
+            .unwrap();
+        let frame = reader
+            .next_frame(&mut vec![0; reader.output_buffer_size().unwrap()])
+            .unwrap();
+        assert_eq!(image["width"], frame.width);
+        assert_eq!(image["height"], frame.height);
+    }
+}
+
+#[test]
 fn real_mcp_reviews_library_publication_and_stages_only_an_immutable_store_version() {
     let root = tempfile::tempdir().unwrap();
     let store = ProjectStore::at(root.path().to_owned());

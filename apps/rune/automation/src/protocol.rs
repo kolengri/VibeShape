@@ -166,6 +166,7 @@ impl ServerHandler for AutomationServer {
             .dispatch(&request.name, args, client, context.ct)
             .await;
         Ok(match result {
+            Ok(value) if request.name == "render_preview" => preview_response(value),
             Ok(value) => CallToolResult::structured(json!({"result": value})).into(),
             Err(error) => failure(error),
         })
@@ -178,6 +179,23 @@ impl ServerHandler for AutomationServer {
     ) {
         self.revoke();
     }
+}
+
+fn preview_response(mut value: Value) -> CallToolResponse {
+    let data = value
+        .get_mut("image")
+        .and_then(Value::as_object_mut)
+        .filter(|image| image.get("mimeType").and_then(Value::as_str) == Some("image/png"))
+        .and_then(|image| image.remove("base64"));
+    let Some(Value::String(data)) = data else {
+        return failure(Failure::new(
+            "backend-failed",
+            "The render returned no PNG image.",
+        ));
+    };
+    let mut result = CallToolResult::structured(json!({"result": value}));
+    result.content.push(ContentBlock::image(data, "image/png"));
+    result.into()
 }
 
 fn failure(error: Failure) -> CallToolResponse {
