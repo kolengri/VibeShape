@@ -1,0 +1,17 @@
+[package]
+name = "vibeshape-printing"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+zip = { version = "9.4.1", default-features = false }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+tempfile = "3.27"
+
+[dev-dependencies]
+roxmltree = "0.21"
+stl_io = "0.8.5"

@@ -11,6 +11,7 @@ export interface RemoteEnv {
   IP_LIMIT: RateLimit
   PUBLIC_ORIGIN: string
   EDITOR_ORIGIN: string
+  RUNE_EDITOR_ORIGIN?: string
   TURNSTILE_SITE_KEY: string
   TURNSTILE_SECRET_KEY: string
   MAX_ACTIVE_SESSIONS?: string
@@ -24,13 +25,20 @@ const httpsOrigin = z
   .url()
   .refine((value) => {
     const url = new URL(value)
-    return url.protocol === "https:" && url.origin === value && !url.username && !url.password
+    return (
+      url.protocol === "https:" &&
+      url.origin === value &&
+      !url.hostname.includes("*") &&
+      !url.username &&
+      !url.password
+    )
   })
 const quota = (fallback: number) => z.coerce.number().int().min(1).max(128).default(fallback)
 const configSchema = z
   .object({
     publicOrigin: httpsOrigin,
     editorOrigin: httpsOrigin,
+    runeEditorOrigin: httpsOrigin.optional(),
     siteKey: z.string().min(1).max(256),
     active: quota(3),
     sessions: quota(12),
@@ -44,6 +52,7 @@ export function remoteConfig(env: RemoteEnv) {
   return configSchema.parse({
     publicOrigin: env.PUBLIC_ORIGIN,
     editorOrigin: env.EDITOR_ORIGIN,
+    runeEditorOrigin: env.RUNE_EDITOR_ORIGIN,
     siteKey: env.TURNSTILE_SITE_KEY,
     active: env.MAX_ACTIVE_SESSIONS,
     sessions: env.MAX_SESSIONS_PER_DAY,

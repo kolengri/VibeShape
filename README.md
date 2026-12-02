@@ -140,6 +140,10 @@ Key decisions:
 | [Research sources](docs/research-sources.md) | Primary sources and review date |
 | [ADRs](docs/adr/README.md) | Accepted architecture decisions |
 
+## Rust edition
+
+The [Rune editor](apps/rune/README.md) runs on desktop and web with a Rust CAD kernel and sketch solver. Its workspace guide covers installation, supported workflows and verification.
+
 ## Development
 
 The presentation website lives in `apps/site`. Run `bun run dev:site` to preview it or

@@ -1,0 +1,73 @@
+[workspace]
+resolver = "3"
+exclude = ["workbench", "automation"]
+
+[package]
+name = "vibeshape-rune"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vibeshape-assistant = { path = "assistant" }
+vibeshape-automation = { path = "automation", default-features = false }
+vibeshape-recipes = { path = "recipes" }
+vibeshape-extensions = { path = "extensions" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90", default-features = false }
+sketch-solver = "0.1.0"
+vibeshape-derived = { path = "derived" }
+vibeshape-document = { path = "document" }
+vibeshape-geometry = { path = "geometry" }
+vibeshape-picture = { path = "picture" }
+vibeshape-printing = { path = "printing" }
+vibeshape-lightweighting = { path = "lightweighting", features = ["structural"] }
+vibeshape-exchange = { path = "exchange" }
+vibeshape-projects = { path = "projects" }
+vibeshape-workbench = { path = "workbench" }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+semver = "1"
+sha2 = "0.10"
+tempfile = "3"
+ureq = "3"
+url = "2"
+vibeshape-recipes = { path = "recipes", features = ["native-script"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90", features = ["native-file-dialog"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+vibeshape-automation = { path = "automation", default-features = false, features = ["cad"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "AbortController", "AbortSignal", "Clipboard", "Crypto", "Document", "Element", "ErrorEvent",
+    "Event", "EventTarget", "Headers", "HtmlElement", "HtmlHeadElement", "HtmlScriptElement",
+    "Location", "MessageEvent", "Navigator", "ReadableStream", "ReadableStreamDefaultReader",
+    "Request", "RequestCache", "RequestCredentials", "RequestInit", "RequestMode", "RequestRedirect",
+    "Response", "Url", "WebSocket", "Window", "Worker", "WorkerOptions", "WorkerType",
+] }
+postcard = { version = "1", features = ["alloc"] }
+
+[dev-dependencies]
+postcard = { version = "1", features = ["alloc"] }
+
+[profile.dev]
+debug = 0
+
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90" }

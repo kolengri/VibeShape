@@ -1,0 +1,196 @@
+diff --git a/crates/engine/src/cmd/component_extract.rs b/crates/engine/src/cmd/component_extract.rs
+index e653be3c..946e20de 100644
+--- a/crates/engine/src/cmd/component_extract.rs
++++ b/crates/engine/src/cmd/component_extract.rs
+@@ -94,6 +94,16 @@ fn same_shape(a: &ModelBody, a_offset: &solidcraft_doc::Mat, b: &ModelBody, b_of
+     if a.body.same(&b.body) && a_offset == b_offset {
+         return Ok(true);
+     }
++    if a.body.is_mesh() || b.body.is_mesh() {
++        let a = solidcraft_kernel::transform_matrix(&a.body, *a_offset)?;
++        let b = solidcraft_kernel::transform_matrix(&b.body, *b_offset)?;
++        return Ok(match (a.triangle_mesh(), b.triangle_mesh()) {
++            (Some((a_points, a_triangles)), Some((b_points, b_triangles))) => {
++                a_triangles == b_triangles && a_points == b_points
++            }
++            _ => false,
++        });
++    }
+     same_solid(&solidcraft_kernel::transform_matrix(&a.body, *a_offset)?, &solidcraft_kernel::transform_matrix(&b.body, *b_offset)?)
+ }
+ 
+@@ -390,6 +400,10 @@ fn mover(s: &Session, body: &str) -> Option<String> {
+ 
+ /// What goes with component `comp`, or why it can't go on its own.
+ fn scope(s: &Session, comp: u64, cmd: &str) -> Result<Scope> {
++    checked_scope(s, comp, cmd, false)
++}
++
++fn checked_scope(s: &Session, comp: u64, cmd: &str, allow_mesh: bool) -> Result<Scope> {
+     let source = &s.doc;
+     let name = source.components.iter().find(|c| c.id == comp).map(|c| c.name.clone()).ok_or_else(|| bad(cmd, "pick a component, not the design"))?;
+     if source.links.contains_key(&comp) {
+@@ -471,7 +485,7 @@ fn scope(s: &Session, comp: u64, cmd: &str) -> Result<Scope> {
+                 },
+             ));
+         }
+-        if owned && b.body.is_mesh() {
++        if owned && b.body.is_mesh() && !allow_mesh {
+             return Err(bad(cmd, format!("mesh body {} can't be linked", b.name)));
+         }
+         if owned {
+@@ -792,6 +806,17 @@ fn named(s: &Session, ids: &[u64]) -> Vec<CopyInfo> {
+ }
+ 
+ impl Session {
++    /// Rebuild the isolated component and its feature closure without writing a file.
++    pub fn extract_component_source(&self, id: u64) -> Result<Document> {
++        let scope = checked_scope(self, id, CMD, true)?;
++        let (part, _) = part_design(self, &scope, &scope.name, CMD)?;
++        Ok(part.design().into_owned())
++    }
++
++    pub fn can_extract_component_source(&self, id: u64) -> bool {
++        checked_scope(self, id, CMD, true).is_ok()
++    }
++
+     /// Whether component `id` can leave the design for a file of its own or a link: what
+     /// `component.extract` and `component.replace_with_link` check before they build anything.
+     pub fn can_extract(&self, id: u64) -> bool {
+diff --git a/crates/engine/src/cmd/component_link.rs b/crates/engine/src/cmd/component_link.rs
+index 76f67941..f4a94d4c 100644
+--- a/crates/engine/src/cmd/component_link.rs
++++ b/crates/engine/src/cmd/component_link.rs
+@@ -5355,10 +5355,97 @@ fn take_design(
+     let joints = !keep.flexible_in(&s.doc, comp).is_empty();
+     let ((source_name, sf, faces, metadata, properties, meshes, repair_notes), source, read) =
+         linked_bodies_read(file, s.path.as_deref(), configuration, s.validation(), structure, joints).map_err(|e| bad(cmd, e.to_string()))?;
++    let path = stored(s.path.as_deref(), file);
++    let shown = file.to_string_lossy().into_owned();
++    take_evaluated_design(s, comp, link, path, &shown, shown.clone(), Some(read), configuration, keep, sync, cmd,
++        (source_name, sf, faces, metadata, properties, meshes, repair_notes), source)
++}
++
++impl Session {
++    /// Return the original triangle representation when a frozen source contains mesh bodies only.
++    pub fn frozen_source_meshes(&self) -> Result<Option<Vec<MeshData>>> {
++        let world = self.world_state()?;
++        if world.bodies.is_empty() || world.bodies.iter().any(|b| !b.body.is_mesh()) {
++            return Ok(None);
++        }
++        Ok(Some(world.bodies.iter().map(|b| super::file::mesh_data(&self.doc, b, &b.mesh())).collect()))
++    }
++
++    /// Replace the geometry of a frozen definition using a rebuilt in-memory design.
++    /// The caller stages this operation in its undo transaction.
++    pub fn replace_frozen_component(&mut self, component: u64, feature: u64, source: &Session) -> Result<Vec<String>> {
++        let cmd = "replace frozen component";
++        let old = self.doc.feature(feature).filter(|f| f.component == component)
++            .ok_or_else(|| bad(cmd, "the frozen component's geometry is missing"))?;
++        let kind = match old.kind {
++            FeatureKind::Import { .. } => false,
++            FeatureKind::MeshImport { .. } => true,
++            _ => return Err(bad(cmd, "the frozen component's geometry is missing")),
++        };
++        let meshes = source.frozen_source_meshes()?;
++        if kind != meshes.is_some() {
++            return Err(bad(cmd, "the new version must keep the definition's geometry type"));
++        }
++        if self.doc.links.contains_key(&component) {
++            return Err(bad(cmd, "the frozen component's geometry is missing"));
++        }
++        let shown = &source.doc.name;
++        let (errors, conflicts) = joint_diagnostics(self, &mut Vec::new());
++        let joints = snapshot_relink_joints(self, component, None);
++        let mut warnings = if let Some(meshes) = meshes {
++            let f = self.doc_mut().feature_mut(feature).ok_or_else(|| bad(cmd, "the mesh feature is gone"))?;
++            if let FeatureKind::MeshImport { meshes: old, .. } = &f.kind
++                && old.len() != meshes.len()
++            {
++                return Err(bad(cmd, "the new mesh version must have the same number of bodies"));
++            }
++            f.kind = FeatureKind::MeshImport { file: shown.clone(), meshes };
++            self.refresh();
++            Vec::new()
++        } else {
++            let (read, tree) = session_bodies(source, shown, false, false)?;
++            let link = DesignLink { feature, ..Default::default() };
++            let (_, _, warnings, _) = take_evaluated_design(
++                self, component, &link, String::new(), shown, String::new(), None, None,
++                tree::Keep::ONE_COMPONENT, false, cmd, read, tree,
++            )?;
++            self.doc_mut().links.remove(&component);
++            warnings
++        };
++        let (mut problems, new_conflicts) = joint_diagnostics(self, &mut warnings);
++        problems.extend(new_conflicts);
++        if let Some(problem) = problems.iter().find(|p| !errors.iter().chain(&conflicts).any(|old| old.joint == p.joint && old.why == p.why)) {
++            return Err(bad(cmd, format!("joint {}: {}", problem.name, problem.why)));
++        }
++        let mut deviations = Vec::new();
++        relink_joint_deviations(self, &joints, &mut warnings, &mut deviations);
++        if let Some(problem) = deviations.first() {
++            return Err(bad(cmd, format!("joint {}: {}", problem.name, problem.why)));
++        }
++        Ok(warnings)
++    }
++}
++
++#[allow(clippy::too_many_arguments)]
++fn take_evaluated_design(
++    s: &mut Session,
++    comp: u64,
++    link: &DesignLink,
++    path: String,
++    shown: &str,
++    link_path: String,
++    read: Option<String>,
++    configuration: Option<SelectedConfiguration>,
++    keep: tree::Keep,
++    sync: bool,
++    cmd: &str,
++    (source_name, sf, faces, metadata, properties, meshes, repair_notes): Linked,
++    source: tree::SourceTree,
++) -> Result<(String, bool, Vec<String>, tree::Synced)> {
++    let structure = keep.structure();
+     let source_names = sf.body_names.clone();
+     let geometry_changed = !s.doc.feature(link.feature).is_some_and(|f| same_import_source(&f.kind, &sf.kind))
+         || link_meshes(s, comp, link.feature) != meshes.as_slice();
+-    let path = stored(s.path.as_deref(), file);
+     let mut warnings = sf.warnings;
+     warnings.extend(repair_notes);
+     if structure || link.tree.is_some() {
+@@ -5401,7 +5488,7 @@ fn take_design(
+                 let (next_names, next_inherited, gone) = realign_changed_body_count(
+                     old_step,
+                     old_records,
+-                    &file.display().to_string(),
++                    shown,
+                     solidcraft_io::StepNames::default(),
+                     &old_names,
+                     &inherited,
+@@ -5415,7 +5502,7 @@ fn take_design(
+         } else if let FeatureKind::Import { step, records, .. } = &f.kind
+             && !same_import_source(&f.kind, &sf.kind)
+             && let Some(order) =
+-                moved_bodies(step, records.as_deref(), &file.display().to_string(), solidcraft_io::StepNames::default(), &sf.body_names)
++                moved_bodies(step, records.as_deref(), shown, solidcraft_io::StepNames::default(), &sf.body_names)
+         {
+             // The names, and what the link last took from each body, stay with their bodies (#21371).
+             f.body_names = reordered(&old_names, &order);
+@@ -5430,12 +5517,12 @@ fn take_design(
+     }
+     remove_stale_body_properties(s.doc_mut(), link.feature, &removed, &other_bodies);
+     let cname = s.doc.components.iter().find(|c| c.id == comp).map(|c| c.name.clone()).unwrap_or_default();
+-    set_link_meshes(s, comp, link.feature, &cname, &file.display().to_string(), meshes)?;
++    set_link_meshes(s, comp, link.feature, &cname, shown, meshes)?;
+     s.doc_mut().links.insert(
+         comp,
+         DesignLink {
+-            path: file.to_string_lossy().into_owned(),
+-            file_sha256: Some(read),
++            path: link_path,
++            file_sha256: read,
+             configuration: configuration.map(|c| c.row),
+             configuration_identity: configuration.and_then(|c| c.identity),
+             inherited,

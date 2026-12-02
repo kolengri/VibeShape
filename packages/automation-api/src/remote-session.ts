@@ -7,6 +7,7 @@ export const REMOTE_MESSAGE_MAX_BYTES = 192 * 1024
 export const REMOTE_SESSION_TTL_MS = 60 * 60 * 1000
 export const REMOTE_SESSION_MAX_OPERATIONS = 128
 export const REMOTE_SCOPE = "editor:session"
+export const REMOTE_TRANSITION_ACK_QUERY = "transitionReceiptAck"
 
 const sessionId = z.string().uuid()
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
@@ -45,7 +46,14 @@ export const remoteOperationSchema = localOperationSchema.refine(
   "Use prepared-file chunk tools for remote export.",
 )
 export const remoteBrowserMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("authenticate"), token }).strict(),
+  z
+    .object({
+      type: z.literal("authenticate"),
+      token,
+      transitionReceiptAck: z.literal(true).optional(),
+      runeCatalog: z.literal(true).optional(),
+    })
+    .strict(),
   z.object({ type: z.literal("consent"), requestId: sessionId, approved: z.boolean() }).strict(),
   localResultRequestSchema.extend({ type: z.literal("result") }).strict(),
 ])
@@ -58,6 +66,7 @@ export const remoteServerMessageSchema = z.discriminatedUnion("type", [
     .object({ type: z.literal("consent"), requestId: sessionId, client: remoteClientSchema })
     .strict(),
   localWorkSchema.extend({ type: z.literal("work") }).strict(),
+  z.object({ type: z.literal("result_confirmed"), requestId: sessionId }).strict(),
   z.object({ type: z.literal("revoked") }).strict(),
 ])
 export type RemotePair = z.infer<typeof remotePairResponseSchema>

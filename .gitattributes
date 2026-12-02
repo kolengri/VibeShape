@@ -1,3 +1,4 @@
 *.patch -whitespace
 *.tar.gz binary
 *.wasm binary
+apps/rune/packaging/notices/JavaScriptCore-COPYING.LIB -whitespace

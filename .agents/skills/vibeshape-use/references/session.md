@@ -171,6 +171,14 @@ The stdio bridge's authenticated process-restart recovery does not apply.
 
 ## Remote HTTPS
 
+For the hosted Rune edition, open the operator's stable Rune Pages branch alias and select a
+saved General design. The person pairs the named client in **Settings → Connections → Remote AI**.
+The branch alias and the original editor have separate browser-local projects and pairings.
+Use the schemas returned by the paired editor's `tools/list`, following each returned cursor until
+the final page. A different-project create/open returns its receipt and ends that Rune grant.
+The person must pair the destination project before the next model operation. A deployment-hash
+URL can display the app, but only the configured editor origins can pair.
+
 Get the configured endpoint from the editor's **VibeShape → FAQ and MCP setup… → Connect an AI through MCP**, rather than guessing a hostname. Configure a client supporting Streamable HTTP and OAuth/PKCE. The person opens **Remote AI…** in the bottom status bar, completes the browser challenge, creates a pairing code, enters it on the OAuth consent page, verifies the client and return address in that exact editor tab, and chooses **Allow this client**. Do not solve the challenge, expose the code, or grant consent on their behalf.
 
 Remote exposes the shared named tools except legacy `export_model`, plus the bundled skill catalog as MCP resources and `read_agent_skill`. It omits the local session, authoring-guide, and legacy file-export resources. Bounded geometry export and editable backup transfers are shared; follow [export delivery](../../vibeshape-export/SKILL.md). Skill reads use the same authenticated live-tab authority but never invoke browser work. Use the live tool descriptions and schemas plus the modeling references in this pack. Remote access controls one approved browser tab, not every project or a headless CAD service. A claimed client name is not identity evidence.

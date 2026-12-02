@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { partIdSchema } from "./identifiers"
+import presets from "./part-appearance-presets.json"
 
 export const appearancePresetIdSchema = z.enum([
   "aluminum-satin",
@@ -26,20 +27,7 @@ export type AppearanceMaterial = Readonly<{
 }>
 
 /** Stable IDs and display data only; hosts own localized labels. */
-export const appearancePresets = {
-  "aluminum-satin": { color: "#c4c9ce", roughness: 0.46, metalness: 0.82, opacity: 1 },
-  "steel-brushed": { color: "#85909b", roughness: 0.54, metalness: 0.86, opacity: 1 },
-  "stainless-steel": { color: "#bcc2c7", roughness: 0.28, metalness: 0.9, opacity: 1 },
-  brass: { color: "#c6a24a", roughness: 0.32, metalness: 0.86, opacity: 1 },
-  copper: { color: "#bd754e", roughness: 0.34, metalness: 0.88, opacity: 1 },
-  chrome: { color: "#e0e5eb", roughness: 0.08, metalness: 0.98, opacity: 1 },
-  "anodized-black": { color: "#252b32", roughness: 0.4, metalness: 0.72, opacity: 1 },
-  "abs-white": { color: "#eceeeb", roughness: 0.62, metalness: 0, opacity: 1 },
-  "abs-black": { color: "#282b30", roughness: 0.62, metalness: 0, opacity: 1 },
-  "abs-grey": { color: "#8b929a", roughness: 0.62, metalness: 0, opacity: 1 },
-  "polycarbonate-clear": { color: "#dce9ed", roughness: 0.12, metalness: 0, opacity: 0.28 },
-  "nylon-natural": { color: "#e5dcc0", roughness: 0.78, metalness: 0, opacity: 1 },
-} as const satisfies Record<AppearancePresetId, AppearanceMaterial>
+export const appearancePresets: Readonly<Record<AppearancePresetId, AppearanceMaterial>> = presets
 
 export const appearanceColorSchema = z
   .string()

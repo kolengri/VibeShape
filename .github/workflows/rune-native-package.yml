@@ -1,0 +1,73 @@
+name: Rune native package
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/rune-native-package.yml
+      - apps/rune/**
+      - apps/desktop/packaging/**
+      - apps/web/public/brand/app-icon.png
+      - packages/domain/src/lightweighting-materials.json
+      - packages/domain/src/part-appearance-presets.json
+      - packages/formats/src/f3d/NOTICE.md
+      - packages/formats/tests/fixtures/f3d/**
+      - packages/ui/src/icons/svg/**
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rune-native-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: apps/rune/recipes/browser/package.json
+      - name: Install Rust
+        run: rustup toolchain install 1.99.0 --profile minimal --target ${{ matrix.target }}
+      - name: Test packaging inputs
+        run: python -m unittest discover -s apps/rune/packaging
+      - name: Build and verify local package
+        run: >-
+          python apps/rune/packaging/package.py build
+          --target ${{ matrix.target }}
+          --jobs 1 --smoke
+          --target-dir "${{ runner.temp }}/vibeshape-rune-target"
+          --output "${{ runner.temp }}/vibeshape-rune-package"
+      - name: Record verified artifact metadata
+        run: >-
+          python -c "import pathlib; print(pathlib.Path(r'${{ runner.temp }}',
+          'vibeshape-rune-package', 'desktop-build.json').read_text(encoding='utf-8'))"
+      - name: Transfer the verified installer and matching source
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rune-native-${{ matrix.target }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vibeshape-rune-package/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

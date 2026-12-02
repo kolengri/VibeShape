@@ -1,0 +1,44 @@
+[package]
+name = "vibeshape-automation"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[features]
+default = ["stdio"]
+cad = ["dep:base64", "dep:png", "dep:vibeshape-picture", "dep:vibeshape-derived", "dep:vibeshape-document", "dep:vibeshape-exchange", "dep:vibeshape-workbench"]
+stdio = ["cad", "dep:rmcp", "dep:tokio", "dep:tokio-util", "dep:uuid"]
+
+[[bin]]
+name = "vibeshape-automation"
+path = "src/main.rs"
+required-features = ["stdio"]
+
+[dependencies]
+png = { version = "0.18", optional = true }
+vibeshape-picture = { path = "../picture", optional = true }
+base64 = { version = "0.22", optional = true }
+rmcp = { version = "=3.12.0", default-features = false, features = ["server", "transport-io"], optional = true }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "net", "fs"], optional = true }
+tokio-util = { version = "0.7", optional = true }
+uuid = { version = "1", features = ["v4"], optional = true }
+vibeshape-derived = { path = "../derived", optional = true }
+vibeshape-document = { path = "../document", optional = true }
+vibeshape-exchange = { path = "../exchange", optional = true }
+vibeshape-projects = { path = "../projects" }
+vibeshape-workbench = { path = "../workbench", optional = true }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.32", features = ["term"] }
+tempfile = "3"

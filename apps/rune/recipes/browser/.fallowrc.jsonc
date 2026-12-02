@@ -1,0 +1,3 @@
+{
+  "entry": ["bridge.js", "native.js", "worker.js"]
+}

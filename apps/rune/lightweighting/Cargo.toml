@@ -1,0 +1,21 @@
+[package]
+name = "vibeshape-lightweighting"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+structural = ["dep:fenris-quadrature", "dep:fenris-sparse", "dep:nalgebra", "dep:nalgebra-sparse"]
+
+[dependencies]
+fenris-quadrature = { version = "0.0.4", optional = true }
+fenris-sparse = { version = "0.0.5", optional = true }
+nalgebra = { version = "0.32.6", default-features = false, features = ["std"], optional = true }
+nalgebra-sparse = { version = "0.9", optional = true }
+marching-cubes = "0.1.2"
+parry3d-f64 = { version = "0.25.3", default-features = false, features = ["required-features", "std", "alloc"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

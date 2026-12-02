@@ -145,12 +145,17 @@ async function admitOAuth(request: Request, env: RemoteEnv, pathname: string, ip
   return request
 }
 
-function requestOrigin(request: Request, config: RemoteConfig) {
+// A string identifies an admitted editor request. OAuth stays on its existing origin policy.
+function browserOrigin(request: Request, config: RemoteConfig): string | Response | null {
   const url = new URL(request.url)
   if (url.origin !== config.publicOrigin || request.url.length > 8192)
     return failure(400, "invalid_request_origin")
   const origin = request.headers.get("Origin")
-  if (origin && origin !== config.editorOrigin && origin !== config.publicOrigin)
+  if (url.pathname.startsWith("/browser/")) {
+    if (origin && [config.editorOrigin, config.runeEditorOrigin].includes(origin)) return origin
+    return failure(403, "untrusted_editor_origin")
+  }
+  if (origin && ![config.editorOrigin, config.publicOrigin].includes(origin))
     return failure(403, "untrusted_origin")
   return null
 }
@@ -182,20 +187,19 @@ export default {
     } catch {
       return failure(503, "remote_not_configured")
     }
-    const invalidOrigin = requestOrigin(original, config)
-    if (invalidOrigin) return invalidOrigin
+    const origin = browserOrigin(original, config)
+    if (origin instanceof Response) return origin
     if (!(await admitRequest(original, env))) return failure(429, "request_limit")
     const ipHash = await digest(
       `${Math.floor(Date.now() / 86_400_000)}:${original.headers.get("CF-Connecting-IP") ?? "unavailable"}`,
     )
-    const isBrowserRoute = new URL(original.url).pathname.startsWith("/browser/")
     try {
-      if (isBrowserRoute)
-        return browserCors(await browserRoute(original, env, config, ipHash), config)
+      if (origin)
+        return browserCors(await browserRoute(original, env, config, ipHash, origin), origin)
       return await oauthRequest(original, env, ctx, ipHash)
     } catch (error) {
       const response = rejectedRequest(error)
-      return isBrowserRoute ? browserCors(response, config) : response
+      return origin ? browserCors(response, origin) : response
     }
   },
 } satisfies ExportedHandler<RemoteEnv>
