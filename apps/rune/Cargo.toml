@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-exclude = ["workbench", "automation"]
+members = ["automation"]
+exclude = ["workbench"]
 
 [package]
 name = "vibeshape-rune"

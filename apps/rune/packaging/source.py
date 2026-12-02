@@ -13,7 +13,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[3]
 RUNE = ROOT / "apps/rune"
 ENGINE = RUNE / "workbench/vendor/solidcraft"
-MANIFESTS = (RUNE / "Cargo.toml", RUNE / "automation/Cargo.toml")
+MANIFEST = RUNE / "Cargo.toml"
 BRAND = ROOT / "apps/web/public/brand/app-icon.png"
 RECIPE = RUNE / "recipes/browser"
 BUN_REVISION = "c6da4a4d3010e5553438c60f6bd76d981976867c"
@@ -128,19 +128,15 @@ def inventory(root=ROOT, web=False):
 
 
 def metadata(cargo, target):
-    packages = {}
-    manifests = MANIFESTS[:1] if target.startswith("wasm32-") else MANIFESTS
-    for manifest in manifests:
-        result = command(
-            *cargo, "metadata", "--locked", "--format-version", "1",
-            "--filter-platform", target, "--manifest-path", manifest,
-            capture=True,
-        )
-        index = json.loads(result.stdout)
-        by_id = {package["id"]: package for package in index["packages"]}
-        for node in index["resolve"]["nodes"]:
-            packages[node["id"]] = by_id[node["id"]]
-    return [packages[key] for key in sorted(packages)]
+    # The browser editor opts into the CAD adapter without the native stdio server.
+    flags = ("--no-default-features",) if target.startswith("wasm32-") else ()
+    result = command(
+        *cargo, "metadata", "--locked", "--format-version", "1",
+        "--filter-platform", target, "--manifest-path", MANIFEST, *flags, capture=True,
+    )
+    index = json.loads(result.stdout)
+    resolved = {node["id"] for node in index["resolve"]["nodes"]}
+    return sorted((p for p in index["packages"] if p["id"] in resolved), key=lambda p: p["id"])
 
 
 def prepare_recipe():
@@ -189,12 +185,9 @@ def source_route(staging, notice_dir, snapshot, packages, toolchain, target, pro
             raise ValueError(f"The source snapshot differs from {SOURCE_INVENTORY}")
         commit = origin["base_commit"]
     notice_dir.mkdir(parents=True)
-    locks = {}
-    for manifest in MANIFESTS:
-        lock = tomllib.loads(manifest.with_name("Cargo.lock").read_text(encoding="utf-8"))
-        for row in lock["package"]:
-            if row.get("source"):
-                locks[row["name"], row["version"], row["source"]] = row.get("checksum")
+    lock = tomllib.loads(MANIFEST.with_name("Cargo.lock").read_text(encoding="utf-8"))
+    locks = {(row["name"], row["version"], row["source"]): row.get("checksum")
+             for row in lock["package"] if row.get("source")}
     components = []
     seen = set()
     for package in packages:
@@ -242,11 +235,10 @@ def source_route(staging, notice_dir, snapshot, packages, toolchain, target, pro
     (notice_dir / "DEPENDENCIES.json").write_text(json.dumps(components, indent=2) + "\n", encoding="utf-8")
     revision = (ROOT / ENGINE_REVISION_FILE).read_text(encoding="utf-8").strip()
     delivery = "with this browser release" if web else "with this installer"
-    vendor_sync = "" if web else " --sync apps/rune/automation/Cargo.toml"
     instructions = f"""# Source and rebuild
 
 The matching source archive is `{source_name}`. Keep it {delivery}.
-It contains the VibeShape build inputs, Rust lockfiles,
+It contains the VibeShape build inputs, the workspace Cargo.lock,
 the SolidCraft patch, and this packaging script. The VibeShape snapshot is
 based on Git commit `{commit}`. The per-file inventory records local changes.
 Repackaging the extracted snapshot verifies its files against
@@ -258,9 +250,16 @@ Extract the archive. From its `VibeShape-source` directory, run
 included patch. Its upstream URL and the patch are in the source archive.
 SolidCraft's original branding is outside the product's source snapshot.
 Cargo obtains registry source with checksums and git source at the exact
-revisions pinned in the included lockfiles. The resolved package inventory is
-included as `DEPENDENCIES.json`. To mirror the locked Rust dependencies, run
-`cargo vendor --locked --manifest-path apps/rune/Cargo.toml{vendor_sync} cargo-vendor`
+revisions pinned in the workspace lockfile. The resolved package inventory is
+included as `DEPENDENCIES.json`.
+"""
+    if web:
+        instructions += """Use Cargo's normal Git checkout for Rune when building the browser edition.
+Its web build helper lives in the pinned upstream workspace outside the published crate.
+"""
+    else:
+        instructions += """To mirror the locked Rust dependencies, run
+`cargo vendor --locked --manifest-path apps/rune/Cargo.toml cargo-vendor`
 and save its emitted configuration as `.cargo/config.toml`.
 """
     instructions += (web_rebuild(toolchain, target) if web else native_rebuild(toolchain, target, profile))
@@ -283,7 +282,7 @@ and save its emitted configuration as `.cargo/config.toml`.
 
 
 def web_rebuild(toolchain, target):
-    with MANIFESTS[0].with_name("Cargo.lock").open("rb") as lockfile:
+    with MANIFEST.with_name("Cargo.lock").open("rb") as lockfile:
         wasm_bindgen = next(pkg["version"] for pkg in tomllib.load(lockfile)["package"] if pkg["name"] == "wasm-bindgen")
     return f"""
 Install Python 3.11+, Git, Bash, Rust `{toolchain}`, and the Bun version
@@ -319,8 +318,7 @@ The executable rebuild commands are
 
 ```text
 bun install --cwd apps/rune/recipes/browser --frozen-lockfile --ignore-scripts
-cargo +{toolchain} build --locked --target {target} --profile {profile} --manifest-path apps/rune/Cargo.toml --bin vibeshape-rune
-cargo +{toolchain} build --locked --target {target} --profile {profile} --manifest-path apps/rune/automation/Cargo.toml --bin vibeshape-automation
+cargo +{toolchain} build --locked --target {target} --profile {profile} --manifest-path apps/rune/Cargo.toml -p vibeshape-rune -p vibeshape-automation --bins
 ```
 
 The standalone recipe runtime includes Bun and its patched WebKit/JavaScriptCore,

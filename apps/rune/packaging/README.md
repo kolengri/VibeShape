@@ -28,7 +28,8 @@ python3 apps/rune/packaging/package.py build --target aarch64-apple-darwin --out
 ```
 
 In PowerShell use `python` and the Windows target. Use a new output directory.
-The two locked Cargo builds run serially and reuse `apps/rune/target`. Use
+One locked Cargo build compiles the editor and automation executable together,
+sharing the CAD kernel in `apps/rune/target`. Use
 `--target-dir` to point at another existing build cache. Coordinate heavy
 builds sharing that target and keep the native source inputs stable during the
 build. The default profile is `release`. Use `--profile dev` for local work.
@@ -96,7 +97,7 @@ for the release handoff. The legacy desktop release channel uses `desktop-v`.
 
 Keep the companion source archive, `SHA256SUMS`, and `desktop-build.json`
 with the installer. The archive includes the exact VibeShape desktop build
-inputs, both Rust lockfiles, notices and pinned engine preparation scripts.
+inputs, the shared Cargo lockfile, notices and pinned engine preparation scripts.
 The in-app bundle resources on macOS and the extracted ZIP on Windows both
 include `Notices/SOURCE.md` and the dependency inventory. The source
 instructions describe rebuilding with locked dependency sources fetched

@@ -48,7 +48,7 @@ class PackageTests(unittest.TestCase):
         self.assertTrue({
             "LICENSE",
             "apps/rune/Cargo.lock",
-            "apps/rune/automation/Cargo.lock",
+            "apps/rune/automation/Cargo.toml",
             "apps/rune/workbench/patches/component-library.patch",
             "apps/web/public/brand/app-icon.png",
             "apps/desktop/packaging/app-icon.ico",

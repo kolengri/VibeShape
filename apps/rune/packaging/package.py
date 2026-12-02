@@ -20,7 +20,7 @@ from threading import Thread
 import tomllib
 import zipfile
 
-from source import BRAND, MANIFESTS, ROOT, RUNE, command, digest, inventory, metadata, prepare_recipe, source_route
+from source import BRAND, MANIFEST, ROOT, RUNE, command, digest, inventory, metadata, prepare_recipe, source_route
 
 
 TARGETS = {
@@ -60,12 +60,12 @@ def native_binaries(args, cargo, host):
     env = dict(os.environ)
     if args.profile == "release":
         env["CARGO_INCREMENTAL"] = "0"
-    for manifest, name in zip(MANIFESTS, ("vibeshape-rune", AUTOMATION)):
-        command(
-            *cargo, "build", "--locked", "--manifest-path", manifest, "--bin", name,
-            "--profile", args.profile, *target_flags, "--jobs", str(args.jobs),
-            "--target-dir", args.target_dir, env=env,
-        )
+    command(
+        *cargo, "build", "--locked", "--manifest-path", MANIFEST,
+        "-p", "vibeshape-rune", "-p", AUTOMATION, "--bins",
+        "--profile", args.profile, *target_flags, "--jobs", str(args.jobs),
+        "--target-dir", args.target_dir, env=env,
+    )
     binaries = directory / f"vibeshape-rune{suffix}", directory / f"{AUTOMATION}{suffix}"
     for binary in binaries:
         target_machine(binary, args.target)
@@ -486,7 +486,7 @@ def build(args):
     command(sys.executable, RUNE / "workbench/prepare-engine.py")
     snapshot = inventory()
     packages = metadata(cargo, args.target)
-    version = tomllib.loads(MANIFESTS[0].read_text(encoding="utf-8"))["package"]["version"]
+    version = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["package"]["version"]
     stem = f"VibeShape-Rune-{version}-{TARGETS[args.target][1]}"
     with tempfile.TemporaryDirectory(prefix=".rune-package-", dir=args.output.parent) as temp:
         stage = Path(temp)

@@ -5,9 +5,6 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
-[workspace]
-resolver = "3"
-
 [features]
 default = ["stdio"]
 cad = ["dep:base64", "dep:png", "dep:vibeshape-picture", "dep:vibeshape-derived", "dep:vibeshape-document", "dep:vibeshape-exchange", "dep:vibeshape-workbench"]
@@ -16,6 +13,10 @@ stdio = ["cad", "dep:rmcp", "dep:tokio", "dep:tokio-util", "dep:uuid"]
 [[bin]]
 name = "vibeshape-automation"
 path = "src/main.rs"
+required-features = ["stdio"]
+
+[[test]]
+name = "stdio"
 required-features = ["stdio"]
 
 [dependencies]
@@ -35,10 +36,8 @@ vibeshape-exchange = { path = "../exchange", optional = true }
 vibeshape-projects = { path = "../projects" }
 vibeshape-workbench = { path = "../workbench", optional = true }
 
-[profile.dev]
-debug = 0
-incremental = false
+[dev-dependencies]
+tempfile = "3"
 
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "0.32", features = ["term"] }
-tempfile = "3"

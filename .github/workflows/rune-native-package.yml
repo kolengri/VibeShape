@@ -26,7 +26,7 @@ jobs:
   package:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 240
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +56,7 @@ jobs:
         run: >-
           python apps/rune/packaging/package.py build
           --target ${{ matrix.target }}
-          --jobs 1 --smoke
+          --jobs 2 --smoke
           --target-dir "${{ runner.temp }}/vibeshape-rune-target"
           --output "${{ runner.temp }}/vibeshape-rune-package"
       - name: Record verified artifact metadata
