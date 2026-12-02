@@ -26,7 +26,7 @@ jobs:
           api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
           curl -fsS -H "Authorization: Bearer $TOKEN" "$api" |
             jq -e '.success and (.result.production_branch | type == "string" and length > 0 and . != "rune")'
-          curl -fsS -H "Authorization: Bearer $TOKEN" "$api/deployments?env=preview&per_page=100" |
+          curl -fsS -H "Authorization: Bearer $TOKEN" "$api/deployments?env=preview" |
             jq -er --arg url "$PREVIEW" '[.result[] | select(.url == $url and .environment == "preview"
               and .deployment_trigger.metadata.branch == "rune"
               and .deployment_trigger.metadata.commit_hash == "7f19bff90897c4c7910743aad7b93b8da4af4194")] |
