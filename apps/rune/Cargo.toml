@@ -40,7 +40,8 @@ tempfile = "3"
 ureq = "3"
 url = "2"
 vibeshape-recipes = { path = "recipes", features = ["native-script"] }
-rune = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90", features = ["native-file-dialog"] }
+# The packaged editor accepts Rune's scripted input and capture flags in release builds.
+rune = { git = "https://github.com/anomalyco/rune", rev = "21eaf61c68962a7e9e5f0dc851a8263ed5bfdb90", features = ["native-file-dialog", "tooling"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 vibeshape-automation = { path = "automation", default-features = false, features = ["cad"] }
