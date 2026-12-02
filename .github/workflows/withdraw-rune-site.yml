@@ -1,0 +1,62 @@
+name: Withdraw Rune 0.1.0 from Pages
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency: rune-web-package-refs/heads/main-true
+
+jobs:
+  withdraw:
+    if: github.repository == 'kolengri/VibeShape' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: cloudflare-production
+    timeout-minutes: 10
+    env:
+      PROJECT: vibeshape-greg
+      ACCOUNT: dddb9fcdf9bec709036b951ebb932642
+      PREVIEW: https://a94b0564.vibeshape-greg.pages.dev
+    steps:
+      - name: Identify the Rune preview and guard the production branch
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT"
+          curl -fsS -H "Authorization: Bearer $TOKEN" "$api" |
+            jq -e '.success and (.result.production_branch | type == "string" and length > 0 and . != "rune")'
+          curl -fsS -H "Authorization: Bearer $TOKEN" "$api/deployments?env=preview&per_page=100" |
+            jq -er --arg url "$PREVIEW" '[.result[] | select(.url == $url and .environment == "preview"
+              and .deployment_trigger.metadata.branch == "rune"
+              and .deployment_trigger.metadata.commit_hash == "7f19bff90897c4c7910743aad7b93b8da4af4194")] |
+              select(length == 1) | .[0].id | select(test("^[a-f0-9-]{36}$"))' > "$RUNNER_TEMP/rune-id"
+          # A later Rune edition must not be displaced by a replay of this workflow.
+          served=$(curl -fsS https://rune.vibeshape-greg.pages.dev/)
+          if [[ "$served" != *'/builds/ce09e32b7a8dacbe2bf6f16eb5e3c3a7594f378572b721e21bbf880cf4cb22b9/'* ]]; then
+            test "$(curl -sS -o /dev/null -w '%{redirect_url}' https://rune.vibeshape-greg.pages.dev/)" = https://vibeshape-greg.pages.dev/
+          fi
+          mkdir retired
+          printf '/* https://vibeshape-greg.pages.dev/ 302\n' > retired/_redirects
+          printf '<a href="https://vibeshape-greg.pages.dev/">Open VibeShape</a>\n' > retired/index.html
+      - name: Point the Rune alias at the classic editor
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.ACCOUNT }}
+          wranglerVersion: 4.147.0
+          command: pages deploy retired --project-name=vibeshape-greg --branch=rune
+      - name: Verify the redirect before deleting the retired preview
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          for i in {1..30}; do
+            location=$(curl -sS -o /dev/null -w '%{redirect_url}' "https://rune.vibeshape-greg.pages.dev/?withdraw=$GITHUB_RUN_ID")
+            [[ "$location" == https://vibeshape-greg.pages.dev/ || "$location" == https://vibeshape-greg.pages.dev/\?* ]] && break
+            sleep 3
+          done
+          [[ "$location" == https://vibeshape-greg.pages.dev/ || "$location" == https://vibeshape-greg.pages.dev/\?* ]]
+          id=$(cat "$RUNNER_TEMP/rune-id")
+          curl -fsS -X DELETE -H "Authorization: Bearer $TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/$PROJECT/deployments/$id" | jq -e '.success'

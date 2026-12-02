@@ -17,7 +17,6 @@
   "vars": {
     "PUBLIC_ORIGIN": "https://vibeshape-remote-mcp.greg-ddd.workers.dev",
     "EDITOR_ORIGIN": "https://vibeshape-greg.pages.dev",
-    "RUNE_EDITOR_ORIGIN": "https://rune.vibeshape-greg.pages.dev",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFMwmMa5dCtdT65r",
     "MAX_ACTIVE_SESSIONS": "3",
     "MAX_SESSIONS_PER_DAY": "12",
