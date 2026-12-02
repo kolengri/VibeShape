@@ -62,8 +62,26 @@ jobs:
           version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("apps/rune/Cargo.lock","rb"))["package"] if p["name"]=="wasm-bindgen"))')
           cargo install wasm-bindgen-cli --version "=$version" --locked
           python3 apps/rune/workbench/prepare-engine.py
+      - name: Reserve swap for the Solidcore release build
+        run: |
+          swap_kib=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+          extra_kib=$((16 * 1024 * 1024 - swap_kib))
+          if (( extra_kib > 0 )); then
+            # Leave room for Cargo and Chromium on the hosted runner's root disk.
+            if (( $(df -Pk /var/tmp | awk 'END {print $4}') < extra_kib + 16 * 1024 * 1024 )); then
+              sudo rm -rf /usr/local/lib/android/sdk
+            fi
+            swap_file=$(sudo mktemp /var/tmp/vibeshape-rune-swap.XXXXXXXX)
+            sudo fallocate -l "$((extra_kib * 1024))" "$swap_file"
+            sudo mkswap "$swap_file"
+            sudo swapon "$swap_file"
+          fi
+          free -h
+          df -h /var/tmp "$RUNNER_TEMP"
       - name: Build the static distribution and matching source
         env:
+          CARGO_BUILD_JOBS: "1"
+          RAYON_NUM_THREADS: "1"
           VIBESHAPE_REMOTE_MCP_URL: ${{ vars.VIBESHAPE_REMOTE_MCP_URL }}
         run: apps/rune/build-web.sh
       - name: Exercise the packaged editor and downloads in Chromium
