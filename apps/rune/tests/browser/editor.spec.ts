@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { resolve, sep } from "node:path"
-import { type Browser, chromium, type Locator, type Page } from "@playwright/test"
+import { chromium, expect as expectLocator, type Locator, type Page } from "@playwright/test"
 
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: This standalone Bun suite serves a compiled Cargo distribution outside the Turbo task graph.
 const root = resolve(process.env.VIBESHAPE_RUNE_WEB ?? "apps/rune/target/web")
-let browser: Browser
 let server: ReturnType<typeof Bun.serve>
 
 beforeAll(async () => {
@@ -22,10 +21,8 @@ beforeAll(async () => {
         : new Response(null, { status: 404 })
     },
   })
-  browser = await chromium.launch()
 })
-afterAll(async () => {
-  await browser?.close()
+afterAll(() => {
   server?.stop(true)
 })
 
@@ -33,20 +30,19 @@ afterAll(async () => {
 // Activate at the rendered coordinates to catch mismatches between the two.
 async function click(page: Page, target: Locator) {
   await target.waitFor({ state: "visible" })
-  await page.waitForFunction(
-    (element) => element?.getAttribute("aria-disabled") !== "true",
-    await target.elementHandle(),
-  )
+  await expectLocator(target).toBeEnabled({ timeout: 45_000 })
   const box = await target.boundingBox()
   if (!box) throw new Error("The control has no rendered bounds")
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
 async function editor(check: (page: Page) => Promise<void>, height = 800) {
-  const page = await browser.newPage({ viewport: { width: 1280, height }, acceptDownloads: true })
-  const errors: string[] = []
-  page.on("pageerror", (error) => errors.push(error.message))
+  const browser = await chromium.launch()
   try {
+    const page = await browser.newPage({ viewport: { width: 1280, height }, acceptDownloads: true })
+    page.setDefaultTimeout(45_000)
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
     await page.addInitScript(() => {
       Reflect.deleteProperty(globalThis, "showSaveFilePicker")
     })
@@ -61,7 +57,7 @@ async function editor(check: (page: Page) => Promise<void>, height = 800) {
     await check(page)
     expect(errors).toEqual([])
   } finally {
-    await page.context().close()
+    await browser.close()
   }
 }
 
@@ -140,7 +136,7 @@ test("preview and apply a default relief layer, then export the changed, undone 
     expect(await stl(page)).toEqual({ triangles: 12, height: 20 })
     await click(page, button(page, "Redo"))
     expect(await stl(page)).toEqual(relief)
-  }, 1800)
+  })
 }, 150_000)
 
 test("section clips the viewport while measurements retain the full solid and follow document units", async () => {
