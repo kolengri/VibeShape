@@ -1,0 +1,130 @@
+diff --git a/crates/doc/src/point_cloud.rs b/crates/doc/src/point_cloud.rs
+index 47a81bac..35e3d289 100644
+--- a/crates/doc/src/point_cloud.rs
++++ b/crates/doc/src/point_cloud.rs
+@@ -27,7 +27,7 @@ pub const MAX_FILTERS: usize = 8;
+ /// Properties every cloud has besides its file's: the coordinates in the design.
+ pub const COORDINATES: [&str; 3] = ["x", "y", "z"];
+ /// Length units a point cloud file may be in, and millimetres per unit.
+-pub const UNITS: [(&str, f64); 5] = [("mm", 1.0), ("cm", 10.0), ("m", 1000.0), ("in", 25.4), ("ft", 304.8)];
++pub const UNITS: [(&str, f64); 6] = [("um", 0.001), ("mm", 1.0), ("cm", 10.0), ("m", 1000.0), ("in", 25.4), ("ft", 304.8)];
+ 
+ /// Millimetres per `unit` (one of [`UNITS`], any case).
+ pub fn unit_scale(unit: &str) -> Option<f64> {
+diff --git a/crates/engine/src/cmd/sketch_import.rs b/crates/engine/src/cmd/sketch_import.rs
+index 78b8f23b..9df186c3 100644
+--- a/crates/engine/src/cmd/sketch_import.rs
++++ b/crates/engine/src/cmd/sketch_import.rs
+@@ -289,6 +289,12 @@ type Drawing = (Vec<Geom2>, (Vec2, Vec2), String, Vec<String>);
+ /// (#9641).
+ /// The dots per inch an SVG's pixels are read at: `dpi`, else CSS's 96 (#20240).
+ fn dpi_of(p: &Value, cmd: &str, svg: bool) -> Result<f64> {
++    if svg && let Some(unit) = str_(p, "source_unit") {
++        return match unit {
++            "px" => Ok(solidcraft_io::SVG_DEFAULT_DPI),
++            _ => solidcraft_doc::point_cloud::unit_scale(unit).map(|mm| 25.4 / mm).ok_or_else(|| bad(cmd, "unknown SVG source unit")),
++        };
++    }
+     let Some(v) = p.get("dpi").filter(|v| !v.is_null()) else { return Ok(solidcraft_io::SVG_DEFAULT_DPI) };
+     if !svg {
+         return Err(bad(cmd, "`dpi` is for SVG drawings; a DXF has no pixels"));
+@@ -302,7 +308,15 @@ fn read_drawing(p: &Value, cmd: &str, svg: bool) -> Result<Drawing> {
+     let (geom, warnings) = if svg {
+         solidcraft_io::read_svg_drawing_at(&text, dpi).map(|d| (d.geometry, d.warnings.iter().map(ToString::to_string).collect()))
+     } else {
+-        solidcraft_io::read_dxf(&text).map(|g| (g, Vec::new()))
++        let drawing = match str_(p, "source_unit") {
++            None => solidcraft_io::read_dxf(&text),
++            Some("declared") => solidcraft_io::read_dxf_in(&text, None),
++            Some(unit) => {
++                let mm = solidcraft_doc::point_cloud::unit_scale(unit).ok_or_else(|| bad(cmd, "unknown DXF source unit"))?;
++                solidcraft_io::read_dxf_in(&text, Some(mm))
++            }
++        };
++        drawing.map(|g| (g, Vec::new()))
+     }
+     .map_err(|e| drawing_error(p, svg, e.to_string()))?;
+     let Some(bounds) = bounds_of(&geom) else {
+diff --git a/crates/engine/src/schema/sketch_import.rs b/crates/engine/src/schema/sketch_import.rs
+index 5c8708e9..98ce5956 100644
+--- a/crates/engine/src/schema/sketch_import.rs
++++ b/crates/engine/src/schema/sketch_import.rs
+@@ -40,6 +40,9 @@ fn some<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T
+ #[derive(Debug, Deserialize, JsonSchema)]
+ #[schemars(deny_unknown_fields, transform = source_required)]
+ pub struct InsertDrawingKeys {
++    /// Unit of drawing coordinates. For SVG this sets the size of one unitless pixel.
++    #[serde(default)]
++    pub source_unit: Option<String>,
+     /// The drawing itself, as text. Wins over `path`. At most 64 MiB (`MAX_DRAWING_BYTES`).
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub text: Option<DrawingText>,
+diff --git a/crates/io/src/dxf.rs b/crates/io/src/dxf.rs
+index 8cbade3e..1a768b27 100644
+--- a/crates/io/src/dxf.rs
++++ b/crates/io/src/dxf.rs
+@@ -186,7 +186,7 @@ pub fn read_dxf_file_with_profile(text: &str, profile: DxfReadProfile) -> Result
+     let parsed = ParsedDxf::read(text)?;
+     match profile {
+         DxfReadProfile::Layered => read_layered(parsed),
+-        DxfReadProfile::SketchImport => source_import::read(parsed, text.len()),
++        DxfReadProfile::SketchImport => source_import::read(parsed, text.len(), None),
+     }
+ }
+ 
+@@ -1473,6 +1473,26 @@ pub fn read_dxf(text: &str) -> Result<Vec<Geom2>> {
+     read_dxf_file_with_profile(text, DxfReadProfile::SketchImport)?.sketch_geometry()
+ }
+ 
++/// Import drawing coordinates using an explicit length or a required physical header unit.
++pub fn read_dxf_in(text: &str, millimeters_per_unit: Option<f64>) -> Result<Vec<Geom2>> {
++    let parsed = ParsedDxf::read(text)?;
++    let scale = if let Some(scale) = millimeters_per_unit {
++        if !scale.is_finite() || scale <= 0.0 {
++            return Err(IoError::Invalid("invalid DXF source unit".into()));
++        }
++        scale
++    } else {
++        let missing = || IoError::Invalid("choose a physical source unit for this DXF".into());
++        let header = layered_section_start(&parsed.pairs, "HEADER")?.ok_or_else(missing)?;
++        let header = layered_section_body(&parsed.pairs, header)?;
++        let mut units = header.windows(2).filter(|pair| pair[0].0 == 9 && pair[0].1 == "$INSUNITS");
++        let value = &units.next().ok_or_else(missing)?[1];
++        if value.0 != 70 || units.next().is_some() { return Err(missing()); }
++        value.1.parse::<i32>().ok().filter(|code| *code != 0).and_then(insunits_mm).ok_or_else(missing)?
++    };
++    source_import::read(parsed, text.len(), Some(scale))?.sketch_geometry()
++}
++
+ /// The DXF file's bytes as text for [`read_dxf`] and [`read_dxf_file`]: a binary DXF read into
+ /// its ASCII groups, any other file as text.
+ pub use binary::dxf_text_from_bytes;
+diff --git a/crates/io/src/dxf/source_import.rs b/crates/io/src/dxf/source_import.rs
+index 2c4e75c0..5fa83b44 100644
+--- a/crates/io/src/dxf/source_import.rs
++++ b/crates/io/src/dxf/source_import.rs
+@@ -64,10 +64,10 @@ impl SourceBudget {
+ 
+ /// Parse once into the common owned file, under the explicitly named existing
+ /// sketch-import admission. Strict read_dxf_file admission remains unchanged.
+-pub(super) fn read(parsed: ParsedDxf, input_bytes: usize) -> Result<DxfFile<DxfShape>> {
++pub(super) fn read(parsed: ParsedDxf, input_bytes: usize, source_scale: Option<f64>) -> Result<DxfFile<DxfShape>> {
+     let p = parsed.pairs;
+     let mut budget = SourceBudget::new(p.len(), input_bytes)?;
+-    let k = units_scale(&p);
++    let k = source_scale.unwrap_or_else(|| units_scale(&p));
+     let start = p.iter().position(|(c, v)| *c == 2 && v == "ENTITIES").ok_or_else(|| IoError::Invalid("no ENTITIES section".into()))?;
+     let mut file = DxfFile::for_sketch_import()?;
+     if let Some(bs) = p.iter().position(|(c, v)| *c == 2 && v == "BLOCKS") {
+diff --git a/crates/io/src/lib.rs b/crates/io/src/lib.rs
+index bd7653fb..1d015091 100644
+--- a/crates/io/src/lib.rs
++++ b/crates/io/src/lib.rs
+@@ -160,6 +160,7 @@ pub use dxf::DxfReadProfile;
+ pub use dxf::DxfWriteOptions;
+ pub use dxf::dxf_text_from_bytes;
+ pub use dxf::read_dxf;
++pub use dxf::read_dxf_in;
+ pub use dxf::read_dxf_file;
+ pub use dxf::read_dxf_file_with_profile;
+ pub use dxf::write_dxf;

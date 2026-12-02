@@ -9,6 +9,10 @@ the selected source into the paired project. STEP/STP and BREP create exact soli
 create triangle meshes; they do not acquire BREP faces, edges or solid volume. SVG/DXF planar
 drawings use [planar source import](planar-import.md); editable `.vshape` project files use the visible editor workflow.
 
+For Rune uploads, include the saved `projectId`, revision, format and SHA-256 from the live schema.
+Choose `sourceUnit` for unitless STL, OBJ or ASCII BREP. Omission means millimeters. STEP,
+3MF and F3D use their own unit declarations. Inspect the resulting geometry before Apply.
+
 1. Read the selected source with an authorized file capability, retain its raw bytes and safe leaf
    filename, and reject files above 6 MiB before uploading. An MCP connection does not itself grant
    access to the user's filesystem. Check `model_info` for the current committed revision.

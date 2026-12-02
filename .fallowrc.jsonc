@@ -28,6 +28,12 @@
     "apps/web/src/spikes/topology.ts",
     // Vite emits this classic iframe renderer as an asset; it must never execute in the parent.
     "apps/web/src/features/extensions/ui-panel-runtime.js",
+    // Rust embeds the example and imports the extension bridge through wasm-bindgen.
+    "apps/rune/recipes/fixtures/sphere-family.ts",
+    "apps/rune/extensions/browser/bridge.js",
+    // The Rust distribution loads these two modules from HTML and a module Worker.
+    "apps/rune/web/start.js",
+    "apps/rune/web/cad-worker.js",
     "apps/slicer-bridge/src/index.ts",
     "apps/mcp-server/src/index.ts",
     "apps/jev-agent/src/index.ts",
@@ -65,7 +71,9 @@
     // Exact source-built SolveSpace outputs are verified by SHA-256 before analysis and bundling.
     "packages/sketch-solver/runtime/**",
     // Vite resolves secondary HTML entry scripts; their TypeScript files are explicit entries above.
-    "apps/web/spikes/*.html"
+    "apps/web/spikes/*.html",
+    // The pinned recipe sandbox is a separate Bun project with its own Fallow entry graph.
+    "apps/rune/recipes/browser/**"
   ],
   "duplicates": {
     // Pair-only similarity is often incidental. Gate widespread copy-paste.

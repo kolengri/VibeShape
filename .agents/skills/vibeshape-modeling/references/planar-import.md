@@ -9,6 +9,13 @@ selected SVG/DXF source bytes into the paired project. The result is an ordinary
 with exact supported curves and captured source provenance. Import creates no Part. Native
 STEP/STP/BREP/STL/3MF files use [native source import](native-import.md).
 
+On Rune, upload at most 4 MiB with the saved `projectId`, revision and SHA-256. An explicit
+plane creates a new editable sketch even when another sketch is active. Without a plane the
+active sketch receives the curves, or a new XY sketch is created. Omit units for file-defined
+dimensions. The SVG unit sets the size of unitless coordinates; a declared physical viewport
+keeps its size. A DXF physical unit overrides its header. Inspect the source digest, plane and
+curve count before approving publication.
+
 1. Read the authorized source with a file capability and retain raw bytes and a safe leaf filename.
    Reject files above 6 MiB before uploading. An MCP connection grants no filesystem access.
    Read `model_info` for the exact committed revision.

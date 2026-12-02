@@ -39,8 +39,11 @@ import { toolInputDefaultFixtures } from "../../../packages/automation-api/src/t
 import { nativeImportInspection } from "../../../tests/support/native-import-inspection"
 import type { RemoteEnv } from "./environment"
 import worker from "./index"
+import { runeWorkSchema } from "./rune-catalog"
 
 const bindings = env as RemoteEnv
+const legacyOrigin = "https://editor.example"
+const runeOrigin = "https://rune.editor.example"
 let address = 0
 let ip = ""
 const sockets: WebSocket[] = []
@@ -68,17 +71,17 @@ function nextMessage(socket: WebSocket) {
     )
   })
 }
-async function pair() {
-  challenge()
+async function pair(transitionReceiptAck = false, runeCatalog = false, origin = legacyOrigin) {
+  challenge({ success: true, hostname: new URL(origin).hostname, action: "vibeshape-pair" })
   const response = await call("/browser/pair", {
     method: "POST",
-    headers: { Origin: "https://editor.example", "Content-Type": "application/json" },
+    headers: { Origin: origin, "Content-Type": "application/json" },
     body: JSON.stringify({ protocolVersion: 1, turnstileToken: "verified-test-challenge" }),
   })
   expect(response.status).toBe(200)
   const credential = remotePairResponseSchema.parse(await response.json())
   const upgrade = await call(`/browser/socket/${credential.sessionId}`, {
-    headers: { Origin: "https://editor.example", Upgrade: "websocket" },
+    headers: { Origin: origin, Upgrade: "websocket" },
   })
   expect(upgrade.status).toBe(101)
   const socket = upgrade.webSocket
@@ -86,7 +89,14 @@ async function pair() {
   socket.accept()
   sockets.push(socket)
   const paired = nextMessage(socket)
-  socket.send(JSON.stringify({ type: "authenticate", token: credential.browserToken }))
+  socket.send(
+    JSON.stringify({
+      type: "authenticate",
+      token: credential.browserToken,
+      ...(transitionReceiptAck ? { transitionReceiptAck: true } : {}),
+      ...(runeCatalog ? { runeCatalog: true } : {}),
+    }),
+  )
   expect((await paired).type).toBe("paired")
   return { credential, socket }
 }
@@ -541,6 +551,65 @@ function previewOptions(
 }
 
 describe("remote MCP in workerd", () => {
+  it("offers transition result confirmation only when requested by the browser", async () => {
+    const headers = { Origin: "https://editor.example" }
+    const legacy = await call("/browser/config", { headers })
+    const optedIn = await call("/browser/config?transitionReceiptAck=1", { headers })
+    expect(await legacy.json()).toEqual({ siteKey: expect.any(String) })
+    expect(await optedIn.json()).toEqual({
+      siteKey: expect.any(String),
+      transitionReceiptAck: true,
+    })
+  })
+
+  it.each([
+    { capability: true, name: "create_project" },
+    { capability: true, name: "open_project" },
+    { capability: false, name: "create_project" },
+  ] as const)(
+    "confirms a successful $name before terminal revocation (opt in=$capability)",
+    async ({ capability, name }) => {
+      const tab = await pair(capability)
+      const authenticated = await authorizeTab(tab)
+      const expectedProjectId = "0195b5ac-b280-7a2c-8c33-000000000001"
+      const projectId = "0195b5ac-b280-7a2c-8c33-000000000002"
+      const value = { projectId, name: "Approved project", revision: 1 }
+      const work = nextMessage(tab.socket)
+      const pending = mcp(authenticated.token, 1, "tools/call", {
+        name,
+        arguments: {
+          expectedProjectId,
+          expectedRevision: 4,
+          ...(name === "create_project" ? { name: value.name } : { projectId }),
+        },
+      })
+      const operation = await work
+      if (operation.type !== "work") throw new Error("Expected paired project work.")
+      const confirmed = capability ? nextMessage(tab.socket) : null
+      tab.socket.send(
+        JSON.stringify({
+          type: "result",
+          protocolVersion: 1,
+          requestId: operation.requestId,
+          tool: name,
+          result: { ok: true, value },
+        }),
+      )
+      const response = await pending
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        result: { structuredContent: { result: { ok: true, value } } },
+      })
+      if (confirmed)
+        expect(await confirmed).toEqual({
+          type: "result_confirmed",
+          requestId: operation.requestId,
+        })
+      const next = await mcp(authenticated.token, 2, "ping")
+      expect(next.status).toBe(capability ? 401 : 200)
+    },
+  )
+
   it.each(["document", "base", "direction", "command"] as const)(
     "revokes a well-shaped forged history %s result",
     async (forged) => {
@@ -1199,74 +1268,78 @@ describe("remote MCP in workerd", () => {
     },
   )
 
-  it("rejects a successful draft result when the session expires during result persistence", async () => {
-    const tab = await pair()
-    const authenticated = await authorizeTab(tab)
-    const stub = bindings.TAB_SESSIONS.getByName(tab.credential.sessionId)
-    const grant = { sessionId: tab.credential.sessionId, clientId: authenticated.clientId }
-    const work = nextMessage(tab.socket)
-    const response = mcp(authenticated.token, 1, "tools/call", {
-      name: "create_draft",
-      arguments: { baseRevision: 0 },
-    })
-    const operation = await work
-    if (operation.type !== "work") throw new Error("Expected browser work")
-    let restoreSave = () => {}
-    try {
-      await runInDurableObject(stub, (_instance, state) => {
-        const put = state.storage.put
-        const save = vi.spyOn(state.storage, "put").mockImplementationOnce(async (...args) => {
-          expect(args[0]).toBe("session")
-          expect(args[1]).toMatchObject({ revoked: false, active: null, activeKey: null })
-          const expiresAt = Date.now() + 25
-          // Keep the live metadata and persisted deadline identical while delaying save completion.
-          Object.assign(args[1] ?? {}, { expiresAt })
-          expect(Date.now()).toBeLessThan(expiresAt)
-          await Reflect.apply(put, state.storage, args)
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          expect(Date.now()).toBeGreaterThanOrEqual(expiresAt)
-        })
-        restoreSave = () => save.mockRestore()
+  it.each(["expired", "failed write"] as const)(
+    "returns an uncertain outcome when receipt persistence ends with %s",
+    async (failure) => {
+      const tab = await pair()
+      const authenticated = await authorizeTab(tab)
+      const stub = bindings.TAB_SESSIONS.getByName(tab.credential.sessionId)
+      const grant = { sessionId: tab.credential.sessionId, clientId: authenticated.clientId }
+      const work = nextMessage(tab.socket)
+      const response = mcp(authenticated.token, 1, "tools/call", {
+        name: "create_draft",
+        arguments: { baseRevision: 0 },
       })
-      const revoked = nextMessage(tab.socket)
-      tab.socket.send(
-        JSON.stringify({
-          type: "result",
-          protocolVersion: 1,
-          requestId: operation.requestId,
-          tool: "create_draft",
-          result: {
-            ok: true,
-            value: {
-              schemaVersion: 1,
-              draftId: "0195b5ac-b280-7a2c-8c33-000000000002",
-              documentId: "0195b5ac-b280-7a2c-8c33-000000000001",
-              baseRevision: 0,
-              revision: 0,
-              commandCount: 0,
-              expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      const operation = await work
+      if (operation.type !== "work") throw new Error("Expected browser work")
+      let restoreSave = () => {}
+      try {
+        await runInDurableObject(stub, (_instance, state) => {
+          const put = state.storage.put
+          const save = vi.spyOn(state.storage, "put").mockImplementationOnce(async (...args) => {
+            expect(args[0]).toBe("session")
+            expect(args[1]).toMatchObject({ revoked: false, active: null, activeKey: null })
+            if (failure === "failed write") throw new Error("Unable to persist the receipt.")
+            const expiresAt = Date.now() + 25
+            // Keep the live metadata and persisted deadline identical while delaying save completion.
+            Object.assign(args[1] ?? {}, { expiresAt })
+            expect(Date.now()).toBeLessThan(expiresAt)
+            await Reflect.apply(put, state.storage, args)
+            await new Promise((resolve) => setTimeout(resolve, 50))
+            expect(Date.now()).toBeGreaterThanOrEqual(expiresAt)
+          })
+          restoreSave = () => save.mockRestore()
+        })
+        const revoked = nextMessage(tab.socket)
+        tab.socket.send(
+          JSON.stringify({
+            type: "result",
+            protocolVersion: 1,
+            requestId: operation.requestId,
+            tool: "create_draft",
+            result: {
+              ok: true,
+              value: {
+                schemaVersion: 1,
+                draftId: "0195b5ac-b280-7a2c-8c33-000000000002",
+                documentId: "0195b5ac-b280-7a2c-8c33-000000000001",
+                baseRevision: 0,
+                revision: 0,
+                commandCount: 0,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              },
             },
+          }),
+        )
+        expect(await (await response).json()).toMatchObject({
+          result: {
+            structuredContent: { result: { ok: false, diagnostic: { code: "outcome-unknown" } } },
           },
-        }),
-      )
-      expect(await (await response).json()).toMatchObject({
-        result: {
-          structuredContent: { result: { ok: false, diagnostic: { code: "outcome-unknown" } } },
-        },
-      })
-      expect((await revoked).type).toBe("revoked")
-      expect(await stub.isAuthorized(grant)).toBe(false)
-      await runInDurableObject(stub, async (_instance, state) => {
-        expect(await state.storage.get("session")).toMatchObject({
-          revoked: true,
-          active: null,
-          activeKey: null,
         })
-      })
-    } finally {
-      restoreSave()
-    }
-  })
+        expect((await revoked).type).toBe("revoked")
+        expect(await stub.isAuthorized(grant)).toBe(false)
+        await runInDurableObject(stub, async (_instance, state) => {
+          expect(await state.storage.get("session")).toMatchObject({
+            revoked: true,
+            active: null,
+            activeKey: null,
+          })
+        })
+      } finally {
+        restoreSave()
+      }
+    },
+  )
 
   it("relays a maximum binary chunk and revokes a mismatched export offset without widening message limits", async () => {
     const tab = await pair()
@@ -1647,6 +1720,93 @@ describe("remote MCP in workerd", () => {
     })
     expect(rejected.status).toBe(403)
     expect(await listDurableObjectIds(bindings.TAB_SESSIONS)).toHaveLength(allocatedBefore)
+  })
+
+  it("returns exact CORS headers only for configured browser origins", async () => {
+    for (const origin of [legacyOrigin, runeOrigin]) {
+      const preflight = await call("/browser/pair", {
+        method: "OPTIONS",
+        headers: { Origin: origin },
+      })
+      expect(preflight.status).toBe(204)
+      expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(origin)
+      expect(preflight.headers.get("Vary")).toBe("Origin")
+    }
+    for (const origin of [
+      "https://1234.editor.example",
+      "https://sub.rune.editor.example",
+      `${runeOrigin}:8443`,
+      "null",
+    ]) {
+      const response = await call("/browser/config", { headers: { Origin: origin } })
+      expect(response.status).toBe(403)
+      expect(response.headers.has("Access-Control-Allow-Origin")).toBe(false)
+    }
+    const disabled = { ...bindings, RUNE_EDITOR_ORIGIN: undefined }
+    expect(
+      (await call("/browser/config", { headers: { Origin: runeOrigin } }, disabled)).status,
+    ).toBe(403)
+    expect(
+      (await call("/browser/config", { headers: { Origin: legacyOrigin } }, disabled)).status,
+    ).toBe(200)
+    expect(
+      (
+        await call(
+          "/browser/config",
+          { headers: { Origin: runeOrigin } },
+          { ...bindings, RUNE_EDITOR_ORIGIN: "https://*.editor.example" },
+        )
+      ).status,
+    ).toBe(503)
+    expect(
+      (await call("/authorize", { method: "POST", headers: { Origin: runeOrigin } })).status,
+    ).toBe(403)
+  })
+
+  it.each([
+    [runeOrigin, "editor.example", "vibeshape-pair"],
+    [legacyOrigin, "rune.editor.example", "vibeshape-pair"],
+    [runeOrigin, "rune.editor.example", "other-action"],
+  ])(
+    "requires the initiating hostname and pairing action (%s, %s, %s)",
+    async (origin, hostname, action) => {
+      const before = await listDurableObjectIds(bindings.TAB_SESSIONS)
+      challenge({ success: true, hostname, action })
+      const response = await call("/browser/pair", {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ protocolVersion: 1, turnstileToken: "test-challenge" }),
+      })
+      expect(response.status).toBe(403)
+      expect(await response.json()).toEqual({ error: "invalid_challenge" })
+      expect(await listDurableObjectIds(bindings.TAB_SESSIONS)).toEqual(before)
+    },
+  )
+
+  it.each([
+    [runeOrigin, legacyOrigin],
+    [legacyOrigin, runeOrigin],
+  ])("keeps a session on its issuing editor after hibernation (%s)", async (owner, other) => {
+    const { credential } = await pair(false, owner === runeOrigin, owner)
+    const stub = bindings.TAB_SESSIONS.getByName(credential.sessionId)
+    if (owner === legacyOrigin) {
+      // Simulate a pre-rollout active record, whose only possible issuer was the original site.
+      await runInDurableObject(stub, async (_instance, state) => {
+        await state.storage.delete("editorOrigin")
+      })
+    }
+    await evictDurableObject(stub)
+    const upgrade = await call(`/browser/socket/${credential.sessionId}`, {
+      headers: { Origin: other, Upgrade: "websocket" },
+    })
+    expect(upgrade.status).toBe(403)
+    const revoke = (origin: string) =>
+      call(`/browser/revoke/${credential.sessionId}`, {
+        method: "POST",
+        headers: { Origin: origin, Authorization: `Bearer ${credential.browserToken}` },
+      })
+    expect((await revoke(other)).status).toBe(401)
+    expect((await revoke(owner)).status).toBe(204)
   })
 
   it("rejects unauthenticated MCP and invalid DCR before writing OAuth state", async () => {
@@ -2080,3 +2240,108 @@ it.each(["project", "revision", "settings"] as const)(
     expect((await revoked).type).toBe("revoked")
   },
 )
+
+function nextRuneWork(socket: WebSocket) {
+  return new Promise<ReturnType<typeof runeWorkSchema.parse>>((resolve, reject) => {
+    socket.addEventListener(
+      "message",
+      (event) => {
+        const parsed = runeWorkSchema.safeParse(JSON.parse(String(event.data)))
+        if (parsed.success) resolve(parsed.data)
+        else reject(parsed.error)
+      },
+      { once: true },
+    )
+  })
+}
+
+it("discovers the paired Rune catalog in pages and forwards native calls only once", async () => {
+  const config = await call("/browser/config?runeCatalog=1", {
+    headers: { Origin: runeOrigin },
+  })
+  expect(await config.json()).toMatchObject({ runeCatalog: true })
+  const tab = await pair(true, true, runeOrigin)
+  const { token } = await authorizeTab(tab)
+  async function exchange(
+    id: number,
+    method: string,
+    params: Record<string, unknown>,
+    value: unknown,
+  ) {
+    const incoming = nextRuneWork(tab.socket)
+    const result = mcp(token, id, method, params)
+    const frame = await incoming
+    tab.socket.send(
+      JSON.stringify({
+        type: "rune_result",
+        requestId: frame.requestId,
+        result: { ok: true, value },
+      }),
+    )
+    return { request: frame.request, reply: await (await result).json() }
+  }
+  const tool = {
+    name: "model_info",
+    description: "Inspect the current Rune model.",
+    inputSchema: { type: "object", properties: { projectId: { type: "integer" } } },
+    readOnly: true,
+  }
+  const first = await exchange(301, "tools/list", {}, { tools: [tool], nextOffset: 1 })
+  expect(first.request).toEqual({ kind: "catalog", offset: 0, limit: 24 })
+  expect(first.reply).toMatchObject({
+    result: {
+      tools: [
+        { name: "read_agent_skill" },
+        { name: "model_info", inputSchema: tool.inputSchema, annotations: { readOnlyHint: true } },
+      ],
+      nextCursor: "rune:1",
+    },
+  })
+  const last = await exchange(
+    302,
+    "tools/list",
+    { cursor: "rune:1" },
+    { tools: [], nextOffset: null },
+  )
+  expect(last.request).toEqual({ kind: "catalog", offset: 1, limit: 24 })
+  expect(last.reply).toMatchObject({ result: { tools: [] } })
+  const args = { name: "model_info", arguments: { projectId: 431 } }
+  const read = await exchange(303, "tools/call", args, { projectId: 431, revision: 8 })
+  expect(read.request).toEqual({
+    kind: "call",
+    operation: { tool: "model_info", input: { projectId: 431 } },
+  })
+  expect(read.reply).toMatchObject({
+    result: { structuredContent: { result: { ok: true, value: { projectId: 431, revision: 8 } } } },
+  })
+  const duplicate = await mcp(token, 303, "tools/call", args)
+  expect(await duplicate.json()).toMatchObject({
+    result: {
+      isError: true,
+      structuredContent: {
+        result: { ok: false, diagnostic: { code: "request-already-dispatched" } },
+      },
+    },
+  })
+  const wholeFile = await mcp(token, 304, "tools/call", { name: "export_model", arguments: {} })
+  expect(await wholeFile.json()).toMatchObject({ result: { isError: true } })
+})
+
+it("revokes a Rune grant on an invalid browser catalog continuation", async () => {
+  const tab = await pair(false, true)
+  const { token } = await authorizeTab(tab)
+  const incoming = nextRuneWork(tab.socket)
+  const request = mcp(token, 401, "tools/list")
+  const frame = await incoming
+  const revoked = nextMessage(tab.socket)
+  tab.socket.send(
+    JSON.stringify({
+      type: "rune_result",
+      requestId: frame.requestId,
+      result: { ok: true, value: { tools: [], nextOffset: 90 } },
+    }),
+  )
+  expect((await revoked).type).toBe("revoked")
+  expect(await (await request).json()).toMatchObject({ error: { code: expect.any(Number) } })
+  expect((await mcp(token, 402, "tools/list")).status).toBe(401)
+})

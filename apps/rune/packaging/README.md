@@ -1,0 +1,106 @@
+# Rune desktop packages
+
+The native package includes the VibeShape Rune app and the
+`vibeshape-automation` executable. It uses VibeShape's original icon. The
+distributable files have a separate product name and bundle ID so they can be
+installed alongside the Electron desktop app.
+
+## Build
+
+Use Python 3.11+, Git, Rust 1.99.0, the Bun version pinned in
+`apps/rune/recipes/browser/package.json`, and the native build tools for the target.
+Bun builds the embedded recipe sandbox. The installed app runs that sandbox
+without requiring a separate Bun installation.
+On macOS, install the Xcode command line tools. On Windows, install the Visual
+Studio C++ build tools and Windows SDK. On macOS use the matching target for
+an Apple Silicon or Intel build. Run Windows packaging on an x64 Windows host.
+
+| Target | Installer |
+| --- | --- |
+| `aarch64-apple-darwin` | Apple Silicon DMG |
+| `x86_64-apple-darwin` | Intel Mac DMG |
+| `x86_64-pc-windows-msvc` | Windows x64 portable ZIP |
+
+```sh
+rustup toolchain install 1.99.0 --profile minimal
+rustup target add aarch64-apple-darwin --toolchain 1.99.0
+python3 apps/rune/packaging/package.py build --target aarch64-apple-darwin --output artifacts/rune-native-arm64 --smoke
+```
+
+In PowerShell use `python` and the Windows target. Use a new output directory.
+One locked Cargo build compiles the editor and automation executable together,
+sharing the CAD kernel in `apps/rune/target`. Use
+`--target-dir` to point at another existing build cache. Coordinate heavy
+builds sharing that target and keep the native source inputs stable during the
+build. The default profile is `release`. Use `--profile dev` for local work.
+
+The script verifies the prepared SolidCraft source and targets, creates the
+installer in a staging directory, reopens it, verifies its contents, and
+atomically publishes the output directory locally. With `--smoke`, the packaged
+editor creates a box in an isolated project, renders a 1280 × 800 frame and
+reports the expected 48,000 mm³ volume. The packaged automation executable
+lists projects in an empty store and starts `--paired` against a scripted
+local editor endpoint. The
+smoke verifies authenticated attachment, MCP initialization and tool discovery,
+and clean detach over a Unix socket on macOS and loopback TCP on Windows.
+
+The **Rune native package** workflow builds the head commit of qualifying
+pull requests. After verification, each native job uploads its installer,
+matching source archive, checksums and receipt as one artifact for seven days.
+Download from the PR run summary or use `gh run download RUN_ID --pattern 'rune-native-*'`.
+Artifact names include the target and run attempt, so artifacts from reruns
+remain identifiable. These workflow artifacts are independent of GitHub Releases.
+
+## Install
+
+On macOS, open the DMG and drag **VibeShape Rune.app** into Applications.
+For a local build at a logged-in Mac, pass `--finder-layout` to use the
+project's branded installer background and Finder layout. This option needs
+permission for Terminal to control Finder. The app is ad hoc signed for local
+use.
+Release packaging strips debug and local symbols from the macOS bundle copies
+before signing. The receipt records the input hashes and packaged sizes and
+hashes. The Cargo build products stay intact.
+
+On Windows, extract the **entire** ZIP to a writable local folder and open
+**VibeShape.exe**. Keep `vibeshape-automation.exe` beside it for the trusted
+assistant. The local ZIP is unsigned.
+
+## Rune updates
+
+Native release packages include a Rune channel marker. The app checks the
+public `kolengri/VibeShape` GitHub release list in the background on startup.
+It checks again after 24 hours, or after two hours following a failed check.
+Each check reads up to 100 release entries and 4 MiB of metadata with an
+eight-second request budget.
+Source launches and isolated project profiles skip automatic checking.
+**Settings → About → Check for updates** starts a manual check for the current
+platform. **Download installer** opens a native Save dialog with the release
+filename. Choose an unused filename. The app streams the installer to a temporary
+file in that folder, verifies its exact byte count and SHA-256, then publishes
+it at the selected path with exclusive creation. If the path is already occupied
+or another writer claims it during the transfer, **Choose another name** reopens
+Save in the same folder. The existing file is preserved.
+The transfer accepts installers up to 4 GiB, has a ten-minute budget and
+follows at most one HTTPS redirect to GitHub's release asset host.
+Cancel the download or dismiss About to discard an in-progress transfer.
+**Show downloaded file** reveals the verified installer in Finder or Explorer.
+Release notes open in the browser. Installation is manual.
+
+Publish stable Rune versions under `rune-vMAJOR.MINOR.PATCH` with the exact
+installer name generated by `package.py` for each verified target. The updater
+requires the matching release asset to be uploaded with its GitHub SHA-256
+digest and size. The installer receipt records `release_tag` and `installer`
+for the release handoff. The legacy desktop release channel uses `desktop-v`.
+
+## Source and notices
+
+Keep the companion source archive, `SHA256SUMS`, and `desktop-build.json`
+with the installer. The archive includes the exact VibeShape desktop build
+inputs, the shared Cargo lockfile, notices and pinned engine preparation scripts.
+The in-app bundle resources on macOS and the extracted ZIP on Windows both
+include `Notices/SOURCE.md` and the dependency inventory. The source
+instructions describe rebuilding with locked dependency sources fetched
+from their pinned upstreams and mirroring them locally with Cargo. They also
+identify the Bun, WebKit/JavaScriptCore and QuickJS sources for rebuilding
+the embedded recipe runtime.

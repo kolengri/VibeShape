@@ -10,6 +10,7 @@ export default defineConfig({
         bindings: {
           PUBLIC_ORIGIN: "https://mcp.example",
           EDITOR_ORIGIN: "https://editor.example",
+          RUNE_EDITOR_ORIGIN: "https://rune.editor.example",
           TURNSTILE_SITE_KEY: "test-site-key",
           TURNSTILE_SECRET_KEY: "test-secret-key",
         },

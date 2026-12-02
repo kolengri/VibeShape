@@ -1,0 +1,32 @@
+[package]
+name = "vibeshape-workbench"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[workspace]
+resolver = "3"
+exclude = ["vendor/solidcraft"]
+
+[dependencies]
+base64 = "0.22"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+zip = { version = "9", default-features = false }
+vibeshape-document = { path = "../document" }
+vibeshape-exchange = { path = "../exchange" }
+vibeshape-recipes = { path = "../recipes" }
+vibeshape-texture = { path = "../texture" }
+solidcraft-engine = { path = "vendor/solidcraft/crates/engine", default-features = false }
+solidcraft-viewport = { path = "vendor/solidcraft/crates/viewport" }
+solidcore-ops = { path = "vendor/solidcraft/solidcore/crates/solidcore-ops" }
+solidcore-record = { path = "vendor/solidcraft/solidcore/crates/solidcore-record" }
+solidcore-tess = { path = "vendor/solidcraft/solidcore/crates/solidcore-tess" }
+
+[profile.dev]
+debug = 0
+incremental = false
+strip = "none"

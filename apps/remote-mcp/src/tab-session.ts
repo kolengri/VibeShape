@@ -50,6 +50,12 @@ import { surfaceTextureResultContextMatches } from "@vibeshape/automation-api/su
 import { z } from "zod"
 import type { RemoteEnv } from "./environment"
 import { digest, failure } from "./request-security"
+import {
+  type RuneRequest,
+  runeRequestSchema,
+  runeResultMessageSchema,
+  validatedRuneResult,
+} from "./rune-catalog"
 
 const metadataSchema = z
   .object({
@@ -68,9 +74,12 @@ const metadataSchema = z
   })
   .strict()
 type Metadata = z.infer<typeof metadataSchema>
+type Work =
+  | { edition: "legacy"; operation: LocalOperation }
+  | { edition: "rune"; request: RuneRequest }
 type Pending = {
   id: string
-  operation: LocalOperation
+  work: Work
   resolve: (result: unknown) => void
 }
 type Consent = {
@@ -79,8 +88,23 @@ type Consent = {
   resolve: (approved: boolean) => void
   timer: ReturnType<typeof setTimeout>
 }
-const attachmentSchema = z.object({ authenticated: z.boolean() }).strict()
+const attachmentSchema = z
+  .object({
+    authenticated: z.boolean(),
+    transitionReceiptAck: z.literal(true).optional(),
+    runeCatalog: z.literal(true).optional(),
+  })
+  .strict()
 type BrowserMessage = z.infer<typeof remoteBrowserMessageSchema>
+
+function decodeMessage(data: string | ArrayBuffer, rune: boolean) {
+  if (typeof data !== "string" || new TextEncoder().encode(data).length > REMOTE_MESSAGE_MAX_BYTES)
+    throw new Error("Invalid browser message.")
+  const raw: unknown = JSON.parse(data)
+  return rune
+    ? remoteBrowserMessageSchema.or(runeResultMessageSchema).parse(raw)
+    : remoteBrowserMessageSchema.parse(raw)
+}
 
 function authoredResultContextMatches(
   operation: LocalOperation,
@@ -139,6 +163,7 @@ export class TabSession extends DurableObject<RemoteEnv> {
   // fallow-ignore-next-line unused-class-member -- Called through Cloudflare Durable Object RPC.
   async initialize(
     input: Omit<Metadata, "clientId" | "revoked" | "active" | "activeKey" | "seen" | "window">,
+    editorOrigin = this.env.EDITOR_ORIGIN,
   ) {
     if (this.metadata) throw new Error("A tab session cannot be reinitialized.")
     this.metadata = metadataSchema.parse({
@@ -150,7 +175,8 @@ export class TabSession extends DurableObject<RemoteEnv> {
       seen: [],
       window: { minute: Math.floor(Date.now() / 60_000), operations: 0 },
     })
-    await this.save()
+    // Keep the existing session record readable by the preceding Worker version.
+    await this.ctx.storage.put({ session: this.metadata, editorOrigin })
     await this.ctx.storage.setAlarm(input.expiresAt)
   }
   private save() {
@@ -158,6 +184,11 @@ export class TabSession extends DurableObject<RemoteEnv> {
   }
   private live() {
     return this.metadata !== null && !this.metadata.revoked && this.metadata.expiresAt > Date.now()
+  }
+  private async matchesEditor(origin: string | null) {
+    const pairedOrigin = await this.ctx.storage.get<string>("editorOrigin")
+    // Existing sessions were admitted exclusively by the original editor.
+    return origin === (pairedOrigin ?? this.env.EDITOR_ORIGIN)
   }
   private browser() {
     return this.ctx
@@ -180,6 +211,8 @@ export class TabSession extends DurableObject<RemoteEnv> {
   // fallow-ignore-next-line unused-class-member -- Cloudflare dispatches the browser WebSocket upgrade.
   async fetch(request: Request) {
     if (!this.live()) return failure(410, "session_expired")
+    if (!(await this.matchesEditor(request.headers.get("Origin"))))
+      return failure(403, "untrusted_editor_origin")
     if (request.headers.get("Upgrade") !== "websocket") return failure(400, "websocket_required")
     if (this.ctx.getWebSockets().length >= 2 || this.browser())
       return failure(409, "browser_already_connected")
@@ -216,25 +249,52 @@ export class TabSession extends DurableObject<RemoteEnv> {
     })
   }
 
-  async isAuthorized(input: RemoteGrant) {
-    const grant = remoteGrantSchema.parse(input)
-    return (
-      this.live() &&
-      this.metadata?.id === grant.sessionId &&
-      this.metadata.clientId === grant.clientId &&
-      !!this.browser()
-    )
+  isAuthorized(input: RemoteGrant) {
+    return this.edition(input) !== null
   }
 
-  // fallow-ignore-next-line unused-class-member -- Called through Cloudflare Durable Object RPC.
+  edition(input: RemoteGrant) {
+    const grant = remoteGrantSchema.parse(input)
+    if (
+      !this.live() ||
+      this.metadata?.id !== grant.sessionId ||
+      this.metadata.clientId !== grant.clientId
+    )
+      return null
+    const socket = this.browser()
+    if (!socket) return null
+    return attachmentSchema.parse(socket.deserializeAttachment()).runeCatalog ? "rune" : "legacy"
+  }
+
+  // fallow-ignore-next-line unused-class-member -- mcpRequest calls this method through a Durable Object RPC stub.
   async invoke(input: RemoteGrant, requestKey: string, operationInput: unknown) {
-    const operation = remoteOperationSchema.parse(operationInput)
+    return this.dispatch(input, requestKey, {
+      edition: "legacy",
+      operation: remoteOperationSchema.parse(operationInput),
+    })
+  }
+
+  // fallow-ignore-next-line unused-class-member -- Rune discovery and calls use this Durable Object RPC.
+  async invokeRune(input: RemoteGrant, requestKey: string, request: RuneRequest) {
+    return this.dispatch(input, requestKey, {
+      edition: "rune",
+      request: runeRequestSchema.parse(request),
+    })
+  }
+
+  private async dispatch(input: RemoteGrant, requestKey: string, work: Work) {
     z.string().length(64).parse(requestKey)
-    if (!(await this.isAuthorized(input)) || !this.metadata)
+    if (this.edition(input) !== work.edition || !this.metadata)
       return localFailure("session-revoked", "The paired browser session is unavailable.")
     const budgetError = this.operationBudget(this.metadata, requestKey)
     if (budgetError) return budgetError
     const id = crypto.randomUUID()
+    const frame =
+      work.edition === "rune"
+        ? { type: "rune_work", requestId: id, request: work.request }
+        : { type: "work", requestId: id, operation: work.operation }
+    if (new TextEncoder().encode(JSON.stringify(frame)).byteLength > REMOTE_MESSAGE_MAX_BYTES)
+      return localFailure("request-too-large", "The operation exceeds the remote message budget.")
     this.metadata.seen.push(requestKey)
     this.metadata.window.operations += 1
     this.metadata.active = id
@@ -245,13 +305,13 @@ export class TabSession extends DurableObject<RemoteEnv> {
       return localFailure("session-revoked", "The browser session closed.")
     }
     const result = new Promise<unknown>((resolve) => {
-      this.pending = { id, operation, resolve }
+      this.pending = { id, work, resolve }
     })
-    if (!this.send({ type: "work", requestId: id, operation })) await this.revoke()
+    if (!this.send(frame)) await this.revoke()
     return result
   }
   private operationBudget(metadata: Metadata, requestKey: string) {
-    if (metadata.active)
+    if (metadata.active || this.pending)
       return localFailure("session-busy", "Another browser operation is in progress.", true)
     if (metadata.seen.includes(requestKey))
       return localFailure(
@@ -284,8 +344,13 @@ export class TabSession extends DurableObject<RemoteEnv> {
     return true
   }
   // fallow-ignore-next-line unused-class-member -- Called through Cloudflare Durable Object RPC.
-  async revokeBrowser(token: string) {
-    if (!this.metadata || (await digest(token)) !== this.metadata.tokenHash) return false
+  async revokeBrowser(token: string, origin: string | null = this.env.EDITOR_ORIGIN) {
+    if (
+      !this.metadata ||
+      !(await this.matchesEditor(origin)) ||
+      (await digest(token)) !== this.metadata.tokenHash
+    )
+      return false
     await this.revoke()
     return true
   }
@@ -327,25 +392,20 @@ export class TabSession extends DurableObject<RemoteEnv> {
       return
     }
     const attachment = attachmentSchema.parse(socket.deserializeAttachment())
-    let message: BrowserMessage
     try {
-      if (
-        typeof data !== "string" ||
-        new TextEncoder().encode(data).length > REMOTE_MESSAGE_MAX_BYTES
+      const message = decodeMessage(
+        data,
+        attachment.authenticated && attachment.runeCatalog === true,
       )
-        throw new Error("Invalid browser message.")
-      message = remoteBrowserMessageSchema.parse(JSON.parse(data))
+      if (message.type === "rune_result") return await this.resolveRune(message)
+      if (!attachment.authenticated) return await this.authenticate(socket, message)
+      if (message.type === "consent") return await this.resolveConsent(message)
+      if (message.type === "result") return await this.resolveResult(message)
+      return await this.revoke()
     } catch {
       if (attachment.authenticated) await this.revoke()
       else socket.close(1008, "Invalid message.")
-      return
     }
-    if (!attachment.authenticated) {
-      return this.authenticate(socket, message)
-    }
-    if (message.type === "consent") return this.resolveConsent(message)
-    if (message.type === "result") return this.resolveResult(message)
-    return this.revoke()
   }
   private async authenticate(socket: WebSocket, message: BrowserMessage) {
     if (
@@ -360,7 +420,11 @@ export class TabSession extends DurableObject<RemoteEnv> {
     const handshake = this.handshakes.get(socket)
     if (handshake) clearTimeout(handshake)
     this.handshakes.delete(socket)
-    socket.serializeAttachment({ authenticated: true })
+    socket.serializeAttachment({
+      authenticated: true,
+      ...(message.runeCatalog ? { runeCatalog: true } : {}),
+      ...(message.transitionReceiptAck ? { transitionReceiptAck: true } : {}),
+    })
     socket.send(
       JSON.stringify({
         type: "paired",
@@ -390,17 +454,34 @@ export class TabSession extends DurableObject<RemoteEnv> {
   private async resolveResult(message: Extract<BrowserMessage, { type: "result" }>) {
     if (
       this.pending?.id !== message.requestId ||
-      this.pending.operation.tool !== message.tool ||
+      this.pending.work.edition !== "legacy" ||
+      this.pending.work.operation.tool !== message.tool ||
       !this.metadata
     )
       return this.revoke()
     const result = localToolOutputs[message.tool].parse(message.result)
-    if (!this.operationResultMatches(this.pending.operation, result)) return this.revoke()
+    if (!this.operationResultMatches(this.pending.work.operation, result)) return this.revoke()
+    return this.settle(this.pending, result, message.tool)
+  }
+
+  private async resolveRune(message: z.infer<typeof runeResultMessageSchema>) {
     const pending = this.pending
-    this.pending = null
+    if (!pending || pending.id !== message.requestId || pending.work.edition !== "rune")
+      return this.revoke()
+    const { request } = pending.work
+    const result = validatedRuneResult(request, message.result)
+    return this.settle(
+      pending,
+      result,
+      request.kind === "call" ? request.operation.tool : undefined,
+    )
+  }
+
+  private async settle(pending: Pending, result: { ok: boolean }, tool: string | undefined) {
+    if (this.metadata?.active !== pending.id) return this.revoke()
     this.metadata.active = null
     this.metadata.activeKey = null
-    return this.confirmResult(pending, result)
+    return this.confirmResult(pending, result, tool)
   }
   private operationResultMatches(
     operation: LocalOperation,
@@ -418,7 +499,8 @@ export class TabSession extends DurableObject<RemoteEnv> {
     )
   }
   private transferResultMatches(result: { ok: boolean; value?: unknown }) {
-    const operation = this.pending?.operation
+    const work = this.pending?.work
+    const operation = work?.edition === "legacy" ? work.operation : undefined
     if (!operation || !result.ok) return true
     if (isLocalImport(operation)) return importResultMatches(operation, result.value)
     if (isLocalPlanarImport(operation)) return planarImportResultMatches(operation, result.value)
@@ -427,18 +509,24 @@ export class TabSession extends DurableObject<RemoteEnv> {
       binaryExportResultMatches(operation, result.value, operation.projectId)
     )
   }
-  private async confirmResult(pending: Pending, result: unknown) {
-    await this.save()
-    if (!this.live() || !this.browser()) {
-      pending.resolve(
-        localFailure(
-          "outcome-unknown",
-          "The connection ended. Inspect the current document revision before making another change.",
-        ),
-      )
+  private async confirmResult(pending: Pending, result: { ok: boolean }, tool: string | undefined) {
+    // Keep ownership of the request until its completed ledger entry is durable.
+    try {
+      await this.save()
+    } catch {
       return this.revoke()
     }
+    if (this.pending !== pending || !this.live() || !this.browser()) return this.revoke()
+    this.pending = null
     pending.resolve(result)
+    if (result.ok && (tool === "create_project" || tool === "open_project"))
+      await this.endProjectSession(pending.id)
+  }
+  private async endProjectSession(requestId: string) {
+    if (attachmentSchema.parse(this.browser()?.deserializeAttachment()).transitionReceiptAck) {
+      this.send({ type: "result_confirmed", requestId })
+      await this.revoke()
+    }
   }
   async webSocketClose(socket: WebSocket) {
     const handshake = this.handshakes.get(socket)

@@ -113,7 +113,8 @@ Worker secret. Configuration alone is not proof that a remote endpoint is deploy
 | Setting or binding | Purpose |
 | --- | --- |
 | `PUBLIC_ORIGIN` | Exact HTTPS Worker origin, without a trailing slash |
-| `EDITOR_ORIGIN` | Exact HTTPS hosted editor origin, without a trailing slash |
+| `EDITOR_ORIGIN` | Exact HTTPS origin of the original editor and issuer for sessions established before Rune support |
+| `RUNE_EDITOR_ORIGIN` | Optional second exact HTTPS origin for browser pairing. Omit to admit only the original editor |
 | `TURNSTILE_SITE_KEY` | Public key for a free widget restricted to the editor hostname |
 | `TURNSTILE_SECRET_KEY` | Worker secret for server-side verification; never a repository/build variable |
 | `OAUTH_KV` | Dedicated Workers KV namespace used only by the official OAuth provider |
@@ -121,12 +122,61 @@ Worker secret. Configuration alone is not proof that a remote endpoint is deploy
 | `TAB_SESSIONS` | SQLite Durable Object namespace with one admitted object per editor tab |
 | `IP_LIMIT` | Workers Rate Limiting binding, initially 60 requests/minute per IP/location |
 | `VITE_REMOTE_MCP_URL` | Public HTTPS `/mcp` endpoint embedded in the editor build |
+| `VIBESHAPE_REMOTE_MCP_URL` | The same public endpoint at Rune web build time |
 
 For the personal deployment, the editor origin is
 `https://vibeshape-greg.pages.dev`, and the endpoint implied by the checked-in Worker name is
 `https://vibeshape-remote-mcp.greg-ddd.workers.dev/mcp`. These are intended configuration values,
 not live remote verification receipts. The Greg dashboard showed Workers Free during provisioning;
 the owner must recheck the plan before later deployments or changes in admission limits.
+
+### Releasing the separate Rune site
+
+The configured Rune origin is `https://rune.vibeshape-greg.pages.dev`. Both sites use the existing
+relay, widget, OAuth configuration, Durable Objects, KV and shared admission budgets. The relay
+checks the exact request origin before allocating a tab, matches Siteverify's hostname to that
+origin and requires the `vibeshape-pair` action. WebSocket attachment and browser revocation use
+the issuing origin. CORS echoes the admitted origin with `Vary: Origin`. OAuth form posts still
+require the relay's own origin. Other branch aliases, deployment hashes and nested subdomains
+cannot pair. Each site has its own browser-local project store.
+
+Cloudflare authorizes child hostnames when a parent hostname is registered on a Turnstile widget.
+A widget configured for `vibeshape-greg.pages.dev` therefore covers the Rune alias. Confirm the
+existing parent configuration in the owning account and retain the existing secret.
+[Turnstile hostname management](https://developers.cloudflare.com/turnstile/additional-configuration/hostname-management/)
+and [Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+
+1. Release the reviewed Worker from the current protected `main` SHA through the **Cloudflare
+   Pages** workflow's `publish-relay` job in `cloudflare-mcp-production`. It validates and deploys
+   the bundled Worker and its exact configuration. The normal push to `main` triggers this
+   workflow. The repository variable `VIBESHAPE_REMOTE_MCP_URL` must hold the existing endpoint
+   for that job to run.
+2. Verify a plain `GET /browser/config` from the legacy origin and
+   `GET /browser/config?runeCatalog=1&transitionReceiptAck=1` from the Rune origin. Each
+   should return HTTP 200 and its own CORS origin. Only the opted-in request includes
+   `runeCatalog: true` and `transitionReceiptAck: true`. A deployment-hash origin should get 403.
+3. From that reviewed `main` revision, dispatch the **Rune browser package** workflow with
+   `gh workflow run rune-web-package.yml --ref main -f publish=true`. For the first deployment,
+   append `-f initialize=true` to allow the verified Pages “Deployment Not Found” response.
+   Later deployments verify the build history and carry forward every content-addressed asset so
+   an open tab can still start a worker from its own release. The `cloudflare-production`
+   job verifies the tested static artifact and publishes to the existing Pages project
+   `vibeshape-greg` with Wrangler's `--branch=rune`. The Pages project's production branch must
+   remain separate from `rune`. The release gate checks each asset against the 25 MiB Pages limit,
+   including the matching source archive. [Pages preview aliases](https://developers.cloudflare.com/pages/configuration/preview-deployments/)
+   and [Pages limits](https://developers.cloudflare.com/pages/platform/limits/).
+4. Open a saved General design on the Rune branch alias. In **Settings → Connections → Remote AI**,
+   complete the real challenge and approve the named client. Page through MCP `tools/list` and
+   call `model_info` on that lease. Stop MCP and confirm that the next call returns 401. On the
+   original editor, confirm ordinary pairing and its existing catalog. Perform these checks within
+   the shared session budget.
+
+Rune negotiates the browser's own paginated Rust tool schemas. The server serves
+`read_agent_skill` on the first page. Model files use the bounded prepare/read/discard protocol.
+An approved Rune create/open returns the destination receipt, revokes the previous grant, and
+requires explicit pairing for the destination project. Clients that omit Rune negotiation continue
+using the original wire protocol. During a rollback, close active Rune sessions before reverting
+the Worker; republish the desired reviewed Rune artifact to the same Pages branch.
 
 Keep secrets in Cloudflare's secret store. Do not put a browser credential, OAuth token, Turnstile
 secret or deployment credential in a URL, local/session storage, `.dev.vars`, project file, log or

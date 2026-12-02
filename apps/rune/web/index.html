@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>VibeShape</title>
+  <link rel="icon" href="./app-icon.png">
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+    #status { margin: 1.5rem; font: 1rem system-ui; }
+  </style>
+</head>
+<body>
+  <p id="status" role="status">Opening VibeShape…</p>
+  <script type="module">
+    const status = document.getElementById("status");
+    try {
+      const { start } = await import("./start.js");
+      await start();
+      status.remove();
+    } catch (error) {
+      status.textContent = `VibeShape could not start. ${error.message || error}`;
+    }
+  </script>
+</body>
+</html>

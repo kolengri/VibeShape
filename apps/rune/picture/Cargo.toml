@@ -1,0 +1,15 @@
+[package]
+name = "vibeshape-picture"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+solidcraft-render = { path = "../workbench/vendor/solidcraft/crates/render", features = ["raytrace-cpu"] }
+solidcraft-geom = { path = "../workbench/vendor/solidcraft/crates/geom" }
+solidcraft-viewport = { path = "../workbench/vendor/solidcraft/crates/viewport" }
+solidcore-record = { path = "../workbench/vendor/solidcraft/solidcore/crates/solidcore-record" }
+web-time = "1"

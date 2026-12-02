@@ -1,0 +1,167 @@
+name: Rune browser package
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/rune-web-package.yml
+      - apps/rune/**
+      - apps/web/public/brand/app-icon.png
+      - packages/domain/src/lightweighting-materials.json
+      - packages/domain/src/part-appearance-presets.json
+      - packages/formats/src/f3d/NOTICE.md
+      - packages/formats/tests/fixtures/f3d/**
+      - packages/ui/src/icons/svg/**
+      - LICENSE
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish the verified build to the separate Rune Pages branch
+        default: false
+      initialize:
+        type: boolean
+        description: Initialize the Rune Pages alias for its first publication only
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # Publications share one branch alias. A newer run must not interrupt an upload.
+  group: rune-web-package-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.publish) }}
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact-id: ${{ steps.transfer.outputs.artifact-id }}
+    timeout-minutes: 180
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.0
+      CARGO_BUILD_JOBS: "2"
+      RAYON_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: apps/rune/recipes/browser/package.json
+      - name: Test release history validation
+        run: python3 apps/rune/web/test-install-release.py
+      - name: Check the release relay address
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          RELAY: ${{ vars.VIBESHAPE_REMOTE_MCP_URL }}
+        run: test "$RELAY" = https://vibeshape-remote-mcp.greg-ddd.workers.dev/mcp
+      - name: Install the pinned build tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("apps/rune/Cargo.lock","rb"))["package"] if p["name"]=="wasm-bindgen"))')
+          cargo install wasm-bindgen-cli --version "=$version" --locked
+          python3 apps/rune/workbench/prepare-engine.py
+      - name: Reserve swap for the Solidcore release build
+        run: |
+          swap_kib=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+          extra_kib=$((16 * 1024 * 1024 - swap_kib))
+          if (( extra_kib > 0 )); then
+            # Leave room for Cargo and Chromium on the hosted runner's root disk.
+            if (( $(df -Pk /var/tmp | awk 'END {print $4}') < extra_kib + 16 * 1024 * 1024 )); then
+              sudo rm -rf /usr/local/lib/android/sdk
+            fi
+            swap_file=$(sudo mktemp /var/tmp/vibeshape-rune-swap.XXXXXXXX)
+            sudo fallocate -l "$((extra_kib * 1024))" "$swap_file"
+            sudo mkswap "$swap_file"
+            sudo swapon "$swap_file"
+          fi
+          free -h
+          df -h /var/tmp "$RUNNER_TEMP"
+      - name: Build the static distribution and matching source
+        env:
+          CARGO_BUILD_JOBS: "1"
+          RAYON_NUM_THREADS: "1"
+          VIBESHAPE_REMOTE_MCP_URL: ${{ vars.VIBESHAPE_REMOTE_MCP_URL }}
+        run: apps/rune/build-web.sh
+      - name: Exercise the packaged editor and downloads in Chromium
+        env:
+          VIBESHAPE_RUNE_WEB: apps/rune/target/web-release
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bunx --no-install playwright install --with-deps chromium
+          bun test ./apps/rune/tests/browser/editor.spec.ts ./apps/rune/web/release.spec.ts
+      - name: Transfer the verified static distribution
+        id: transfer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rune-web-attempt-${{ github.run_attempt }}
+          path: apps/rune/target/web-release/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: browser
+    if: github.repository == 'kolengri/VibeShape' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: cloudflare-production
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - name: Check out the trusted main publisher
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: apps/rune/web/install-release.py
+          sparse-checkout-cone-mode: false
+      - name: Restore this run's tested package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.browser.outputs.artifact-id }}
+          merge-multiple: true
+          path: site
+      - name: Verify the source and destination and retain published builds
+        id: config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          INITIALIZE: ${{ inputs.initialize }}
+        run: |
+          set -euo pipefail
+          test "$PAGES_PROJECT" = vibeshape-greg
+          test "$ACCOUNT_ID" = dddb9fcdf9bec709036b951ebb932642
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          options=(--retain-from https://rune.vibeshape-greg.pages.dev)
+          if [[ "$INITIALIZE" == "true" ]]; then options+=(--initialize); fi
+          python3 apps/rune/web/install-release.py site pages-site "${options[@]}"
+          printf 'project=%s\naccount=%s\n' "$PAGES_PROJECT" "$ACCOUNT_ID" >> "$GITHUB_OUTPUT"
+      - name: Check that the release relay accepts this editor origin
+        run: |
+          curl --fail --silent --show-error --max-time 15 \
+            -H 'Origin: https://rune.vibeshape-greg.pages.dev' \
+            -D "$RUNNER_TEMP/rune-relay.headers" \
+            'https://vibeshape-remote-mcp.greg-ddd.workers.dev/browser/config?transitionReceiptAck=1&runeCatalog=1' \
+            | jq -e '.runeCatalog == true'
+          tr -d '\r' < "$RUNNER_TEMP/rune-relay.headers" | grep -Fiqx 'access-control-allow-origin: https://rune.vibeshape-greg.pages.dev'
+      - name: Recheck main before switching the Pages alias
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Publish the Rune edition
+        id: deploy
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ steps.config.outputs.account }}
+          wranglerVersion: 4.147.0
+          command: pages deploy pages-site --project-name=${{ steps.config.outputs.project }} --branch=rune --commit-hash=${{ github.sha }}
+      - name: Record the edition URL and immutable deployment
+        env:
+          PROJECT: ${{ steps.config.outputs.project }}
+          DEPLOYMENT: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          printf 'Rune editor: https://rune.%s.pages.dev/\nDeployment: %s\nSource: `%s`\n' "$PROJECT" "$DEPLOYMENT" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

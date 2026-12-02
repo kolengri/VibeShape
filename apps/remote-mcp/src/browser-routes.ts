@@ -1,5 +1,6 @@
 import {
   createRemoteAutomationActor,
+  REMOTE_TRANSITION_ACK_QUERY,
   remotePairRequestSchema,
   remotePairResponseSchema,
 } from "@vibeshape/automation-api/remote-session"
@@ -17,14 +18,14 @@ const verifiedChallengeSchema = z
   .passthrough()
 const uuid = z.string().uuid()
 
-async function createPair(request: Request, env: RemoteEnv, config: RemoteConfig, ipHash: string) {
+async function createPair(request: Request, env: RemoteEnv, origin: string, ipHash: string) {
   const admission = env.ADMISSION.getByName("global")
   if (!env.TURNSTILE_SECRET_KEY) return failure(503, "admission_not_configured")
   if (request.headers.get("Content-Type") !== "application/json")
     return failure(415, "json_required")
   const input = remotePairRequestSchema.parse(JSON.parse(await readBoundedBody(request, 4096)))
   if (!(await admission.admit("session", ipHash))) return failure(429, "admission_limit")
-  const rejected = await verifyChallenge(request, env, config, input.turnstileToken)
+  const rejected = await verifyChallenge(request, env, origin, input.turnstileToken)
   if (rejected) return rejected
   const actor = createRemoteAutomationActor(Date.now(), crypto.getRandomValues(new Uint8Array(10)))
   const id = actor.sessionId
@@ -33,12 +34,15 @@ async function createPair(request: Request, env: RemoteEnv, config: RemoteConfig
   if (!expiresAt) return failure(429, "active_session_limit")
   const token = randomToken()
   try {
-    await env.TAB_SESSIONS.getByName(id).initialize({
-      id,
-      tokenHash: await digest(token),
-      actor,
-      expiresAt,
-    })
+    await env.TAB_SESSIONS.getByName(id).initialize(
+      {
+        id,
+        tokenHash: await digest(token),
+        actor,
+        expiresAt,
+      },
+      origin,
+    )
   } catch (error) {
     await admission.release(id)
     throw error
@@ -55,12 +59,7 @@ async function createPair(request: Request, env: RemoteEnv, config: RemoteConfig
   )
 }
 
-async function verifyChallenge(
-  request: Request,
-  env: RemoteEnv,
-  config: RemoteConfig,
-  token: string,
-) {
+async function verifyChallenge(request: Request, env: RemoteEnv, origin: string, token: string) {
   const verification = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -75,7 +74,7 @@ async function verifyChallenge(
   const challenge = verifiedChallengeSchema.parse(await verification.json())
   if (
     !challenge.success ||
-    challenge.hostname !== new URL(config.editorOrigin).hostname ||
+    challenge.hostname !== new URL(origin).hostname ||
     challenge.action !== "vibeshape-pair"
   )
     return failure(403, "invalid_challenge")
@@ -87,15 +86,24 @@ export async function browserRoute(
   env: RemoteEnv,
   config: RemoteConfig,
   ipHash: string,
+  origin: string,
 ) {
-  if (request.headers.get("Origin") !== config.editorOrigin)
-    return failure(403, "untrusted_editor_origin")
-  const pathname = new URL(request.url).pathname
+  const url = new URL(request.url)
+  const { pathname } = url
   if (request.method === "OPTIONS") return new Response(null, { status: 204 })
   if (pathname === "/browser/config" && request.method === "GET")
-    return Response.json({ siteKey: config.siteKey }, { headers: { "Cache-Control": "no-store" } })
+    return Response.json(
+      {
+        siteKey: config.siteKey,
+        ...(url.searchParams.get("runeCatalog") === "1" ? { runeCatalog: true } : {}),
+        ...(url.searchParams.get(REMOTE_TRANSITION_ACK_QUERY) === "1"
+          ? { transitionReceiptAck: true }
+          : {}),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    )
   if (pathname === "/browser/pair" && request.method === "POST") {
-    return createPair(request, env, config, ipHash)
+    return createPair(request, env, origin, ipHash)
   }
   return pairedRoute(request, env, pathname)
 }
@@ -117,14 +125,15 @@ async function pairedRoute(request: Request, env: RemoteEnv, pathname: string) {
 async function revokeBrowser(request: Request, tab: DurableObjectStub<TabSession>) {
   const header = request.headers.get("Authorization") ?? ""
   if (!/^Bearer [A-Za-z0-9_-]{43}$/.test(header)) return failure(401, "invalid_browser_token")
-  if (!(await tab.revokeBrowser(header.slice(7)))) return failure(401, "invalid_browser_token")
+  if (!(await tab.revokeBrowser(header.slice(7), request.headers.get("Origin"))))
+    return failure(401, "invalid_browser_token")
   return new Response(null, { status: 204 })
 }
 
-export function browserCors(response: Response, config: RemoteConfig) {
+export function browserCors(response: Response, origin: string) {
   if (response.status === 101) return response
   const headers = new Headers(response.headers)
-  headers.set("Access-Control-Allow-Origin", config.editorOrigin)
+  headers.set("Access-Control-Allow-Origin", origin)
   headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
   headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization")
   headers.set("Vary", "Origin")
