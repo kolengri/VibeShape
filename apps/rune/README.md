@@ -17,7 +17,7 @@ For the static browser build, install the `wasm32-unknown-unknown` Rust target a
 
 To run a downloaded browser distribution, extract it, start `python3 -m http.server 4180 --bind 127.0.0.1 --directory <extracted-directory>`, and open `http://127.0.0.1:4180/`. Stored projects belong to their browser origin. Use **Save project as** to move an editable design between installations. Desktop downloads include the editor and its automation executable. [Desktop packages](packaging/README.md)
 
-With repository browser test dependencies installed, run `bun test apps/rune/tests/browser/editor.test.ts` against the built site. Set `VIBESHAPE_RUNE_WEB` to test a different static distribution.
+With repository browser test dependencies installed, run `bun test ./apps/rune/tests/browser/editor.spec.ts` against the built site. Set `VIBESHAPE_RUNE_WEB` to test a different static distribution.
 
 ## Authoring and exchange
 
