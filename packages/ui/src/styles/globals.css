@@ -6,11 +6,12 @@
   color-scheme: light;
   --icon-geometry-stroke: #326db2;
   --icon-geometry-highlight: #e4eef9;
-  --icon-geometry-fill: #bfd4ee;
+  --icon-geometry-fill: #4c8ee5;
   --icon-geometry-shade: #8fb2dc;
   --icon-action-stroke: #cd7b24;
   --icon-action-highlight: #fae5c9;
-  --icon-action-fill: #f1bc77;
+  --icon-action-fill: #c95100;
+  --icon-action-light: #f18a25;
   --icon-danger-stroke: #ba534d;
   --icon-danger-fill: #f7e1de;
   --icon-success-stroke: #2e8065;
@@ -21,8 +22,8 @@
   --icon-material-front-end: #82afd8;
   --icon-material-side-start: #7eacd3;
   --icon-material-side-end: #5385b5;
-  --icon-geometry-ink: #5784b0;
-  --icon-geometry-recess: #547ca2;
+  --icon-geometry-ink: #2155c1;
+  --icon-geometry-recess: #14367f;
   --icon-text: #52657d;
   --icon-indicator-check: #2e8065;
   --icon-success-start: #eef8f2;
@@ -76,7 +77,11 @@
   --icon-material-front-end: #8ebce3;
   --icon-material-side-start: #8bb6dc;
   --icon-material-side-end: #6597c7;
-  --icon-geometry-ink: #9cc6eb;
+  --icon-geometry-ink: #86baff;
+  --icon-geometry-fill: #c0e0ff;
+  --icon-geometry-recess: #548de7;
+  --icon-action-fill: #ffb352;
+  --icon-action-light: #ffdb91;
   --icon-text: #d2dfed;
   --icon-indicator-check: #78b89e;
   --background: oklch(0.16 0.006 285.89);
