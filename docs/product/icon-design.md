@@ -1,7 +1,7 @@
 # UI icon family
 
 VibeShape uses original colored SVG icons for commands, menus, object/history presentation, FDM
-tools and shared controls. The approved Frosted family is the baseline. Brand marks and vendor logos
+tools and shared controls. The family combines shaded facets with high-contrast silhouettes and orange operation cues. Brand marks and vendor logos
 remain separate assets.
 
 ## Source and generation
@@ -38,11 +38,11 @@ neighbors. Width, height or pixel area alone cannot establish optical equivalenc
 
 | Role | Shared tokens | Approved colors |
 | --- | --- | --- |
-| Top face | `--icon-material-top-start`, `--icon-material-top-end` | Light: `#eff7ff` → `#c8ddf2`; dark: `#f2f8ff` → `#cfe2f6` |
-| Front face | `--icon-material-front-start`, `--icon-material-front-end` | Light: `#b6d3ee` → `#82afd8`; dark: `#c4ddf4` → `#8ebce3` |
-| Side face | `--icon-material-side-start`, `--icon-material-side-end` | Light: `#7eacd3` → `#5385b5`; dark: `#8bb6dc` → `#6597c7` |
-| Construction / recess | `--icon-geometry-ink`, `--icon-geometry-recess` | Ink: light `#5784b0`, dark `#9cc6eb`; recess: `#547ca2` |
-| Action / operation | `--icon-action-stroke`, `--icon-action-highlight`, `--icon-action-fill` | `#cd7b24`, `#fae5c9`, `#f1bc77` |
+| Front face and construction | `--icon-geometry-ink` | Light `#2155c1`, dark `#86baff` |
+| Top face | `--icon-geometry-fill` | Light `#4c8ee5`, dark `#c0e0ff` |
+| Side face and recess | `--icon-geometry-recess` | Light `#14367f`, dark `#548de7` |
+| Working face, direction or handle | `--icon-action-fill` | Light `#c95100`, dark `#ffb352` |
+| Lit portion of a curved working face | `--icon-action-light` | Light `#f18a25`, dark `#ffdb91` |
 | Destructive / error | `--icon-danger-stroke`, `--icon-danger-fill` | `#ba534d`, `#f7e1de` |
 | Success / confirmation | `--icon-success-stroke`, `--icon-success-fill` | `#2e8065`, `#deeee6` |
 
@@ -53,10 +53,14 @@ Status surfaces use the shared success, danger, warning and amber gradient token
 dismissing and clearing use `CloseIcon` (also the legacy `X` export); explicit operation cancellation
 uses `CancelIcon` and retains red status semantics.
 
-Describe volume through soft blue faces and tonal depth, with opaque amber working faces and action
-cues. Avoid perimeter outlines on filled controls, Chamfer and Pyramid. Retain only meaningful
-construction lines and dashed sketch planes. Section planes pass through the center of translucent
-cubes. The Frosted effect uses static gradients and opacity, without background refraction.
+Use flat blue faces to indicate depth. Reserve transparent gaps for edges that need to stay
+distinct at toolbar size. Use disjoint paths or even-odd cutouts so selected, hover and menu
+surfaces show through. Never paint a gap with an assumed background color.
+
+Use orange for the operation. For example, a fillet has a curved two-tone working face and a
+chamfer has a straight, single-tone cut. Keep sketch profiles open around their construction
+points. Retain meaningful dashed sketch planes and show section planes passing through the
+center of translucent cubes. Status icons keep their semantic shading.
 
 Compensate functional lines for optical/nested transforms. Simplify narrow facets, tiny badges,
 doubled seams and glints that become noise. Folder variants share one silhouette and an interior plus.
