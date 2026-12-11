@@ -213,6 +213,11 @@ export async function mcpRequest(request: Request, env: RemoteEnv, ctx: Executio
             {
               reused: "ref",
               io: isAssemblyLibraryToolName(name) ? "input" : "output",
+              // A string constant already constrains its type. Keep the full catalog under 2 MiB.
+              override({ jsonSchema }) {
+                if (typeof jsonSchema.const === "string" && jsonSchema.type === "string")
+                  delete jsonSchema.type
+              },
             },
           ),
           annotations: localToolAnnotations(name),

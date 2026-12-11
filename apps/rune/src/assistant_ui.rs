@@ -11,6 +11,34 @@ use crate::{Editor, button};
 
 const LOCAL_PROJECT_AGENTS: bool = cfg!(all(any(unix, windows), not(target_arch = "wasm32")));
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AssistantMessages {
+    send_model_images_on: String,
+    send_model_images_off: String,
+}
+
+fn preview_setting_label(enabled: bool) -> &'static str {
+    static MESSAGES: std::sync::LazyLock<AssistantMessages> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("messages/en.json"))
+            .expect("Invalid Rune assistant catalog")
+    });
+    if enabled {
+        &MESSAGES.send_model_images_on
+    } else {
+        &MESSAGES.send_model_images_off
+    }
+}
+
+#[test]
+fn assistant_preview_labels_are_distinct_argument_free_icu_messages() {
+    let labels = [preview_setting_label(true), preview_setting_label(false)];
+    assert_ne!(labels[0], labels[1]);
+    for label in labels {
+        assert!(!label.trim().is_empty() && !label.contains(['{', '}']));
+    }
+}
+
 struct ApiTurn {
     turn: Turn,
     messages: Vec<Value>,
@@ -1393,11 +1421,7 @@ fn settings(s: &Editor) -> El {
                 .child(
                     button(
                         "assistant-vision",
-                        if a.send_previews() {
-                            "Send model images to API · On"
-                        } else {
-                            "Send model images to API · Off"
-                        },
+                        preview_setting_label(a.send_previews()),
                         editable,
                     )
                     .on_press(|s: &mut Editor| {
