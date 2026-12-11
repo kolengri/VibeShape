@@ -73,6 +73,11 @@ function browserStub(sizes = [1_000], webglAvailable = true, holdEncoding = fals
   const labels: string[] = []
   const encodedWidths: number[] = []
   const context = {
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
     fillRect: vi.fn(),
     fillText: (text: string) => labels.push(text),
     drawImage: vi.fn(),
@@ -127,6 +132,21 @@ afterEach(() => {
 })
 
 describe("model preview", () => {
+  it("draws distinct numbers for coincident projected centers and leaves the single body unobstructed", async () => {
+    const { labels } = browserStub()
+    await renderModelPreview([triangle, triangle], {
+      quality: "overview",
+      labelCenters: [
+        [10, 6, 4],
+        [10, 6, 4],
+      ],
+    })
+    expect(labels).toContain("1")
+    expect(labels).toContain("2")
+    labels.length = 0
+    await renderModelPreview([triangle], { quality: "overview", labelCenters: [[10, 6, 4]] })
+    expect(labels).toContain("#1")
+  })
   it("rejects empty, malformed, non-finite, missing-vertex, and degenerate mesh inputs", async () => {
     await expect(renderModelPreview([])).rejects.toThrow("no meshes")
     await expect(

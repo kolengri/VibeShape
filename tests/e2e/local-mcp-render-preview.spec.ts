@@ -178,7 +178,7 @@ test("renders owned draft and saved CAD images through real stdio MCP without ch
     expect(renderedDraft.image.width).toBeLessThanOrEqual(768)
     expect(renderedDraft.image.height).toBeLessThanOrEqual(576)
     const detailedDraft = await render(
-      { source: "draft", draftId: draft.draftId, revision, quality: "detail" },
+      { source: "draft", draftId: draft.draftId, revision, quality: "detail", labels: true },
       "draft-collage.png",
     )
     expect(detailedDraft).toMatchObject({
@@ -186,6 +186,7 @@ test("renders owned draft and saved CAD images through real stdio MCP without ch
       draftId: draft.draftId,
       revision,
       quality: "detail",
+      legend: [{ label: 1, featureId: id(3), outputRole: "result" }],
       image: { views: ["isometric", "front", "right", "top"] },
     })
     expect(

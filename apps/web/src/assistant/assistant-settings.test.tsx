@@ -912,7 +912,11 @@ describe("assistant connection settings", () => {
     fireEvent.change(screen.getByLabelText("API key (optional)"), {
       target: { value: "runtime-secret" },
     })
+    const vision = screen.getByRole("checkbox", { name: /Send model previews/ }) as HTMLInputElement
+    await userEvent.click(vision)
+    expect(vision.checked).toBe(true)
     await choose("Provider", "Ollama")
+    expect(vision.checked).toBe(false)
     expect((screen.getByLabelText("API key (optional)") as HTMLInputElement).value).toBe("")
     expect((screen.getByRole("textbox", { name: "API model" }) as HTMLInputElement).value).toBe("")
     await choose("Provider", "Custom endpoint")
@@ -928,7 +932,11 @@ describe("assistant connection settings", () => {
       target: { value: "new-runtime-secret" },
     })
     await userEvent.click(screen.getByRole("button", { name: "Connect and enable project access" }))
-    expect(chat.connect).toHaveBeenCalledWith({ ...original, apiKey: "new-runtime-secret" })
+    expect(chat.connect).toHaveBeenCalledWith({
+      ...original,
+      vision: false,
+      apiKey: "new-runtime-secret",
+    })
     expect(
       Object.keys(localStorage)
         .map((key) => localStorage.getItem(key))
@@ -954,6 +962,7 @@ describe("assistant connection settings", () => {
     expect(chat.connect).toHaveBeenCalledWith({
       endpoint: "http://localhost:1234/v1/chat/completions",
       model: "my-loaded-model",
+      vision: false,
       apiKey: "",
       stream: true,
     })

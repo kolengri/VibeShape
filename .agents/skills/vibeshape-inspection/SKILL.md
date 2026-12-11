@@ -85,6 +85,14 @@ independently of quality. Optional `target: { featureId, outputRole }` selects o
 body measurements, including a historical producer output. A missing body fails instead of falling
 back to another body.
 
+When the local or remote schema advertises `labels`, request `labels: true` to correlate up to
+the first 12 bodies with the returned `legend`. Each entry identifies a feature and output role,
+its bounding-box size and its bounding-box center in world mm. Numbers belong to this image only.
+A single body uses the view header. Multiple bodies use projected centers with offset badges.
+Overlapping bodies or a crop can obscure a location. Confirm the selected output with exact body
+measurements and request an isolated target before editing an ambiguous part. For a fine detail,
+omit labels if a badge might cover it. Never reuse an earlier image as evidence for another revision.
+
 For an arbitrary angle or a close-up, supply `camera` instead of `views`. `camera.position` and
 `camera.target` are world-space XYZ triples in millimeters; `camera.up` is an optional nonzero,
 nonparallel orientation vector. Omit it for the default Z-up orientation with a pole-safe fallback.

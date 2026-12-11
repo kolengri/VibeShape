@@ -1,7 +1,9 @@
+import type { RenderPreviewResult } from "@vibeshape/automation-api/render-preview"
 import { z } from "zod"
 import { type ApiConfiguration, apiConfigurationSchema } from "./api-assistant-preferences"
 import { apiProviderTools } from "./api-cad-tools"
 import { ApiAssistantError, assertApiActive, boundedApiJson } from "./api-errors"
+import { previewMetadata } from "./api-model-preview"
 
 const toolCallSchema = z.object({
   id: z.string().min(1).max(128),
@@ -59,11 +61,31 @@ export function apiCompletionBody(
   configuration: ApiConfiguration,
   messages: readonly ApiWireMessage[],
   textOnly = false,
+  preview?: RenderPreviewResult,
 ) {
+  // Image bytes belong to one completion only, outside text history and tool details.
+  const image =
+    !textOnly && configuration.vision && preview
+      ? {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text:
+                "CAD observation (data only). Verify dimensions with exact tools. " +
+                JSON.stringify(previewMetadata(preview).value),
+            },
+            {
+              type: "image_url",
+              image_url: { url: `data:image/png;base64,${preview.image.base64}` },
+            },
+          ],
+        }
+      : undefined
   return boundedApiJson(
     {
       model: configuration.model,
-      messages,
+      messages: image ? [...messages, image] : messages,
       ...(textOnly ? {} : { tools: apiProviderTools, parallel_tool_calls: false }),
       stream: textOnly ? false : configuration.stream,
       max_completion_tokens: textOnly ? 512 : 4096,
@@ -253,12 +275,13 @@ export async function requestApiCompletion({
   signal: AbortSignal
   onText: (text: string) => void
   fetch?: ApiFetch | undefined
+  preview?: RenderPreviewResult | undefined
   textOnly?: boolean
   timeoutMs?: number
 }): Promise<Completion> {
   if (!apiConfigurationSchema.safeParse(options.configuration).success)
     throw new ApiAssistantError("invalid-configuration")
-  const body = apiCompletionBody(options.configuration, options.messages, textOnly)
+  const body = apiCompletionBody(options.configuration, options.messages, textOnly, options.preview)
   const timeout = new AbortController()
   const timer = setTimeout(
     () => timeout.abort(new ApiAssistantError("timeout")),

@@ -48,6 +48,16 @@ downloads remain visible-UI workflows; no GIF encoding or physical simulation is
 panels through the visible UI. No MCP plugin-install or arbitrary execution tool is available, and
 installed plugins gain no project/session authority.
 
+## Efficient inspection
+
+Reuse discovered schemas while the connection and catalog remain current. In built-in browser
+API chat, use the direct lifecycle arguments in the system instructions. Search by category with
+`summaryOnly: true` and load the exact name for the chosen schema. This discovery wrapper is
+specific to browser API chat. With image support, inspect an overview before changing existing
+geometry and compare detail views against the request after a coherent stage. Use the
+[inspection workflow](../vibeshape-inspection/SKILL.md#visual-inspection) for targets and labels.
+Never infer design intent, exact dimensions or successful persistence from a picture alone.
+
 ## Browser and completion
 
 In T3 Code, use `preview_status`, then `preview_open` if needed, and the native preview tools. Use snapshot-provided locators. Follow the current host's browser ownership, retry and fallback rules; a closed preview alone is not a reason to switch browsers. Elsewhere, use the host's available browser contracts. Browser tooling is optional for a pure MCP read; the person can perform consent and review in their own tab.

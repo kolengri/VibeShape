@@ -33,6 +33,30 @@ const result = {
 }
 
 describe("revision-bound render previews", () => {
+  it("binds numbered bodies to the exact request and fails closed on a malformed legend", () => {
+    const args = { ...operation, arguments: { ...operation.arguments, labels: true } }
+    const row = {
+      label: 1,
+      featureId: id,
+      outputRole: "result",
+      sizeMm: [10, 20, 3],
+      centerMm: [0, 0, 1.5],
+    }
+    const labeled = { ok: true, value: { ...result.value, bodyCount: 1, legend: [row] } }
+    expect(renderPreviewResultContextMatches(args, labeled)).toBe(true)
+    expect(renderPreviewResultContextMatches(operation, labeled)).toBe(false)
+    expect(renderPreviewResultContextMatches(args, result)).toBe(false)
+    for (const legend of [
+      [],
+      [{ ...row, label: 2 }],
+      [{ ...row, sizeMm: [-1, 2, 3] }],
+      [row, row],
+    ]) {
+      expect(
+        renderPreviewResultContextMatches(args, { ok: true, value: { ...labeled.value, legend } }),
+      ).toBe(false)
+    }
+  })
   it("requires explicit model/draft authority, bounded unique views and exact body targets", () => {
     expect(localOperationSchema.safeParse(operation).success).toBe(true)
     expect(

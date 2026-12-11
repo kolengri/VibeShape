@@ -34,6 +34,7 @@ export const apiPreferencesSchema = z.strictObject({
         !/\s/.test(value) && [...value].every((character) => character.charCodeAt(0) >= 32),
     ),
   stream: z.boolean(),
+  vision: z.boolean().optional(),
 })
 export const apiConfigurationSchema = apiPreferencesSchema.extend({
   apiKey: z

@@ -7,6 +7,7 @@ import { DOCUMENT_PROTOCOL_VERSION } from "@vibeshape/protocol"
 import type { ModelPreview } from "@vibeshape/viewer/model-preview"
 import { vi } from "../../../../tests/unit/support/bun-test"
 import { createModelPreviewSession } from "./model-preview-session"
+import { createPreviewReuse } from "./preview-reuse"
 
 const id = (n: number) => `0195b5ac-b220-7a2c-8c33-${String(n).padStart(12, "0")}`
 const png =
@@ -25,7 +26,7 @@ function deferred<Value>() {
   })
   return { promise, resolve }
 }
-function fixture() {
+function fixture(reuse?: ReturnType<typeof createPreviewReuse>) {
   const feature = featureRecordSchema.parse({
     schemaVersion: 0,
     id: id(1),
@@ -101,6 +102,7 @@ function fixture() {
     commit = vi.fn()
   const unsupported = vi.fn<(target: unknown) => string | null>(() => null)
   const reader = createModelPreviewSession({
+    ...(reuse ? { reuse } : {}),
     documents: { readSnapshot: () => current, compareAndCommitDraft: commit },
     preview: { preview, cancel, dispose },
     render,
@@ -126,6 +128,38 @@ function fixture() {
 }
 
 describe("isolated model previews", () => {
+  it("numbers the same body centers it reports and reuses only identical validated inputs", async () => {
+    const reuse = createPreviewReuse()
+    const f = fixture(reuse)
+    const request = { ...f.request, labels: true }
+    await reuse.read(f.snapshot, { preview: f.preview, cancel: f.cancel, dispose: f.dispose })
+    const result = await f.reader.read(f.snapshot.id, request)
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        legend: [
+          {
+            label: 1,
+            featureId: id(1),
+            outputRole: "result",
+            sizeMm: [1, 1, 1],
+            centerMm: [0.5, 0.5, 0.5],
+          },
+        ],
+      },
+    })
+    expect(f.render).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ labelCenters: [[0.5, 0.5, 0.5]] }),
+    )
+    expect(f.preview).toHaveBeenCalledTimes(1)
+    f.replace({ ...f.snapshot, name: "Same revision, other draft" })
+    await f.reader.read(f.snapshot.id, request)
+    expect(f.preview).toHaveBeenCalledTimes(2)
+    f.reader.cancel()
+    await f.reader.read(f.snapshot.id, request)
+    expect(f.preview).toHaveBeenCalledTimes(3)
+  })
   it.each([undefined, "overview", "detail"] as const)(
     "resolves %s quality before rendering default views",
     async (quality) => {

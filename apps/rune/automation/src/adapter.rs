@@ -11,6 +11,16 @@ pub fn decode<T: DeserializeOwned>(input: Value) -> Result<T, AutomationError> {
     cad::arguments(input)
 }
 
+/// Share the bounded MCP rasterizer with the editor's admitted API chat worker.
+pub fn assistant_preview(
+    session: &NativeSession,
+    detail: bool,
+    body: Option<String>,
+) -> Result<Value, AutomationError> {
+    let options = json!({"quality": if detail {"detail"} else {"overview"}, "body":body});
+    crate::render_preview::render(session, decode(options)?)
+}
+
 pub struct PreparedFile {
     pub name: String,
     pub mime_type: String,

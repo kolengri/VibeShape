@@ -17,7 +17,7 @@ import type { AutomationHostResult } from "./host"
 export type DraftGeometryPort = Readonly<{
   renderPreview?: (
     snapshot: DocumentSnapshot,
-    options: Pick<RenderPreviewArguments, "quality" | "views" | "target" | "camera">,
+    options: Pick<RenderPreviewArguments, "quality" | "views" | "target" | "camera" | "labels">,
     signal?: Readonly<{ aborted: boolean }>,
   ) =>
     | PromiseLike<AutomationHostResult<Extract<RenderPreviewResult, { source: "model" }>>>
@@ -26,7 +26,10 @@ export type DraftGeometryPort = Readonly<{
     snapshot: DocumentSnapshot,
     sketchId: import("@vibeshape/domain/identifiers").SketchId,
   ) => PromiseLike<unknown> | unknown
-  evaluate: (snapshot: DocumentSnapshot) => PromiseLike<unknown> | unknown
+  evaluate: (
+    snapshot: DocumentSnapshot,
+    purpose?: "preview" | "commit",
+  ) => PromiseLike<unknown> | unknown
   inspectBodyMeasurements?: (snapshot: DocumentSnapshot) => PromiseLike<unknown> | unknown
   inspectBodyTopology?: (
     snapshot: DocumentSnapshot,
@@ -55,11 +58,12 @@ export async function renderDraftGeometry(
         issues: [],
       },
     }
-  const { quality, views, target, camera } = renderDraftPreviewRequestSchema.parse(request)
+  const { quality, views, target, camera, labels } = renderDraftPreviewRequestSchema.parse(request)
   return render(
     documentSnapshotSchema.parse(snapshot),
     {
       quality: quality ?? "overview",
+      ...(labels ? { labels } : {}),
       ...(views ? { views } : {}),
       ...(target ? { target } : {}),
       ...(camera ? { camera } : {}),
@@ -99,6 +103,7 @@ export async function evaluateDraftGeometry(
   snapshot: DocumentSnapshot,
   geometry: DraftGeometryPort,
   queries: QueryDispatcher,
+  purpose: "preview" | "commit" = "commit",
 ) {
   const evaluated = z
     .union([
@@ -120,7 +125,7 @@ export async function evaluateDraftGeometry(
           "Diagnostics must describe the same exact rebuild.",
         ),
     ])
-    .safeParse(await geometry.evaluate(documentSnapshotSchema.parse(snapshot)))
+    .safeParse(await geometry.evaluate(documentSnapshotSchema.parse(snapshot), purpose))
   const evidence = evaluated.success
     ? { success: true as const, data: evaluated.data.measurements }
     : evaluated
