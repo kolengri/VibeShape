@@ -16,6 +16,7 @@ type Installed = Box<dyn FnOnce(&mut Editor, Result<ProjectVersion, String>) + S
 #[derive(Default)]
 pub(super) struct AssistantHost {
     grant: Option<(Scope, Transport)>,
+    vision: bool,
     baseline: Option<Baseline>,
     checkpoint: Option<Baseline>,
     settle: Option<Turn>,
@@ -194,7 +195,8 @@ impl Editor {
             self.assistant_host.before = None;
             self.assistant_host.checkpoint = None;
             let api_tools = if transport == Transport::Api {
-                assistant_tools(self.general.active)
+                self.assistant_host.vision = self.general.active && self.assistant.send_previews();
+                assistant_tools(self.general.active, self.assistant_host.vision)
             } else {
                 Vec::new()
             };
@@ -263,6 +265,7 @@ impl Editor {
             return;
         }
         self.assistant_host.grant = None;
+        self.assistant_host.vision = false;
         self.assistant_host.before = None;
         self.assistant_host.job.take();
         #[cfg(all(any(unix, windows), not(target_arch = "wasm32")))]
@@ -341,23 +344,55 @@ impl Editor {
         {
             return finish(self, Err("The assistant project scope changed.".into()));
         }
-        if name == "model_info" && arguments.as_object().is_some_and(|value| value.is_empty()) {
-            return finish(
-                self,
-                Ok(json!({
-                    "project": turn.scope.project, "revision": version.head_revision,
-                    "bodyNames": self.general.names, "volumeMm3": self.general.volume,
-                    "commandGuide": if self.general.active { command_guide() } else { Vec::new() },
-                })),
-            );
+        let vision = self.assistant_host.vision;
+        if name == "describe_commands" && self.general.active {
+            return finish(self, command_guide(arguments));
         }
-        let commands = match decode_commands(&name, arguments) {
-            Ok(commands) if self.general.active => commands,
-            _ => {
-                return finish(
-                    self,
-                    Err("The request is outside the admitted CAD tools.".into()),
+        let info =
+            name == "model_info" && arguments.as_object().is_some_and(|value| value.is_empty());
+        let mut metadata = json!({"project":turn.scope.project,"revision":version.head_revision});
+        if info {
+            metadata["bodyNames"] = json!(self.general.names);
+            metadata["volumeMm3"] = json!(self.general.volume);
+            if self.general.active {
+                metadata["commands"] = json!(
+                    NativeSession::commands()
+                        .iter()
+                        .filter(|entry| assistant_command(entry.id))
+                        .map(|entry| entry.id)
+                        .collect::<Vec<_>>()
                 );
+            }
+            if !vision || self.general.names.is_empty() {
+                return finish(self, Ok(metadata));
+            }
+        }
+        let inspect = if info {
+            Some((false, None))
+        } else if name == "render_preview" && vision {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Inspect {
+                body: Option<String>,
+            }
+            let Ok(options) = serde_json::from_value::<Inspect>(arguments.clone()) else {
+                return finish(self, Err("Invalid inspection arguments.".into()));
+            };
+            Some((true, options.body))
+        } else {
+            None
+        };
+        let commands = if inspect.is_some() {
+            Vec::new()
+        } else {
+            match decode_commands(&name, arguments) {
+                Ok(commands) if self.general.active => commands,
+                _ => {
+                    return finish(
+                        self,
+                        Err("The request is outside the admitted CAD tools.".into()),
+                    );
+                }
             }
         };
         if let Err(error) = self.assistant_load_version(version, move |editor, result| {
@@ -377,14 +412,31 @@ impl Editor {
                 }
                 Err(error) => return finish(editor, Err(error)),
             };
-            let task = Compute::Apply {
-                archive: project.bytes,
-                commands: commands
-                    .into_iter()
-                    .map(|command| (command.command, command.parameters.to_string()))
-                    .collect(),
+            let task = if let Some((detail, body)) = inspect {
+                Compute::Inspect {
+                    archive: project.bytes,
+                    detail,
+                    body,
+                }
+            } else {
+                Compute::Apply {
+                    vision,
+                    archive: project.bytes,
+                    commands: commands
+                        .into_iter()
+                        .map(|command| (command.command, command.parameters.to_string()))
+                        .collect(),
+                }
             };
             if let Err(error) = editor.assistant_compute(task, move |editor, result| match result {
+                Ok(Computed::Inspection(preview))
+                    if editor.assistant_host.has_turn(turn)
+                        && editor.assistant_host.admits(turn.scope, Transport::Api)
+                        && editor.assistant_project_version(turn.scope) == Ok(version) =>
+                {
+                    metadata["preview"] = serde_json::from_str(&preview).unwrap_or(Value::Null);
+                    finish(editor, Ok(metadata))
+                }
                 Ok(Computed::Candidate { archive, result }) => {
                     editor.publish_assistant_candidate(
                         turn,
@@ -392,12 +444,15 @@ impl Editor {
                         archive,
                         false,
                         move |editor, committed| {
-                            finish(
-                                editor,
-                                committed.and_then(|_| {
-                                    serde_json::from_str(&result).map_err(|error| error.to_string())
-                                }),
-                            );
+                            let reply = committed.and_then(|_| {
+                                let mut output: Value = serde_json::from_str(&result)
+                                    .map_err(|error| error.to_string())?;
+                                output["revision"] = json!(
+                                    editor.assistant_project_version(turn.scope)?.head_revision
+                                );
+                                Ok(output)
+                            });
+                            finish(editor, reply);
                         },
                     );
                 }
@@ -556,18 +611,33 @@ impl Editor {
     }
 }
 
-fn assistant_tools(general: bool) -> Vec<Tool> {
+fn assistant_tools(general: bool, vision: bool) -> Vec<Tool> {
     let mut tools = vec![Tool {
         name: "model_info".into(),
         description:
-            "Read the current project, visible body names, volume, and allowed CAD command guide."
+            "Read the current project, visible body names, volume, and allowed CAD command IDs."
                 .into(),
         parameters: json!({"type": "object", "properties": {}, "additionalProperties": false}),
     }];
     if general {
+        if vision {
+            tools.push(Tool {
+                name: "render_preview".into(),
+                description: "Read four detail views of the current saved project. Optionally isolate one named body.".into(),
+                parameters: json!({"type":"object","properties":{"body":{"type":"string"}},"additionalProperties":false}),
+            });
+        }
+        tools.push(Tool {
+            name: "describe_commands".into(),
+            description: "Read exact parameter guides for selected command IDs from model_info."
+                .into(),
+            parameters: json!({"type":"object","properties":{
+                "commands":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"string"}}
+            },"required":["commands"],"additionalProperties":false}),
+        });
         tools.push(Tool {
             name: "apply_commands".into(),
-            description: "Apply one validated CAD transaction. Use model_info for command IDs and parameter guides.".into(),
+            description: "Apply one validated CAD transaction. Use model_info for command IDs and describe_commands for parameters.".into(),
             parameters: json!({"type": "object", "properties": {
                 "commands": {"type": "array", "minItems": 1, "maxItems": 64,
                     "items": {"type": "object", "properties": {
@@ -587,12 +657,28 @@ fn assistant_command(id: &str) -> bool {
         && !id.starts_with("component.")
 }
 
-fn command_guide() -> Vec<Value> {
-    NativeSession::commands()
+fn command_guide(input: Value) -> Result<Value, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Request {
+        commands: Vec<String>,
+    }
+    let request: Request = serde_json::from_value(input).map_err(|_| "Invalid command list.")?;
+    if !(1..=16).contains(&request.commands.len()) {
+        return Err("Choose one to sixteen command IDs.".into());
+    }
+    request
+        .commands
         .iter()
-        .filter(|command| assistant_command(command.id))
-        .map(|command| json!({"command": command.id, "parameters": command.params}))
-        .collect()
+        .map(|id| {
+            let command = NativeSession::commands()
+                .iter()
+                .find(|cmd| cmd.id == id && assistant_command(cmd.id))
+                .ok_or("Unknown CAD command.")?;
+            Ok(json!({"command":command.id,"parameters":command.params}))
+        })
+        .collect::<Result<Vec<_>, String>>()
+        .map(Value::Array)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -628,7 +714,13 @@ fn decode_commands(name: &str, arguments: Value) -> Result<Vec<CadCommand>, Stri
 
 #[derive(Deserialize, Serialize)]
 enum Compute {
+    Inspect {
+        archive: Vec<u8>,
+        detail: bool,
+        body: Option<String>,
+    },
     Apply {
+        vision: bool,
         archive: Vec<u8>,
         commands: Vec<(String, String)>,
     },
@@ -641,6 +733,7 @@ enum Compute {
 
 #[derive(Deserialize, Serialize)]
 enum Computed {
+    Inspection(String),
     Candidate {
         archive: Option<Vec<u8>>,
         result: String,
@@ -670,9 +763,28 @@ fn rebuild(bytes: &[u8]) -> Result<NativeSession, String> {
     Ok(session)
 }
 
+fn assistant_preview(model: &NativeSession, detail: bool, body: Option<String>) -> Value {
+    vibeshape_automation::adapter::assistant_preview(model, detail, body)
+        .unwrap_or_else(|error| json!({"unavailable":error.code}))
+}
+
 fn compute(request: Compute) -> Result<Computed, String> {
     let (session, result) = match request {
-        Compute::Apply { archive, commands } => {
+        Compute::Inspect {
+            archive,
+            detail,
+            body,
+        } => {
+            let model = rebuild(&archive)?;
+            return Ok(Computed::Inspection(
+                assistant_preview(&model, detail, body).to_string(),
+            ));
+        }
+        Compute::Apply {
+            archive,
+            commands,
+            vision,
+        } => {
             let mut model = rebuild(&archive)?;
             let base = model.source_revision();
             let commands = commands
@@ -704,7 +816,10 @@ fn compute(request: Compute) -> Result<Computed, String> {
                     result: json!({ "changed": false, "reply": capture.reply }).to_string(),
                 });
             }
-            let result = json!({ "changed": true, "reply": capture.reply, "measurements": capture.measurements });
+            let mut result = json!({ "changed": true, "reply": capture.reply, "measurements": capture.measurements });
+            if vision {
+                result["preview"] = assistant_preview(&model, true, None);
+            }
             (model, result)
         }
         Compute::Undo { head, baseline } => {
@@ -1031,6 +1146,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn vision_and_parameter_guides_respect_the_admitted_catalog() {
+        assert!(
+            !assistant_tools(true, false)
+                .iter()
+                .any(|tool| tool.name == "render_preview")
+        );
+        assert!(
+            !assistant_tools(false, true)
+                .iter()
+                .any(|tool| tool.name == "render_preview")
+        );
+        assert!(
+            assistant_tools(true, true)
+                .iter()
+                .any(|tool| tool.name == "render_preview")
+        );
+        let guide = command_guide(json!({"commands":["solid.box"]})).unwrap();
+        assert_eq!(guide.as_array().unwrap().len(), 1);
+        assert!(command_guide(json!({"commands":["view.orbit"]})).is_err());
+    }
+
+    #[test]
     fn assistant_grant_rejects_foreign_project_generation_and_transport() {
         let scope = Scope {
             project: 19,
@@ -1065,6 +1202,16 @@ mod tests {
             .apply("solid.box", &json!({"length":60,"width":40,"height":20}))
             .unwrap();
         let baseline = model.save_archive_bytes().unwrap();
+        let Computed::Inspection(overview) = compute(Compute::Inspect {
+            archive: baseline.clone(),
+            detail: false,
+            body: None,
+        })
+        .unwrap() else {
+            panic!("expected a read-only overview")
+        };
+        let overview: Value = serde_json::from_str(&overview).unwrap();
+        assert_eq!(overview["image"]["views"], json!(["isometric"]));
         let command = ("solid.box".into(), json!({
             "length":15, "width":12, "height":8, "corner":[80,0,0], "operation":"new", "body_name":"Fixture Box",
         }).to_string());
@@ -1074,12 +1221,26 @@ mod tests {
         } = compute(Compute::Apply {
             archive: baseline.clone(),
             commands: vec![command],
+            vision: true,
         })
         .unwrap()
         else {
             panic!("expected edited archive")
         };
         let result: Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(
+            result["preview"]["image"]["views"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert!(
+            result["preview"]["image"]["base64"]
+                .as_str()
+                .unwrap()
+                .starts_with("iVBOR")
+        );
         let assert_volume = |quantity: &Value, expected: f64| {
             let volume = quantity
                 .as_f64()

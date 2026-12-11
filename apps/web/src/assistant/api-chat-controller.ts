@@ -249,7 +249,11 @@ export function createApiChatController(options: ApiChatOptions) {
     try {
       apiCompletionBody(
         configuration,
-        apiAgentMessages(options.projectId, [...context, ...pendingMessages, wire]),
+        apiAgentMessages(
+          options.projectId,
+          [...context, ...pendingMessages, wire],
+          configuration.vision,
+        ),
       )
       const currentTools = ensureTools()
       return { ...parsed.data, wire, configuration, tools: currentTools }

@@ -818,6 +818,7 @@ export function createAutomationHost(
 
   async function currentDraftGeometry(
     record: ManagedDraft,
+    purpose: "preview" | "commit",
   ): Promise<AutomationHostResult<{ geometry: AutomationDraftPreview["geometry"]; at: number }>> {
     if (!record.draft.snapshot)
       return failure(hostDiagnostic("draft-empty", "The draft has no document to preview."))
@@ -827,6 +828,7 @@ export function createAutomationHost(
       record.draft.snapshot,
       configuration.geometry,
       configuration.queryDispatcher,
+      purpose,
     )
     if (!exact.ok) return failure(exact.diagnostic)
     const refreshed = await revalidateAfterGeometry(record)
@@ -1066,7 +1068,7 @@ export function createAutomationHost(
     if (!owned.ok) return owned
     const validated = await validateDraftIntent(owned.value)
     if (!validated.ok) return validated
-    const exact = await currentDraftGeometry(owned.value)
+    const exact = await currentDraftGeometry(owned.value, "preview")
     if (!exact.ok) return exact
     const snapshot = owned.value.draft.snapshot
     if (!snapshot)
@@ -1114,7 +1116,7 @@ export function createAutomationHost(
       return failure(hostDiagnostic("draft-empty", "The draft has no commands to commit."))
     const validated = await validateDraftIntent(owned.value)
     if (!validated.ok) return validated
-    const exact = await currentDraftGeometry(owned.value)
+    const exact = await currentDraftGeometry(owned.value, "commit")
     if (!exact.ok) return exact
     if (exact.value.geometry.status !== "valid")
       return failure(

@@ -7,7 +7,7 @@ import { ApiAssistantError } from "./api-errors"
 
 export type BrowserToolSession = Readonly<{
   execute: (name: string, input: unknown, signal: AbortSignal) => Promise<unknown>
-  isActive: () => boolean
+  isActive: (revision?: number) => boolean
   currentActor?: () => CommandActor | null
   dispose: () => void
 }>
@@ -28,7 +28,10 @@ export function createBrowserToolSession(projectId: string): BrowserToolSession 
   }
   const { numericalJobs: _numericalJobs, ...inlineSession } = session
   const executor = createLocalToolExecutor(inlineSession, actor)
-  const isActive = () => !closed && session.readIdentity()?.id === projectId
+  const isActive = (revision?: number) => {
+    const identity = closed ? null : session.readIdentity()
+    return identity?.id === projectId && (revision === undefined || identity.revision === revision)
+  }
   return {
     execute: createApiCadGateway({
       projectId,

@@ -1,4 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js"
+import type { renderPreviewMetadataSchema } from "@vibeshape/automation-api/render-preview"
+import type { z } from "zod"
 
 export type Photo = { mimeType: "image/png" | "image/jpeg"; data: string }
 export type Observation = { tool: string; arguments: Record<string, unknown>; result: unknown }
@@ -7,6 +9,12 @@ export type DecisionState = {
   instructions: string
   history: Observation[]
   photos: Photo[]
+  modelInfo?: { documentId: string; revision: number; result: unknown }
+  imageContext?: {
+    referenceCount: number
+    preview?: { imageIndex: number } & z.infer<typeof renderPreviewMetadataSchema>
+  }
+  catalogMode?: "compact" | "full"
   session?: {
     requests: string[]
     omittedRequests?: number
@@ -20,6 +28,7 @@ export type DecisionState = {
 export type NextAction =
   | { kind: "done" }
   | { kind: "blocked" }
+  | { kind: "expand_catalog" }
   | {
       kind: "tool"
       tool: Tool

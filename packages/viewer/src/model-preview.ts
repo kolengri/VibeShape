@@ -43,6 +43,7 @@ export type ModelPreviewCamera = Readonly<{
 export type ModelPreviewOptions = Readonly<{
   quality?: "overview" | "detail"
   views?: readonly ViewerStandardView[]
+  labelCenters?: readonly ViewerVector3[]
   camera?: ModelPreviewCamera
 }>
 
@@ -71,6 +72,7 @@ type PreviewCamera = Readonly<{
 type PreviewRequest = Readonly<{
   quality: "overview" | "detail"
   meshes: readonly ViewerMesh[]
+  markers: Vector3[]
   corners: readonly Vector3[]
   views: readonly ModelPreviewView[]
   camera?: PreviewCamera
@@ -256,6 +258,16 @@ function validatedQuality(value: ModelPreviewOptions["quality"]) {
   return quality
 }
 
+function normalizedMarkers(
+  centers: ModelPreviewOptions["labelCenters"],
+  center: Vector3,
+  scale: number,
+) {
+  return (centers ?? [])
+    .slice(0, 12)
+    .map((point) => new Vector3(...point).sub(center).divideScalar(scale))
+}
+
 function snapshotRequest(
   meshes: readonly ViewerMesh[],
   options: ModelPreviewOptions,
@@ -283,6 +295,7 @@ function snapshotRequest(
   return {
     quality,
     meshes: snapshots,
+    markers: normalizedMarkers(options.labelCenters, center, scale),
     corners,
     views,
     ...(custom ? { camera: normalizeCamera(custom, center, scale) } : {}),
@@ -385,6 +398,53 @@ function drawOrientation(
   }
 }
 
+function drawBodyLabels(
+  context: CanvasRenderingContext2D,
+  markers: Vector3[],
+  camera: OrthographicCamera,
+  width: number,
+  height: number,
+) {
+  const placed: { x: number; y: number }[] = []
+  context.font = "bold 12px system-ui"
+  context.textAlign = "center"
+  context.textBaseline = "middle"
+  markers.forEach((point, index) => {
+    const projected = point.clone().project(camera)
+    if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1) return
+    const px = ((projected.x + 1) * width) / 2,
+      py = ((1 - projected.y) * height) / 2
+    for (let i = 0; i < 80; i++) {
+      const radius = 13 * Math.sqrt(i + 2)
+      const x = Math.round(px + Math.cos(i * 2.4) * radius),
+        y = Math.round(py + Math.sin(i * 2.4) * radius)
+      if (
+        x < 11 ||
+        x > width - 11 ||
+        y < 11 ||
+        y > height - 11 ||
+        placed.some((p) => Math.hypot(x - p.x, y - p.y) < 22)
+      )
+        continue
+      placed.push({ x, y })
+      context.strokeStyle = "#fff"
+      context.lineWidth = 1.5
+      context.beginPath()
+      context.moveTo(px, py)
+      context.lineTo(x, y)
+      context.stroke()
+      context.beginPath()
+      context.arc(x, y, 10, 0, Math.PI * 2)
+      context.fillStyle = "#113963"
+      context.fill()
+      context.stroke()
+      context.fillStyle = "#fff"
+      context.fillText(String(index + 1), x, y)
+      break
+    }
+  })
+}
+
 function renderPanels(
   renderer: WebGLRenderer,
   scene: Scene,
@@ -419,6 +479,15 @@ function renderPanels(
       x + PANEL_PADDING,
       y + PANEL_HEADER_HEIGHT + PANEL_PADDING,
     )
+    if (request.markers.length === 1) {
+      // A centered badge can obscure a bore or make a solid look drilled.
+      context.fillText("#1", x + cellWidth / 2, y + 28)
+    } else if (request.markers.length) {
+      context.save()
+      context.translate(x + PANEL_PADDING, y + PANEL_HEADER_HEIGHT + PANEL_PADDING)
+      drawBodyLabels(context, request.markers, camera, surfaceWidth, surfaceHeight)
+      context.restore()
+    }
     drawOrientation(context, camera, x + cellWidth - 38, y + 27)
   }
 }
