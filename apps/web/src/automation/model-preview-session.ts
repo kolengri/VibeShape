@@ -14,11 +14,14 @@ import type {
 import { isReferenceGeometryFeature } from "@vibeshape/domain"
 import { type DocumentSnapshot, documentSnapshotSchema } from "@vibeshape/domain/document"
 import type { ModelPreviewOptions, renderModelPreview } from "@vibeshape/viewer/model-preview"
-import type { ViewerMesh } from "@vibeshape/viewer/three-viewport"
 import { terminalModelBodies } from "../features/part-design/model-bodies"
+import type { createPreviewReuse } from "./preview-reuse"
 
 type ModelPreview = Extract<RenderPreviewResult, { source: "model" }>
-type PreviewOptions = Pick<RenderPreviewArguments, "quality" | "views" | "target" | "camera">
+type PreviewOptions = Pick<
+  RenderPreviewArguments,
+  "quality" | "views" | "target" | "camera" | "labels"
+>
 type SuccessfulRebuild = Extract<
   Awaited<ReturnType<DisposableDocumentPreview["preview"]>>,
   { ok: true }
@@ -32,7 +35,7 @@ function previewMeshes(
   snapshot: DocumentSnapshot,
   result: SuccessfulRebuild,
   target: PreviewOptions["target"],
-): readonly ViewerMesh[] | null {
+) {
   const rebuild = result.rebuild
   if (!rebuild) return null
   const bodies = target
@@ -61,7 +64,8 @@ function previewMeshes(
         (body.representation === "triangle-mesh" ||
           (body.shape.solidCount > 0 && body.shape.volume > 0)),
     )
-    .map(({ featureId, outputRole, mesh }) => ({
+    .map(({ featureId, outputRole, mesh, shape }) => ({
+      bounds: shape.bounds,
       ...mesh,
       featureId,
       ...(outputRole === undefined ? {} : { outputRole }),
@@ -84,11 +88,22 @@ function renderableMeshes(
   return { ok: true as const, meshes }
 }
 
+function bodyLegend(meshes: NonNullable<ReturnType<typeof previewMeshes>>) {
+  return meshes.slice(0, 12).map(({ featureId, outputRole, bounds: { min, max } }, index) => ({
+    label: index + 1,
+    featureId,
+    outputRole: outputRole ?? "result",
+    sizeMm: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+    centerMm: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2] as const,
+  }))
+}
+
 function renderedEvidence(
   snapshot: DocumentSnapshot,
   rebuilt: SuccessfulRebuild,
   options: PreviewOptions,
   bodyCount: number,
+  legend: ReturnType<typeof bodyLegend> | undefined,
   image: Awaited<ReturnType<typeof renderModelPreview>>,
 ): AutomationHostResult<ModelPreview> {
   const parsed = renderPreviewResultSchema.safeParse({
@@ -98,6 +113,7 @@ function renderedEvidence(
     generation: rebuilt.evidence.generation,
     geometryStatus: rebuilt.valid ? "valid" : "invalid",
     bodyCount,
+    ...(legend ? { legend } : {}),
     quality: options.quality ?? "overview",
     ...(options.target ? { target: options.target } : {}),
     ...(options.camera ? { camera: options.camera } : {}),
@@ -130,10 +146,14 @@ function rebuildFailure(
   )
 }
 
-function viewerOptions(options: PreviewOptions): ModelPreviewOptions {
+function viewerOptions(
+  options: PreviewOptions,
+  legend: ReturnType<typeof bodyLegend> | undefined,
+): ModelPreviewOptions {
   const camera = options.camera
   return {
     quality: options.quality ?? "overview",
+    ...(legend ? { labelCenters: legend.map((row) => row.centerMm) } : {}),
     ...(options.views ? { views: options.views } : {}),
     ...(camera
       ? {
@@ -152,6 +172,7 @@ function viewerOptions(options: PreviewOptions): ModelPreviewOptions {
 export function createModelPreviewSession(
   input: Readonly<{
     documents: AutomationDocumentPort
+    reuse?: ReturnType<typeof createPreviewReuse>
     preview: DisposableDocumentPreview
     render: typeof renderModelPreview
     unsupportedRepresentation?: (target: PreviewOptions["target"]) => string | null
@@ -173,7 +194,8 @@ export function createModelPreviewSession(
   ) {
     const unsupported = input.unsupportedRepresentation?.(options.target)
     if (unsupported) return failure("preview-representation-unsupported", unsupported)
-    const rebuilt = await input.preview.preview(snapshot)
+    const rebuilt = await (input.reuse?.read(snapshot, input.preview) ??
+      input.preview.preview(snapshot))
     const cancelled = unavailable(operationEpoch, signal)
     if (cancelled) return cancelled
     if (!rebuilt.ok) return rebuildFailure(rebuilt.code)
@@ -193,7 +215,8 @@ export function createModelPreviewSession(
       if (inactive) return inactive
       const bodies = await prepareGeometry(snapshot, requestedOptions, operationEpoch, signal)
       if (!bodies.ok) return bodies
-      const image = await input.render(bodies.meshes, viewerOptions(requestedOptions))
+      const legend = requestedOptions.labels ? bodyLegend(bodies.meshes) : undefined
+      const image = await input.render(bodies.meshes, viewerOptions(requestedOptions, legend))
       const encoded = unavailable(operationEpoch, signal)
       if (encoded) return encoded
       return renderedEvidence(
@@ -201,6 +224,7 @@ export function createModelPreviewSession(
         bodies.rebuilt,
         requestedOptions,
         bodies.meshes.length,
+        legend,
         image,
       )
     } catch {
@@ -265,10 +289,12 @@ export function createModelPreviewSession(
     read,
     renderSnapshot,
     cancel() {
+      input.reuse?.clear()
       epoch++
       input.preview.cancel()
     },
     dispose() {
+      input.reuse?.clear()
       closed = true
       epoch++
       input.preview.dispose()

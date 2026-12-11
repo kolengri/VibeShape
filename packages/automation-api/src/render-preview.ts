@@ -51,6 +51,7 @@ export const renderPreviewCameraSchema = z
   }, "The camera needs a distinct position/target and a nonparallel, nonzero up vector.")
 
 const options = {
+  labels: z.boolean().optional(),
   revision: revisionSchema,
   quality: renderPreviewQualitySchema.optional(),
   views: renderPreviewViewsSchema.optional(),
@@ -115,7 +116,21 @@ export const renderedPreviewImageSchema = previewImageFieldsSchema.refine(
   "PNG dimensions must match the bounded image metadata.",
 )
 
+const xyz = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+const bodyLegend = z
+  .array(
+    renderPreviewTargetSchema.extend({
+      label: z.number().int().positive(),
+      sizeMm: xyz.refine((size) => size.every((n) => n >= 0)),
+      centerMm: xyz,
+    }),
+  )
+  .min(1)
+  .max(12)
+  .refine((rows) => rows.every((row, i) => row.label === i + 1))
+
 const evidence = {
+  legend: bodyLegend.optional(),
   documentId: documentIdSchema,
   revision: revisionSchema,
   generation: z.number().int().nonnegative().safe(),
@@ -194,6 +209,13 @@ export function renderPreviewResultContextMatches(
     value.data.quality === (operation.data.arguments.quality ?? "overview") &&
     revisionMatches(operation.data.arguments, value.data, documentId) &&
     targetMatches(operation.data.arguments, value.data) &&
+    (operation.data.arguments.labels
+      ? value.data.legend?.length === Math.min(12, value.data.bodyCount)
+      : value.data.legend === undefined) &&
+    (!value.data.target ||
+      !value.data.legend ||
+      (value.data.legend[0]?.featureId === value.data.target.featureId &&
+        value.data.legend[0]?.outputRole === value.data.target.outputRole)) &&
     viewsMatch(operation.data.arguments, value.data) &&
     JSON.stringify(value.data.camera) === JSON.stringify(operation.data.arguments.camera)
   )

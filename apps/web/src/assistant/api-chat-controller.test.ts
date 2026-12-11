@@ -432,6 +432,128 @@ describe("browser API project chat", () => {
     chat.dispose()
   })
 
+  it.each([
+    { vision: true, followUp: "discovery", sent: true },
+    { vision: false, followUp: "discovery", sent: false },
+    { vision: true, followUp: "write", sent: false },
+    { vision: true, followUp: "external-edit", sent: false },
+  ])("sends only current transient images in a batch (%o)", async ({ vision, followUp, sent }) => {
+    const storage = disk()
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+    const preview = {
+      ok: true,
+      value: {
+        source: "model",
+        documentId: projectId,
+        revision: 7,
+        generation: 1,
+        geometryStatus: "valid",
+        bodyCount: 1,
+        quality: "overview",
+        image: { mimeType: "image/png", base64: png, width: 1, height: 1, views: ["isometric"] },
+      },
+    }
+    const requests: string[] = []
+    const chat = createApiChatController({
+      projectId,
+      storage,
+      createTools: () => ({
+        ...tools(),
+        isActive: (revision) => revision === undefined || followUp !== "external-edit",
+        execute: async (name, input) => {
+          if (name === "discover_cad_tools") return { tools: [] }
+          if (JSON.stringify(input).includes("model_info"))
+            throw new Error("Initial preview unavailable")
+          return JSON.stringify(input).includes("render_preview") ? preview : { ok: true }
+        },
+      }),
+      fetch: async (_url, request) => {
+        requests.push(String(request?.body))
+        if (requests.length === 1)
+          return completion("", [
+            call("inspect", "call_cad_tool", {
+              name: "render_preview",
+              arguments: { source: "model", revision: 7 },
+            }),
+            followUp === "write"
+              ? call("write", "call_cad_tool", { name: "undo_model", arguments: {} })
+              : call("discover", "discover_cad_tools", { query: "model_info" }),
+          ])
+        return completion("Done")
+      },
+    })
+    chat.start()
+    await chat.connect({ ...configuration, vision })
+    await chat.send("Inspect")
+    await idle(chat)
+    expect(chat.getSnapshot().error).toBeNull()
+    expect(requests[1]?.includes(`data:image/png;base64,${png}`)).toBe(sent)
+    expect(requests[1]?.split(png)).toHaveLength(sent ? 2 : 1)
+    expect(requests[1]).toContain("geometryStatus")
+    expect(JSON.stringify(chat.getSnapshot().messages)).not.toContain(png)
+    await chat.send("Continue")
+    await idle(chat)
+    expect(requests[2]).not.toContain(png)
+    expect(JSON.stringify(await readChatHistory(projectId, storage))).not.toContain(png)
+    chat.dispose()
+  })
+
+  it("retains a confirmed save when Stop interrupts its advisory detail render", async () => {
+    const rendering = Promise.withResolvers<void>()
+    const requests: string[] = []
+    const chat = createApiChatController({
+      projectId,
+      storage: disk(),
+      createTools: () => ({
+        ...tools(),
+        execute: async (_name, input, signal) => {
+          const request = JSON.stringify(input)
+          if (request.includes("model_info")) return { ok: false }
+          if (request.includes("commit_draft"))
+            return {
+              ok: true,
+              value: {
+                schemaVersion: 1,
+                draftId: otherProjectId,
+                documentId: projectId,
+                revision: 7,
+                baseRevision: 6,
+                commandCount: 1,
+              },
+            }
+          rendering.resolve()
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+          })
+        },
+      }),
+      fetch: async (_url, request) => {
+        requests.push(String(request?.body))
+        return requests.length === 1
+          ? completion("", [
+              call("commit", "call_cad_tool", {
+                name: "commit_draft",
+                arguments: { draftId: otherProjectId },
+              }),
+            ])
+          : completion("Saved")
+      },
+    })
+    await chat.connect({ ...configuration, vision: true })
+    await chat.send("Save")
+    await rendering.promise
+    await chat.cancel()
+    const saved = chat.getSnapshot().messages.find(({ role }) => role === "tool")
+    expect(saved?.tool).toMatchObject({ title: "commit_draft", status: "completed" })
+    expect(JSON.parse(saved?.text ?? "").result.value.revision).toBe(7)
+    await chat.send("Continue")
+    await idle(chat)
+    expect(requests[1]).toContain("completed")
+    expect(requests[1]).toContain("commit_draft")
+    chat.dispose()
+  })
+
   it("starts no CAD session or request before Connect and Send, then reuses bounded per-project transcript persistence", async () => {
     const storage = disk()
     let sessions = 0,

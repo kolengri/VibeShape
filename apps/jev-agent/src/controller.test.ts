@@ -141,7 +141,7 @@ function questionFixture(input: AssistantQuestionInput = questionInput) {
 
 describe("Jev continuous execution", () => {
   it("continues beyond the former maximum with retained answers and draft state", async () => {
-    const read: Tool = { name: "model_info", inputSchema: { type: "object" } }
+    const read: Tool = { name: "model_tree", inputSchema: { type: "object" } }
     const commit: Tool = { name: "commit_draft", inputSchema: { type: "object" } }
     let decisions = 0
     let questions = 0
@@ -170,11 +170,11 @@ describe("Jev continuous execution", () => {
     const sequence: Decision[] = [
       action(question, questionInput),
       action(tool, { baseRevision: 0 }),
-      ...Array.from({ length: 60 }, () => action(read, {})),
+      ...Array.from({ length: 60 }, () => action(read, { revision: 0 })),
       action(question, questionInput),
       action(question, questionInput),
       action(commit, { draftId: documentId }),
-      action(read, {}),
+      action(read, { revision: 0 }),
       { kind: "done", confidence: 1 },
     ]
     const f = fixture({
@@ -241,7 +241,7 @@ describe("Jev continuous execution", () => {
       name: kind === "assembly" ? "create_assembly_draft" : "restore_draft",
       inputSchema: { type: "object" },
     }
-    const read: Tool = { name: "model_info", inputSchema: { type: "object" } }
+    const read: Tool = { name: "model_tree", inputSchema: { type: "object" } }
     const finish: Tool = { name: finishName, inputSchema: { type: "object" } }
     const action = (tool: Tool, args: Record<string, unknown>): Decision => ({
       kind: "tool",
@@ -250,7 +250,7 @@ describe("Jev continuous execution", () => {
       needsArguments: false,
       confidence: 1,
     })
-    const reads = Array.from({ length: 16 }, () => action(read, {}))
+    const reads = Array.from({ length: 16 }, () => action(read, { revision: 0 }))
     const sequence: Decision[] = [
       action(
         open,
@@ -1107,7 +1107,7 @@ describe("Jev CAD control loop", () => {
       }),
       resolveDecision: async (state, tools) => {
         resolved.push(state.goal)
-        expect(state.history.at(-1)?.tool).toBe("model_info")
+        expect(state.modelInfo).toMatchObject({ documentId, revision: 0 })
         expect(tools).toEqual([tool])
         return { kind: "tool", tool, arguments: { baseRevision: 0 }, needsArguments: false }
       },

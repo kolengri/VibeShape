@@ -13,9 +13,11 @@ import {
 import { localToolDescriptions } from "@vibeshape/automation-api/tool-metadata"
 import { z } from "zod"
 import { projectAssistantContext } from "../../desktop/src/assistant-project-context"
+import { selectTools, wantsShapeEvidence } from "./catalog"
 import type { DecisionState } from "./contracts"
 import { createController } from "./controller"
 import { createJevDecision } from "./decision"
+import { allowedTool } from "./tool-contract"
 
 const state: DecisionState = {
   goal: "Create a box",
@@ -95,6 +97,58 @@ function cadTools() {
 }
 
 describe("Jev decision batching", () => {
+  test("shortlists native CAD stages for a Russian shape request and its continuation", async () => {
+    const documentId = "0195b5ac-b213-7f2c-9c33-67a36a7f21ac"
+    const goal = "Сделай корпус с отверстиями и скруглениями"
+    const entrypoint = projectAssistantContext(documentId)
+    const toolbar = [...cadTools(), agentSkillTool, assistantQuestionTool]
+      .map((tool) => ToolSchema.parse(tool))
+      .filter(({ name }) => allowedTool(name) && name !== "model_info")
+    const context: DecisionState = {
+      ...state,
+      goal: `${entrypoint}\nпродолжай`,
+      session: {
+        ...state.session,
+        requests: [`${entrypoint}\n${goal}`],
+        answeredQuestions: [],
+        readSkills: [],
+      },
+    }
+    expect(wantsShapeEvidence(context)).toBe(true)
+    const selected = selectTools(toolbar, context, true)
+    const names = selected.map(({ name }) => name)
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "create_draft",
+        "create_sketch",
+        "create_extrude",
+        "create_shell",
+        "create_hole",
+        "create_fillet",
+        "preview_draft",
+        "commit_draft",
+        "render_preview",
+      ]),
+    )
+    expect(names).not.toContain("request_lightweighting")
+    const { decide, calls } = fixture({ action: answer("done") })
+    await decide(context, toolbar, signal())
+    await decide({ ...context, catalogMode: "compact" }, selected, signal())
+    const fullBytes = Buffer.byteLength(String(calls[0]?.init.body))
+    const compactBytes = Buffer.byteLength(String(calls[1]?.init.body))
+    expect(compactBytes).toBeLessThan(fullBytes * 0.4)
+  })
+
+  test("offers expansion as an explicit control only for a compact catalog", async () => {
+    const { decide } = fixture({ action: answer("expand_catalog") })
+    await expect(
+      decide({ ...state, catalogMode: "compact" }, [inspectTool], signal()),
+    ).resolves.toMatchObject({ kind: "expand_catalog" })
+    await expect(
+      decide({ ...state, catalogMode: "full" }, [inspectTool], signal()),
+    ).rejects.toThrow("invalid action answer")
+  })
+
   test("keeps the real CAD catalog within the selector budget without transmitting nested schemas", async () => {
     const tools = cadTools()
     const { decide, calls } = fixture({ action: answer("done") })
@@ -142,7 +196,7 @@ describe("Jev decision batching", () => {
     )
   })
   test.each(["short", "near-limit"] as const)(
-    "preserves full controller instructions and current diagnostic evidence (%s goal)",
+    "preserves embedded workflow instructions and current diagnostic evidence (%s goal)",
     async (size) => {
       const goal = "Inspect the current model. ".repeat(size === "short" ? 1 : 1100)
       const documentId = "0195b5ac-b213-7f2c-9c33-67a36a7f21ac"
@@ -184,7 +238,7 @@ describe("Jev decision batching", () => {
       const instructions = readAgentSkillResource("vibeshape://agent-skills/vibeshape-use/SKILL.md")
         ?.contents[0]?.text
       expect(instructions).toBeDefined()
-      const { decide, calls } = fixture({ action: answer("blocked") })
+      const { decide, calls } = fixture({ action: answer("done") })
       const controller = createController({
         port: {
           tools: [...cadTools(), agentSkillTool, assistantQuestionTool].map((tool) =>
@@ -223,18 +277,25 @@ describe("Jev decision batching", () => {
             goal: z.string(),
             instructions: z.string(),
             history: z.array(z.unknown()),
+            modelInfo: z.unknown(),
+            catalog: z.record(z.string(), z.string()),
           }),
         })
         .parse(JSON.parse(String(calls[0]?.init.body)))
-      expect(payload.state.instructions).toContain("Never replay an uncertain write.")
+      expect(payload.state.instructions).toContain("repeat an uncertain write")
       expect(payload.state.goal).toBe(`${projectAssistantContext(documentId)}\n${goal}`)
-      expect(payload.state.instructions.endsWith(instructions ?? "")).toBe(true)
-      expect(payload.state.history).toEqual([
-        { tool: "model_info", arguments: {}, result: { result: { ok: true, value } } },
-      ])
-      expect(new Headers(calls[0]?.init.headers).get("TypeSafe-Danger-Zone-Long-Context")).toBe(
-        "true",
-      )
+      expect(payload.state.instructions).toContain("## Load only the relevant workflow")
+      expect(payload.state.instructions).toContain("## Efficient inspection")
+      expect(payload.state.history).toEqual([])
+      expect(payload.state.modelInfo).toEqual({
+        documentId,
+        revision: 0,
+        result: { result: { ok: true, value } },
+      })
+      expect(Object.keys(payload.state.catalog).length).toBeLessThan(45)
+      expect(
+        new Headers(calls[0]?.init.headers).get("TypeSafe-Danger-Zone-Long-Context"),
+      ).toBeNull()
     },
   )
   test("keeps small decision requests within the default context mode", async () => {

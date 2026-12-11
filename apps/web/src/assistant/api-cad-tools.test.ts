@@ -28,6 +28,21 @@ describe("browser CAD gateway", () => {
         throw new Error("Discovery must not execute CAD.")
       },
     })
+    for (const query of ["model_info", "commit_draft", "preview_draft", "create_box"]) {
+      const match = pageSchema.parse(await gateway("discover_cad_tools", { query }, signal))
+      expect(match.total).toBe(1)
+      expect(match.tools[0]?.name).toBe(query)
+      expect(match.tools[0]?.inputSchema).toBeDefined()
+    }
+    const compact = await gateway(
+      "discover_cad_tools",
+      { query: "inspection", summaryOnly: true },
+      signal,
+    )
+    expect(compact).toMatchObject({
+      tools: expect.arrayContaining([expect.objectContaining({ name: expect.any(String) })]),
+    })
+    expect(JSON.stringify(compact)).not.toContain("inputSchema")
     const names: string[] = []
     let cursor: number | null = 0
     while (cursor !== null) {

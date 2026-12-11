@@ -13,6 +13,7 @@ const choiceAnswer = z.object({
   choice: z.string(),
   confidence: z.number().finite().min(0).max(1),
 })
+const controlAction = z.enum(["done", "blocked", "expand_catalog"])
 const complexKeywords = [
   "$ref",
   "$dynamicRef",
@@ -123,12 +124,17 @@ function parameterQuestions(tool: Tool, id: string, closed: Map<string, ClosedPa
   return { questions, parameters }
 }
 
-function decisionQuestions(tools: Tool[]) {
+function decisionQuestions(tools: Tool[], compact: boolean) {
   const actions = new Map(tools.map((tool, index) => [`t${index}`, tool]))
   const criteria: Record<string, string> = {
     done: "Stop: the user's goal has been achieved, supported by the observed results.",
     blocked:
       "Stop: the goal is not achieved and no advertised tool can safely make progress with the available information.",
+    ...(compact
+      ? {
+          expand_catalog: "View all eligible tools if the compact catalog lacks the needed action.",
+        }
+      : {}),
   }
   const catalog: Record<string, string> = {}
   for (const [id, tool] of actions) {
@@ -159,9 +165,8 @@ function selectedDecision(
   answers: Record<string, unknown>,
   plan: ReturnType<typeof decisionQuestions>,
 ): Decision {
-  if (action.choice === "done" || action.choice === "blocked") {
-    return { kind: action.choice, confidence: action.confidence }
-  }
+  const control = controlAction.safeParse(action.choice)
+  if (control.success) return { kind: control.data, confidence: action.confidence }
   const tool = plan.actions.get(action.choice)
   const branch = plan.branches.get(action.choice)
   if (!tool || !branch) throw new JevFailure("Jev returned an unknown tool action.")
@@ -198,6 +203,8 @@ function decisionContent(state: DecisionState, catalog: Record<string, string>) 
     session: state.session,
     instructions: state.instructions,
     history: [...state.history],
+    modelInfo: state.modelInfo,
+    imageContext: state.imageContext,
     catalog,
     ...(state.uncertainOutcome ? { uncertainOutcome: state.uncertainOutcome } : {}),
   }
@@ -216,7 +223,7 @@ function decisionContent(state: DecisionState, catalog: Record<string, string>) 
 export function createJevDecision(client: TypeSafeClient, model: string): Decide {
   return async (state, tools, signal) => {
     signal.throwIfAborted()
-    const plan = decisionQuestions(tools)
+    const plan = decisionQuestions(tools, state.catalogMode === "compact")
     const questionBytes = Buffer.byteLength(JSON.stringify(plan.questions))
     if (questionBytes > 128 * 1024)
       throw new JevFailure("The Jev question catalog exceeds its 128 KiB budget.")

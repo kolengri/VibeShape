@@ -37,7 +37,7 @@ const decisionInstructions =
   "Follow the operator workflow in state.instructions. Select only an advertised tool; its arguments will be completed separately from the goal and observed evidence. " +
   "Use ask_user_question when necessary design details are missing. Choose done only when observed tool results satisfy the goal, or blocked when no supported next step exists. " +
   "When state.uncertainOutcome is present, only read-only inspection is permitted. Never replay an uncertain write. " +
-  'Return {"action":"<tool name, done, or blocked>"}. Do not call tools or include explanations.'
+  'Return {"action":"<advertised tool name or available control action>"}. Do not call tools or include explanations.'
 
 function checkCancellation(signal: AbortSignal) {
   if (signal.aborted) throw new JevFailure("Argument completion was cancelled.")
@@ -100,6 +100,8 @@ function argumentRequest(
         session: state.session,
         instructions: state.instructions,
         history: state.history,
+        modelInfo: state.modelInfo,
+        imageContext: state.imageContext,
         ...(state.uncertainOutcome ? { uncertainOutcome: state.uncertainOutcome } : {}),
         photoCount: state.photos.length,
         photoContext:
@@ -224,13 +226,15 @@ async function requestObject(
 export function createDecisionResolver(config: ArgumentConfig): ResolveDecision {
   return async (state, tools, signal) => {
     checkCancellation(signal)
+    const controls =
+      state.catalogMode === "compact" ? ["done", "blocked", "expand_catalog"] : ["done", "blocked"]
     const decisionTool: Tool = {
       name: "select_next_action",
       description: `Choose one next step from these advertised VibeShape tools: ${JSON.stringify(tools.map(({ name, description }) => ({ name, description })))}`,
       inputSchema: {
         type: "object",
         properties: {
-          action: { type: "string", enum: [...tools.map((tool) => tool.name), "done", "blocked"] },
+          action: { type: "string", enum: [...tools.map((tool) => tool.name), ...controls] },
         },
         required: ["action"],
         additionalProperties: false,
@@ -248,7 +252,12 @@ export function createDecisionResolver(config: ArgumentConfig): ResolveDecision 
       .safeParse(await requestObject(config, request, decisionInstructions, signal))
     if (!parsed.success) throw new JevFailure("The argument model returned an invalid next action.")
     const { action } = parsed.data
-    if (action === "done" || action === "blocked") return { kind: action }
+    if (
+      action === "done" ||
+      action === "blocked" ||
+      (state.catalogMode === "compact" && action === "expand_catalog")
+    )
+      return { kind: action }
     const tool = tools.find((candidate) => candidate.name === action)
     if (!tool) throw new JevFailure("The argument model selected an unavailable tool.")
     return { kind: "tool", tool, arguments: {}, needsArguments: true }

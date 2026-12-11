@@ -25,6 +25,15 @@ Edit the width and depth of the rectangle on the XY plane and its extrusion heig
 
 The rectangle template solver is `sketch-solver`. Its geometry adapter constructs an analytic Truck B-rep. The general design workbench integrates SolidCraft’s Rust engine, solver and Solidcore B-rep in an isolated CAD worker. See [the workbench build and API](workbench/README.md). In Part Design, **Export model** offers all parts or one body, including a display-hidden body. STEP exports the B-rep. STL, OBJ, GLB and 3MF export the derived triangles. Desktop save and export replace the destination atomically. The browser uses its file picker and download mechanisms.
 
+## Direct API assistant
+
+In Part Design, `model_info` lists command IDs. Use `describe_commands` to request the parameter
+guides for up to 16 selected IDs. Enable **Send model images to API** for an image-capable endpoint
+to receive an overview with model inspection and detail views with changed transactions.
+`render_preview` can isolate a named body. Images accompany one completion and stay out of chat
+history. The option starts off and applies to the selected endpoint. This API chat catalog is
+separate from paired MCP.
+
 ## Release coverage
 
 The reference is VibeShape commit `5618732f07aa47fb55922ff13a6b05cf426f98d7`. Its registries contain 101 editor command IDs, 191 local automation tool descriptions and 33 distinct Part Design and reference-geometry feature type IDs. Those registries overlap and omit some workflows exposed directly by the editor and desktop shell. Treat the shipped UI, operator contracts and executable scenarios as the functional baseline. [Product feature matrix](../../docs/product/feature-matrix.md) · [Editor entry points](../web/src/commands/editor-command.ts) · [Automation contracts](../../packages/automation-api/src/tool-metadata.ts)

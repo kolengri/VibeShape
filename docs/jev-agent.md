@@ -8,14 +8,19 @@ Browser-only chat cannot launch the bundled local process.
 
 ## Control loop
 
-1. Discover the injected MCP catalog and load the bundled `vibeshape-use` instructions.
-2. Read `model_info`, retaining the actual project identity and revision.
+1. Discover the injected MCP catalog and load the embedded workflow from bundled `vibeshape-use`.
+2. Read `model_info` and keep one current evidence record with the actual project identity and
+   revision. Recent tool history keeps the results of selected actions.
 3. Send the goal, retained session context, a bounded recent observation history, operator instructions
    and optional images to Jev.
-   One request uses the complete tool descriptions to select a tool and speculate on its closed
-   argument values. The selector catalog stores descriptions once, keyed by action ID; tool names
-   belong to action choices and argument schemas belong to parameter questions. Only the selected
-   branch's answers are consumed.
+   The shortlist combines draft lifecycle and evidence tools with tools suggested by the request,
+   active draft and recent actions. Each candidate retains its full description. Jev or the
+   helper can choose `expand_catalog` to see every eligible tool for the current decision. A
+   blocked shortlist decision also tries the full eligible catalog before stopping. The same
+   read-only restriction applies during uncertain-write recovery.
+   The catalog stores descriptions once, keyed by action ID. Tool names belong to action choices
+   and argument schemas belong to parameter questions. Only the selected branch's answers are
+   consumed.
 4. If arguments need free text, numbers, identifiers or nested geometry, send only the selected
    tool's full schema to the separately configured small language model and request a JSON argument
    object. Preserve the values and omissions Jev selected.
@@ -54,6 +59,8 @@ turn reuse their validated answer; no second dialog opens. The message and field
 both match, so different questions with generic field names still ask for their own answer.
 Changed fields or a new user turn can also ask a fresh question. Retained answers are task data, not new
 authority. Successful commit or discard clears the active draft receipt.
+Reads of the long bundled modeling reference retain task-relevant sections in Jev's decision
+history, with omissions marked. The MCP tool result follows the existing skill resource contract.
 
 ## Configure and connect
 
@@ -234,8 +241,13 @@ ACP JSON-RPC, so it is intended for an ACP client rather than an interactive ter
   the provider documents higher latency and lower accuracy than its default context window. These
   byte ceilings are application limits, not token-count estimates or a context-acceptance guarantee.
 - Incoming prompt text is bounded to 48 KB. At most four PNG/JPEG inputs are accepted, with a
-  combined 512 KiB base64 budget. Fresh `render_preview` image blocks can join the next Jev request
-  when images are enabled. Unsupported images are rejected rather than silently ignored.
+  combined 512 KiB base64 budget. With images enabled and room in that budget, shape tasks can
+  include an automatic overview of the saved model, an overview of an exact valid draft preview,
+  and a detail sheet of a newly confirmed saved stage. Automatic labels use the advertised
+  `render_preview` option. Its legend identifies returned bodies within that revision.
+  The decision context identifies user reference images separately from the CAD render.
+  Model renders expire when the saved revision changes; draft renders also expire after a
+  successful draft edit. A missed render can still leave exact measurement evidence available.
 - The default confidence threshold is provisional, not calibrated on CAD tasks. It routes uncertain
   selections to the configured argument model, never permission to bypass CAD validation. This
   adds a selection request before ordinary argument completion; provider failures are not retried.
@@ -253,6 +265,10 @@ ACP JSON-RPC, so it is intended for an ACP client rather than an interactive ter
 - An offline serialization check of the same 159-tool native catalog reduced the empty-history
   selector request from 770,468 to 146,855 bytes by sharing compact descriptions and keeping nested
   schemas out of action selection. This measures request size, not provider latency or accuracy.
+- A later offline check compared the full 189-tool catalog with a 50-tool shortlist for a Russian
+  request for an enclosure with holes and fillets. With the same goal and instructions, the
+  uncompressed selector body fell from 172,449 to 55,623 bytes, and speculative questions fell
+  from 89 to 24. This fixture made no live provider call.
 
 ## Why this architecture
 

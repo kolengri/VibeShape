@@ -50,7 +50,11 @@ function useApiConnectionForm(
     }
   }
   const form = useAppForm({
-    defaultValues: { ...initial, provider: apiPresetId(initial.endpoint) } satisfies ApiFormValues,
+    defaultValues: {
+      ...initial,
+      vision: initial.vision ?? false,
+      provider: apiPresetId(initial.endpoint),
+    } satisfies ApiFormValues,
     validators: {
       onSubmit: ({ value }) => validate(value),
       onChange: ({ value, formApi }) =>
@@ -83,6 +87,7 @@ function useApiConnectionForm(
     if (provider === "custom") custom.current = { endpoint, model, stream }
   }
   const editEndpoint = () => {
+    form.setFieldValue("vision", false)
     form.setFieldValue("provider", "custom", { dontRunListeners: true })
     form.setFieldValue("apiKey", "", { dontRunListeners: true })
     rememberCustom()
@@ -90,6 +95,7 @@ function useApiConnectionForm(
   const chooseProvider = (provider: string) => {
     const preset = apiPresets.find((entry) => entry.id === provider)
     if (!preset && provider !== "custom") return
+    form.setFieldValue("vision", false)
     const next = preset ? { endpoint: preset.endpoint, model: "", stream: true } : custom.current
     if (next.endpoint.trim() !== form.state.values.endpoint)
       form.setFieldValue("apiKey", "", { dontRunListeners: true })
@@ -136,10 +142,11 @@ export function ApiConfigurationForm({
     rememberCustom,
   } = useApiConnectionForm(chat, busy, connected, onConfigured)
   const id = useId()
+  const connectionLocked = busy || connected
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
       {(submitting) => {
-        const locked = busy || connected || submitting
+        const locked = connectionLocked || submitting
         return (
           <Form
             id={id}
@@ -198,6 +205,11 @@ export function ApiConfigurationForm({
                   />
                 )}
               </form.AppField>
+              {chat && (
+                <form.AppField name="vision">
+                  {(field) => <field.CheckboxField label={t("vision")} disabled={locked} />}
+                </form.AppField>
+              )}
               <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
                 <summary className="cursor-pointer text-xs font-medium">{t("advanced")}</summary>
                 <div className="mt-2 grid gap-2">

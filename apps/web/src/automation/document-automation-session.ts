@@ -23,6 +23,7 @@ import { automationReviews } from "./automation-review-controller"
 import { createCommittedSketchInspection } from "./committed-sketch-inspection"
 import type { FaceAlignmentPreparationPort } from "./local-face-alignment-command"
 import { createModelPreviewSession } from "./model-preview-session"
+import { createPreviewReuse } from "./preview-reuse"
 import { mayAutoApplyCadReview } from "./session-auto-apply"
 
 function sameDraftRevision(
@@ -82,9 +83,11 @@ export function createDocumentAutomationSession(
           : {},
       ),
   })
+  const reuse = createPreviewReuse()
   const renderedPreview = createModelPreviewSession({
     documents: input.documents,
     render: renderModelPreview,
+    reuse,
     ...(input.unsupportedPreviewRepresentation
       ? { unsupportedRepresentation: input.unsupportedPreviewRepresentation }
       : {}),
@@ -212,11 +215,14 @@ export function createDocumentAutomationSession(
         if (!result.ok) throw new Error(result.code)
         return result.edges
       },
-      async evaluate(snapshot) {
+      async evaluate(snapshot, purpose) {
         reviewEvaluation = null
         const epoch = previewEpoch
         if (closed) throw new Error("The browser automation session is closed.")
-        const result = await preview.preview(snapshot)
+        const result =
+          purpose === "preview"
+            ? await reuse.read(snapshot, preview)
+            : await preview.preview(snapshot)
         if (closed || epoch !== previewEpoch)
           throw new Error("The browser draft preview was cancelled.")
         if (!result.ok) throw new Error(result.code)
@@ -262,6 +268,7 @@ export function createDocumentAutomationSession(
           issues: [],
         },
       }
+    reuse.clear()
     commitActive = true
     reviews.clearDraftViewport(reviewOwner)
     reviewEvaluation = null
@@ -376,6 +383,7 @@ export function createDocumentAutomationSession(
         return presentDraftPreview(actor, request, previewEpoch)
       },
       async discardDraft(actor: unknown, request: unknown) {
+        reuse.clear()
         const result = await host.discardDraft(actor, request)
         if (result.ok) reviews.clearDraftViewport(reviewOwner)
         return result

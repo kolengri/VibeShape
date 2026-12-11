@@ -4599,6 +4599,7 @@
         "apiKeyInvalid": "Enter an API key with up to 4096 characters and no line breaks.",
         "keyMemory": "The key stays in memory until this app is closed or reloaded. Endpoint and model settings are remembered on this device.",
         "stream": "Stream responses (SSE)",
+        "vision": "Send model previews to this provider (requires image support)",
         "connect": "Connect and enable project access",
         "disconnect": "Disconnect API",
         "connected": "API enabled for this project",

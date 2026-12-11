@@ -62,6 +62,14 @@ result, without the job facade or an overall assistant-turn deadline. Individual
 requests retain their separate timeout. This avoids spending agent tool rounds polling a local
 calculation; Stop and session disposal still interrupt it.
 
+In the classic browser API chat, exact tool-name discovery returns one schema. Category or keyword
+search supports compact `summaryOnly` pages. Core lifecycle arguments are supplied in the prompt.
+**Send model previews to this provider** opts the configured endpoint into automatic overview
+images at turn start and after valid draft previews, and a detail collage after a confirmed CAD
+commit. The model can also request a target or camera. Only the next completion receives the
+latest image as an image content part. Tool text and history exclude preview bytes. Changing the
+provider or endpoint clears the option. A missing automatic image does not invalidate a saved edit.
+
 Native ACP and browser API chat share completion instructions: in-project modeling ends with
 validated commits to the original project's editable History. Before reporting a saved result,
 the assistant must read the saved document identity, revision and relevant model or assembly
@@ -143,6 +151,15 @@ vector, and optional `viewHeightMm`. Camera and standard views are exclusive. Th
 vertical span controls detail zoom and permits intentional cropping; omitting it auto-fits the
 selected geometry from the requested angle. Metadata echoes the camera and labels the single view
 `custom`. Changing camera distance alone does not change orthographic scale.
+
+With `labels: true`, local and remote classic MCP expose a numbered legend for up to 12 bodies.
+The same world-space bounding-box centers drive placement and the legend. Output roles and feature
+IDs identify the geometry. Label numbers are scoped to one image. A custom crop can hide a label.
+
+Each automation session can retain one successful valid disposable rebuild for preview and image
+reads of the identical serialized document, including all feature and sketch content. The cache
+never replaces host ownership, expiry, revision or cancellation checks. Commit requests a fresh
+evaluation. No worker, native handle or cached result crosses session boundaries.
 
 The browser composes complete CAD body meshes from an isolated disposable document-worker rebuild
 and renders on a separate Three.js canvas. The live viewport camera, selection, document and Undo
