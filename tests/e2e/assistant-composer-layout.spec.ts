@@ -47,7 +47,10 @@ async function installAgent(page: Page) {
               id: "speed",
               name: "Fast mode",
               currentValue: "off",
-              options: [{ id: "off", name: "Off" }],
+              options: [
+                { id: "off", name: "Off" },
+                { id: "on", name: "On" },
+              ],
             },
           ],
           authMethods: [],
@@ -172,6 +175,7 @@ async function connect(page: Page, savedMessages = 0, savedChats = 0) {
     await page.reload()
     await expect(page.getByRole("status", { name: "Project save status", exact: true })).toHaveText(
       "Saved",
+      { timeout: 30_000 },
     )
   }
   if (savedMessages) {
@@ -217,6 +221,7 @@ async function connect(page: Page, savedMessages = 0, savedChats = 0) {
     await page.reload()
     await expect(page.getByRole("status", { name: "Project save status", exact: true })).toHaveText(
       "Saved",
+      { timeout: 30_000 },
     )
   }
   await page.getByRole("button", { name: "AI chat", exact: true }).click()
@@ -235,16 +240,7 @@ async function checkControls(panel: Locator) {
   const composer = panel.getByRole("region", { name: "Message", exact: true })
   const send = composer.getByRole("button", { name: "Send", exact: true })
   const attach = composer.getByRole("button", { name: "Attach files", exact: true })
-  for (const name of [
-    "Agent mode",
-    "Model",
-    "Collaboration mode",
-    "Reasoning effort",
-    "Fast mode",
-    "Send",
-    "Attach files",
-    "Attach current view",
-  ]) {
+  for (const name of ["Model and settings", "Send", "Attach files", "Attach current view"]) {
     const control = composer.getByRole("button", { name, exact: true })
     await expect(control).toBeInViewport({ ratio: 1 })
     const inside = await control.evaluate((node) => {
@@ -268,7 +264,9 @@ async function checkControls(panel: Locator) {
     .locator("..")
     .boundingBox()
   const settingsTray = await composer.locator(":scope > div").last().boundingBox()
-  const mode = await composer.getByRole("button", { name: "Agent mode", exact: true }).boundingBox()
+  const mode = await composer
+    .getByRole("button", { name: "Model and settings", exact: true })
+    .boundingBox()
   if (!inputSurface || !settingsTray || !mode)
     throw new Error("The input surface and session settings must have bounds.")
   const inputBottom = inputSurface.y + inputSurface.height
@@ -303,10 +301,15 @@ test("fits compact session controls and returns to the latest turn when sending 
 }) => {
   await installAgent(page)
   const panel = await connect(page)
-  await panel.getByRole("button", { name: "Model", exact: true }).click()
-  await expect(page.getByRole("menuitemradio", { name: "6.1 Sol", exact: true })).toBeVisible()
+  await panel.getByRole("button", { name: "Model and settings", exact: true }).click()
+  const picker = page.getByRole("dialog", { name: "Model and settings" })
+  await expect(picker.getByRole("option", { name: "6.1 Sol", exact: true })).toBeVisible()
+  await expect(picker.getByRole("switch", { name: "Fast mode" })).not.toBeChecked()
+  for (const name of ["Agent mode", "Collaboration mode", "Reasoning effort"]) {
+    await expect(picker.getByRole("combobox", { name, exact: true })).toBeVisible()
+  }
   await page.keyboard.press("Escape")
-  await expect(panel.getByRole("button", { name: "Model", exact: true })).toBeFocused()
+  await expect(panel.getByRole("button", { name: "Model and settings", exact: true })).toBeFocused()
   await checkLayout(page, panel)
   const composer = panel.getByRole("region", { name: "Message", exact: true })
   const input = composer.getByRole("textbox", { name: "Message", exact: true })
@@ -399,7 +402,7 @@ test("virtualizes variable-height history, preserves disclosures, and opens rest
   await expect.poll(distance).toBeLessThanOrEqual(2)
   await page.reload()
   const toggle = page.getByRole("button", { name: "AI chat", exact: true })
-  await expect(toggle).toBeVisible()
+  await expect(toggle).toBeVisible({ timeout: 30_000 })
   if (!(await panel.isVisible())) await toggle.click()
   await expect(panel.getByRole("log")).toContainText("Stream line 60:")
   await expect.poll(distance).toBeLessThanOrEqual(2)

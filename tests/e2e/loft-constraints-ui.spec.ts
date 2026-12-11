@@ -6,7 +6,7 @@ import { createLoftV3Project, loftFixtureId as id } from "../support/loft-v3-fix
 import { openApplicationMenuItem } from "./application-menu-support"
 import { openProject, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 
 test("authors exact Loft v3 tracks, rail, C0 guide and independent G1/G2 faces, repairs a native failure, edits, undoes and reopens", async ({
   page,
@@ -96,10 +96,10 @@ test("authors exact Loft v3 tracks, rail, C0 guide and independent G1/G2 faces, 
   await expect(
     form.getByRole("checkbox", { name: "Curve constraints (Loft v3)", exact: true }),
   ).toBeChecked()
-  await form
-    .getByRole("group", { name: "End continuity", exact: true })
-    .getByRole("combobox", { name: "Continuity", exact: true })
-    .selectOption("G1")
+  await operationChoice(
+    form.getByRole("group", { name: "End continuity", exact: true }),
+    "Continuity",
+  ).select("G1")
   await form
     .getByRole("group", { name: "Guide 1", exact: true })
     .getByRole("textbox", { name: "Guide name", exact: true })
@@ -173,7 +173,7 @@ test("applies a cylindrical Loft with nonzero G2 at both ends and healthy orient
   for (const title of ["Start continuity", "End continuity"]) {
     const group = form.getByRole("group", { name: title, exact: true })
     await group.getByRole("button", { name: "Add end constraint", exact: true }).click()
-    await group.getByRole("combobox", { name: "Continuity", exact: true }).selectOption("G2")
+    await operationChoice(group, "Continuity").select("G2")
     const face = group.getByRole("combobox", { name: "Support face", exact: true }),
       option = face.getByRole("option", { name: /Seed cylinder.*\(1\.273, 1\.273, 5\) mm$/ })
     await expect(option).toBeAttached({ timeout: 15_000 })
@@ -244,7 +244,7 @@ async function authorEnds(form: Locator) {
   ] as const) {
     const group = form.getByRole("group", { name: title, exact: true })
     await group.getByRole("button", { name: "Add end constraint", exact: true }).click()
-    await group.getByRole("combobox", { name: "Continuity", exact: true }).selectOption(continuity)
+    await operationChoice(group, "Continuity").select(continuity)
     const face = group.getByRole("combobox", { name: "Support face", exact: true })
     const option = face.getByRole("option", { name: /Seed box.*\(0, -2, 5\) mm$/ })
     await expect(option).toBeAttached({ timeout: 15_000 })

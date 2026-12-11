@@ -6,8 +6,10 @@ import {
 } from "@vibeshape/domain/reference-frame"
 import { useTranslations } from "@vibeshape/i18n"
 import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { FieldDescription, FieldError, fieldVariants } from "@vibeshape/ui/components/field"
 import { Input } from "@vibeshape/ui/components/input"
+import { NativeSelect } from "@vibeshape/ui/components/native-select"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
 import { type ReactNode, useId, useState } from "react"
 import type { ReferenceFrameOption, ReferenceFrameOptions } from "./reference-frame-options"
@@ -149,23 +151,21 @@ function OriginSupportControls({ value, onChange }: Pick<Props, "value" | "onCha
   if (value?.kind !== "origin-plane" && value?.kind !== "origin-axis") return null
   const plane = value.kind === "origin-plane"
   return (
-    <label className={fieldVariants({ orientation: "horizontal" })}>
-      {t(plane ? "plane" : "axis")}
-      <select
-        className="h-8 min-w-0 rounded-md border bg-background px-2 text-sm"
-        value={plane ? value.plane : value.axis}
-        onChange={(event) => {
-          const parsed = plane
-            ? referencePlaneSchema.safeParse({ kind: "origin-plane", plane: event.target.value })
-            : referenceAxisSchema.safeParse({ kind: "origin-axis", axis: event.target.value })
-          if (parsed.success) onChange(parsed.data)
-        }}
-      >
-        {(plane ? ["XY", "XZ", "YZ"] : ["X", "Y", "Z"]).map((axis) => (
-          <option key={axis}>{axis}</option>
-        ))}
-      </select>
-    </label>
+    <ChoiceField
+      presentation="auto"
+      label={t(plane ? "plane" : "axis")}
+      value={plane ? value.plane : value.axis}
+      onValueChange={(choice) => {
+        const parsed = plane
+          ? referencePlaneSchema.safeParse({ kind: "origin-plane", plane: choice })
+          : referenceAxisSchema.safeParse({ kind: "origin-axis", axis: choice })
+        if (parsed.success) onChange(parsed.data)
+      }}
+      options={(plane ? ["XY", "XZ", "YZ"] : ["X", "Y", "Z"]).map((axis) => ({
+        value: axis,
+        label: axis,
+      }))}
+    />
   )
 }
 function ExplicitReferenceSupportFields({
@@ -219,10 +219,12 @@ function ReferenceSourceField({
   const unset = source === ""
   return (
     <>
-      <label className={fieldVariants({ orientation: "horizontal" })}>
-        {t("source")}
-        <select
-          className="h-8 min-w-0 rounded-md border bg-background px-2 text-sm"
+      <div className={fieldVariants({ orientation: "horizontal" })}>
+        <label className="text-xs font-medium" htmlFor={`${hintId}-source`}>
+          {t("source")}
+        </label>
+        <NativeSelect
+          id={`${hintId}-source`}
           value={source}
           aria-describedby={unset ? hintId : undefined}
           onChange={(event) => selectReference(event.target.value, kind, value, choices, onChange)}
@@ -240,8 +242,8 @@ function ReferenceSourceField({
             </option>
           ))}
           <option value="explicit">{t("explicit")}</option>
-        </select>
-      </label>
+        </NativeSelect>
+      </div>
       {unset && <FieldDescription id={hintId}>{t("unsetHint")}</FieldDescription>}
     </>
   )

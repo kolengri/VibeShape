@@ -1,8 +1,10 @@
 import { cva, type VariantProps } from "class-variance-authority"
-import type * as React from "react"
+import * as React from "react"
 import { FieldHelp } from "#components/field-help"
 import { Label } from "#components/label"
 import { cn } from "#lib/cn"
+
+export const CompactFields = React.createContext(false)
 
 const fieldVariants = cva("group/field grid min-w-0 w-full gap-x-2 gap-y-1", {
   variants: {

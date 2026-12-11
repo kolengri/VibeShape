@@ -45,10 +45,17 @@
     <link rel="icon" type="image/png" href="/favicon-32.png?v=benchy-mesh" sizes="32x32" />
     <link rel="icon" type="image/png" href="/favicon-192.png?v=benchy-mesh" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=benchy-mesh" sizes="180x180" />
+    <link rel="stylesheet" href="/src/startup.css" />
     <title>VibeShape</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="application-startup">
+        <strong id="startup-title">VibeShape</strong>
+        <div class="activity-track" role="progressbar" aria-labelledby="startup-title"></div>
+        <span id="startup-status" role="status"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

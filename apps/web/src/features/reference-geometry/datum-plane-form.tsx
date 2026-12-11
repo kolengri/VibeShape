@@ -312,23 +312,29 @@ export function DatumPlaneForm({
           message={message}
         >
           <form.AppField name="originPlane">
-            {(field) => (
-              <field.NativeSelectField
-                disabled={faceSupported}
-                label={copy.support}
-                description={copy.supportDescription}
-                onValueChange={clearSubmissionErrors}
-              >
-                {faceSupported ? <option value="xy">{copy.selectedFace}</option> : null}
-                {!faceSupported ? (
-                  <>
-                    <option value="xy">{copy.planeXy}</option>
-                    <option value="xz">{copy.planeXz}</option>
-                    <option value="yz">{copy.planeYz}</option>
-                  </>
-                ) : null}
-              </field.NativeSelectField>
-            )}
+            {(field) =>
+              faceSupported ? (
+                <field.NativeSelectField
+                  disabled
+                  label={copy.support}
+                  description={copy.supportDescription}
+                >
+                  <option value="xy">{copy.selectedFace}</option>
+                </field.NativeSelectField>
+              ) : (
+                <field.ChoiceField
+                  presentation="auto"
+                  label={copy.support}
+                  description={copy.supportDescription}
+                  onValueChange={clearSubmissionErrors}
+                  options={[
+                    { value: "xy", label: copy.planeXy },
+                    { value: "xz", label: copy.planeXz },
+                    { value: "yz", label: copy.planeYz },
+                  ]}
+                />
+              )
+            }
           </form.AppField>
           <form.AppField name="offset">
             {(field) => (
@@ -345,14 +351,16 @@ export function DatumPlaneForm({
           </form.AppField>
           <form.AppField name="rotationAxis">
             {(field) => (
-              <field.NativeSelectField
+              <field.ChoiceField
+                presentation="auto"
                 label={copy.rotationAxis}
                 description={copy.rotationDescription}
                 onValueChange={clearSubmissionErrors}
-              >
-                <option value="x">{copy.rotationAxisX}</option>
-                <option value="y">{copy.rotationAxisY}</option>
-              </field.NativeSelectField>
+                options={[
+                  { value: "x", label: copy.rotationAxisX },
+                  { value: "y", label: copy.rotationAxisY },
+                ]}
+              />
             )}
           </form.AppField>
           <form.AppField name="angle">

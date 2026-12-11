@@ -523,10 +523,27 @@ describe("internal native connection recovery", () => {
       expect(f.disconnected).not.toContain("connection-2")
     },
   )
-  it("bounds an initial configured transport failure", async () => {
+  it("keeps an explicit Claude launch failure editable and immediately retryable", async () => {
     const f = fixture()
     f.fail("launch-failed")
-    await f.chat.connect(agent)
+    const claude = { command: "claude-agent-acp", args: [] }
+    expect(await f.chat.connect(claude)).toBe(false)
+    expect(f.chat.getSnapshot()).toMatchObject({
+      connecting: false,
+      recovery: null,
+      agentId: "claude",
+      error: "launch-failed",
+    })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(f.connections).toHaveLength(1)
+    f.fail(undefined)
+    expect(await f.chat.connect(claude)).toBe(true)
+  })
+
+  it("bounds an initial automatic transport failure", async () => {
+    const f = fixture()
+    f.fail("launch-failed")
+    await f.chat.connect(agent, undefined, { automatic: true })
     await vi.advanceTimersByTimeAsync(135_000)
     expect(f.connections).toHaveLength(6)
     expect(f.chat.getSnapshot()).toMatchObject({

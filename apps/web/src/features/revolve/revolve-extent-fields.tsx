@@ -22,7 +22,8 @@ export function RevolveExtentFields({ controller }: Props) {
           {endKind === "angle" ? (
             <form.AppField name="extent">
               {(field) => (
-                <field.NativeSelectField
+                <field.ChoiceField
+                  presentation="auto"
                   id="revolve-extent"
                   label={t("extent")}
                   disabled={controller.disabled}
@@ -30,11 +31,12 @@ export function RevolveExtentFields({ controller }: Props) {
                     controller.clearSubmissionErrors()
                     if (value === "symmetric") form.setFieldValue("reversed", false)
                   }}
-                >
-                  <option value="one-sided">{t("extentOneSided")}</option>
-                  <option value="symmetric">{t("extentSymmetric")}</option>
-                  <option value="two-sided">{t("extentTwoSided")}</option>
-                </field.NativeSelectField>
+                  options={[
+                    { value: "one-sided", label: t("extentOneSided") },
+                    { value: "symmetric", label: t("extentSymmetric") },
+                    { value: "two-sided", label: t("extentTwoSided") },
+                  ]}
+                />
               )}
             </form.AppField>
           ) : null}
@@ -81,7 +83,8 @@ export function RevolveEndFields({ controller }: Props) {
         <div className="grid gap-3">
           <form.AppField name="endKind">
             {(field) => (
-              <field.NativeSelectField
+              <field.ChoiceField
+                presentation="auto"
                 id="revolve-end-condition"
                 label={t("endCondition")}
                 disabled={controller.disabled}
@@ -89,11 +92,12 @@ export function RevolveEndFields({ controller }: Props) {
                   controller.clearSubmissionErrors()
                   if (value !== "angle") form.setFieldValue("extent", "one-sided")
                 }}
-              >
-                <option value="angle">{t("endAngle")}</option>
-                <option value="up-to-body">{t("endUpToBody")}</option>
-                <option value="up-to-face">{t("endUpToFace")}</option>
-              </field.NativeSelectField>
+                options={[
+                  { value: "angle", label: t("endAngle") },
+                  { value: "up-to-body", label: t("endUpToBody") },
+                  { value: "up-to-face", label: t("endUpToFace") },
+                ]}
+              />
             )}
           </form.AppField>
           <RevolveEndReferenceFields controller={controller} values={values} />

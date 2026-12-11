@@ -3,7 +3,7 @@ import type { Browser, Download, Page } from "@playwright/test"
 import { readAuthoredVShape } from "../../packages/formats/src/vshape"
 import { openApplicationMenuItem } from "./application-menu-support"
 import { createEditorProject, expect, test } from "./fixtures"
-import { invokeModelCommand, openModelCommand } from "./model-command-support"
+import { invokeModelCommand, openModelCommand, operationChoice } from "./model-command-support"
 import { confirmSketchPlane, drawRectangle } from "./sketch-helpers"
 import { visibleCadPickPositions } from "./visible-cad-picking-support"
 
@@ -130,14 +130,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(form.getByRole("checkbox", { name: "Point 1", exact: true })).not.toBeChecked()
     await form.getByRole("checkbox", { name: "Point 1", exact: true }).check()
     await form.getByRole("combobox", { name: "Diameter", exact: true }).fill("4 mm")
-    await form
-      .getByRole("combobox", { name: "End condition", exact: true })
-      .selectOption("through-all")
+    await operationChoice(form, "End condition").select("through-all")
     await expect(viewport).toHaveAttribute("data-preview-status", "ready")
-    await form.getByRole("combobox", { name: "Direction", exact: true }).selectOption("reverse")
+    await operationChoice(form, "Direction").select("reverse")
     await expect(viewport).toHaveAttribute("data-preview-status", "error")
     await expect(apply).toBeDisabled()
-    await form.getByRole("combobox", { name: "Direction", exact: true }).selectOption("forward")
+    await operationChoice(form, "Direction").select("forward")
     await expect(viewport).toHaveAttribute("data-preview-status", "ready")
     await clickFirstHoleCenter(page)
     await expect(form.getByRole("checkbox", { name: "Point 1", exact: true })).not.toBeChecked()

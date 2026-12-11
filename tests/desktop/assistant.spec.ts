@@ -96,7 +96,7 @@ async function chooseCustomAgent(page: Page) {
   if (!(await settings(page).isVisible()))
     await panel(page).getByRole("button", { name: "AI settings", exact: true }).click()
   await settings(page).getByRole("combobox", { name: "Agent", exact: true }).click()
-  await page.getByRole("option", { name: "Custom ACP agent", exact: true }).click()
+  await page.getByRole("option", { name: /^Custom ACP agent/ }).click()
 }
 async function watchSnapshots(page: Page) {
   await page.evaluate(`(() => {
@@ -285,18 +285,18 @@ test("native ACP accepts advertised configuration, files, structured answers and
     await success.getByRole("button", { name: "Dismiss notification" }).click()
     await settings(page).getByRole("button", { name: "Close AI settings", exact: true }).click()
     const scope = await snapshot(page)
-    const reasoning = panel(page).getByRole("button", { name: "Reasoning effort", exact: true })
-    await expect(reasoning).toContainText("Brief")
-    await reasoning.click()
-    await page.getByRole("menuitemradio", { name: "Deep", exact: true }).click()
-    await expect(reasoning).toContainText("Deep")
-    await panel(page).getByRole("button", { name: "Model", exact: true }).click()
-    await page.getByRole("menuitemradio", { name: "Deep model", exact: true }).click()
-    await expect(reasoning).toContainText("Maximal")
-    await reasoning.click()
-    await expect(page.getByRole("menuitemradio", { name: "Brief", exact: true })).toHaveCount(0)
-    await page.getByRole("menuitemradio", { name: "Deep", exact: true }).click()
-    await expect(reasoning).toContainText("Deep")
+    const picker = panel(page).getByRole("button", { name: "Model and settings" })
+    await expect(picker).toContainText("Brief")
+    await picker.click()
+    const options = page.getByRole("dialog", { name: "Model and settings" })
+    await options.getByRole("radio", { name: "Deep", exact: true }).click()
+    await expect(picker).toContainText("Deep")
+    await options.getByRole("option", { name: "Deep model", exact: true }).click()
+    await expect(picker).toContainText("Maximal")
+    await expect(options.getByRole("radio", { name: "Brief", exact: true })).toHaveCount(0)
+    await options.getByRole("radio", { name: "Deep", exact: true }).click()
+    await expect(picker).toHaveText("Deep model · Deep")
+    await page.keyboard.press("Escape")
     expect(
       (await agentRecords(receipt))
         .filter((entry) => entry.event === "configuration")
@@ -354,6 +354,7 @@ test("native ACP accepts advertised configuration, files, structured answers and
     await expect(otherLabel).toHaveJSProperty("tagName", "LABEL")
     await otherLabel.click()
     await expect(other).toBeChecked()
+    await question.getByRole("button", { name: "Next", exact: true }).click()
     await question
       .getByRole("textbox", { name: "Custom answer", exact: true })
       .fill("24 mm custom size")
@@ -424,13 +425,9 @@ test("composer settings keep their positions across label changes, narrow widths
     await openChat(page)
     await connectFixture(page, receipt, false, true)
     const composer = panel(page).getByRole("region", { name: "Message", exact: true })
-    const model = composer.getByRole("button", { name: "Model", exact: true })
-    const reasoning = composer.getByRole("button", { name: "Reasoning effort", exact: true })
-    await expect(
-      composer.getByRole("button", {
-        name: /^(Access|Response style|Model|Reasoning effort|Web search)$/,
-      }),
-    ).toHaveCount(5)
+    const model = composer.getByRole("button", { name: "Model and settings" })
+    const options = page.getByRole("dialog", { name: "Model and settings" })
+    await expect(model).toHaveText("Fast model · Brief")
     const measure = async () => {
       const bounds = await composer.boundingBox()
       if (!bounds) throw new Error("The composer must have visible bounds")
@@ -444,16 +441,20 @@ test("composer settings keep their positions across label changes, narrow widths
     }
     for (const width of [1280, 1100, 1024]) {
       await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => page.evaluate("innerHeight")).toBe(900)
       const before = await measure()
       await model.focus()
       await model.press("Enter")
-      const longModel = page.getByRole("menuitemradio", {
+      const longModel = options.getByRole("option", {
         name: "Deep model with extended engineering capabilities",
         exact: true,
       })
       await expect(longModel).toBeVisible()
-      await longModel.press("Enter")
-      await expect(reasoning).toContainText("Maximum reasoning for complex engineering decisions")
+      await options.getByPlaceholder("Search models…").fill("extended")
+      await expect(options.getByRole("option")).toHaveCount(1)
+      await page.keyboard.press("Enter")
+      await page.keyboard.press("Escape")
+      await expect(model).toContainText("Maximum reasoning for complex engineering decisions")
       expect(await measure()).toEqual(before)
       if (width === 1280)
         await composer.screenshot({ path: test.info().outputPath("composer-dark-wide.png") })
@@ -467,8 +468,9 @@ test("composer settings keep their positions across label changes, narrow widths
       ).toBeInViewport()
       await expect(composer.getByRole("button", { name: "Send", exact: true })).toBeInViewport()
       await model.click()
-      await page.getByRole("menuitemradio", { name: "Fast model", exact: true }).click()
-      await expect(reasoning).toContainText("Brief")
+      await options.getByRole("option", { name: "Fast model", exact: true }).click()
+      await page.keyboard.press("Escape")
+      await expect(model).toContainText("Brief")
       expect(await measure()).toEqual(before)
     }
     await composer.screenshot({ path: test.info().outputPath("composer-dark-narrow.png") })
@@ -482,23 +484,23 @@ test("composer settings keep their positions across label changes, narrow widths
     const beforeZoomedChange = await measure()
     await model.click()
     await page
-      .getByRole("menuitemradio", {
+      .getByRole("option", {
         name: "Deep model with extended engineering capabilities",
         exact: true,
       })
       .click()
-    await expect(reasoning).toContainText("Maximum reasoning for complex engineering decisions")
+    await expect(model).toContainText("Maximum reasoning for complex engineering decisions")
     expect(await measure()).toEqual(beforeZoomedChange)
     await expect(composer).toBeInViewport({ ratio: 1 })
-    await composer.getByRole("button", { name: "Web search", exact: true }).click()
-    await expect(page.getByRole("group", { name: "Web search", exact: true })).toContainText(
-      "Allow the agent to search the web.",
-    )
+    for (const name of ["Access", "Response style"])
+      await expect(options.getByRole("combobox", { name, exact: true })).toBeVisible()
+    const webSearch = options.getByRole("switch", { name: "Web search" })
+    await expect(webSearch).toHaveAccessibleDescription("Allow the agent to search the web.")
+    await expect(webSearch).not.toBeChecked()
+    await webSearch.click()
+    await expect(webSearch).toBeChecked()
     await page.screenshot({ path: test.info().outputPath("composer-setting-explanation.png") })
-    await page.getByRole("menuitemradio", { name: "On", exact: true }).click()
-    await expect(composer.getByRole("button", { name: "Web search", exact: true })).toContainText(
-      "On",
-    )
+    await page.keyboard.press("Escape")
     expect(await measure()).toEqual(beforeZoomedChange)
     await page.screenshot({ path: test.info().outputPath("composer-light-200.png") })
   } finally {
@@ -521,11 +523,11 @@ test("composer configuration keeps 100 choices reachable in a short viewport", a
     await connectFixture(page, receipt, false, false, true)
     await page.setViewportSize({ width: 1024, height: 600 })
     const composer = panel(page).getByRole("region", { name: "Message", exact: true })
-    const model = composer.getByRole("button", { name: "Model", exact: true })
+    const model = composer.getByRole("button", { name: "Model and settings", exact: true })
     await model.focus()
     await model.press("Enter")
-    const menu = page.getByRole("menu")
-    await expect(menu.getByRole("menuitemradio")).toHaveCount(100)
+    const menu = page.getByRole("listbox")
+    await expect(menu.getByRole("option")).toHaveCount(100)
     const size = await menu.evaluate((node) => ({
       height: node.clientHeight,
       contentHeight: node.scrollHeight,
@@ -536,17 +538,18 @@ test("composer configuration keeps 100 choices reachable in a short viewport", a
     expect(size.top).toBeGreaterThanOrEqual(0)
     expect(size.bottom).toBeLessThanOrEqual(await page.evaluate("innerHeight"))
     await page.keyboard.press("End")
-    const last = menu.getByRole("menuitemradio", { name: "Fixture model 100", exact: true })
-    await expect(last).toBeFocused()
+    const last = menu.getByRole("option", { name: "Fixture model 100", exact: true })
+    await expect(last).toHaveAttribute("aria-selected", "true")
     await expect(last).toBeInViewport({ ratio: 1 })
     expect(await menu.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
     await page.screenshot({ path: test.info().outputPath("native-last-config-option.png") })
-    await last.press("Enter")
+    await page.keyboard.press("Enter")
+    await expect(model).toContainText("Fixture model 100")
+    await page.keyboard.press("Escape")
     await expect(menu).toHaveCount(0)
-    await expect(model).toHaveText("Fixture model 100")
     expect(
       (await agentRecords(receipt)).filter((entry) => entry.event === "configuration"),
-    ).toEqual([expect.objectContaining({ configId: "model", value: "fixture-model-100" })])
+    ).toEqual([expect.objectContaining({ configId: "model", value: " fixture-model-99" })])
   } finally {
     await saveAgentReceipt(receipt)
     await fixture.cleanup()

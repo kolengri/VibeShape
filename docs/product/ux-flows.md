@@ -32,6 +32,10 @@ The shell uses Tailwind CSS v4 and source-owned shadcn/Radix primitives from `@v
 
 The implemented command surface composes stable localized presentation descriptors with trusted application handlers. One resolved eligibility result drives the toolbar, command palette, cursor-near sketch shortcuts, and keyboard path, so a command cannot be enabled in one surface and blocked in another. The application bar opens the palette, and `Ctrl/Cmd+K` opens or closes it even while a text control owns focus. Search matches localized labels and keywords, retains disabled commands with a visible unmet requirement, and ranks the six most recently invoked commands in local UI preference storage. Dismissing the palette restores focus to its trigger and clears the search. Launching Box or Cylinder from the palette focuses its first dimension. After leaving an invalid dimension, the field shows its validation error before submission. During active sketch creation or editing, `S` opens a collision-aware non-modal icon toolbar at the latest canvas pointer position, or at the viewport center when no pointer position exists. It exposes a curated high-frequency subset of the same commands, keeps disabled profile features visible with their reason, restores focus on close, and contains no duplicate Finish or Cancel action. Single-letter sketch shortcuts run only outside text-entry and IME composition; `Escape` first closes the shortcut toolbar, then remains available to clear an in-progress placement before the global active-command cancellation handler runs.
 
+In an idle empty model, **Create sketch** and **Box** in the viewport start the same commands
+as their toolbar buttons. The shortcuts wrap in compact layouts. Read-only views
+and active tasks do not offer these shortcuts.
+
 The implemented viewport shows terminal authoritative meshes only after a successful document rebuild. Raw Three.js owns the canvas scene and GPU lifecycle outside React reconciliation; localized loading, empty, rebuild-failure, and WebGL2-unavailable states remain ordinary DOM overlays. It supports orthographic orbit, pan, pointer-centered zoom, responsive fit, shaded faces, derived feature edges, hover face preselection, and primary-click face selection. Hovering or keyboard-focusing a visible feature-tree row adds a cyan whole-feature preselection overlay, while activating the row opens edit and keeps an amber overlay on that exact feature until the task closes. These overlays use the feature's own rebuild result even when downstream operations consume it; an exact unsaved candidate mesh replaces the committed highlight during preview, and hidden features remain hidden. Whole-feature highlighting stays independent from transient face selection. XY, XZ, and YZ remain visible as translucent origin datums by default and each can be hidden independently through an icon-only, tooltip-labeled control. They are selectable only while choosing sketch support, so visible datums never block solid clicks. Independent terminal bodies use a stable default palette. Authored parts can override it with saved material presets and colors; these follow the PartId when later features replace the body. Primary drag and middle drag rotate, modifier-primary and secondary drag pan, and movement beyond the click threshold never activates a face or sketch plane. A camera-relative world-axis inset stays visible and updates during orbit without resetting the camera; its semantic X/Y/Z colors are paired with an accessible DOM legend. The selected feature and friendly face ordinal are mirrored into the DOM status bar, and an explicit canvas control clears face selection. Empty primary click and every geometry replacement clear transient face selection while preserving the current camera and any open-feature highlight. Fit runs once when the viewport is initialized and later only through the explicit user action. The icon-only camera menu exposes isometric and six orthographic standard views with localized labels and tooltips. Choosing one preserves the current orbit target and scale, and the same navigation remains available in sketch orbit mode. Fit frames the model, sketches, and print envelope independently of the ground grid and origin datums. Render-depth bounds include those visible decorations; the orthographic camera can retreat along its view direction to keep them in front of the near plane without changing screen position or scale. Rendered face IDs remain transient. Idle exact-edge selection works directly on visible CAD edges and through the status-bar Edges filter, and seeds Fillet or Chamfer; vertex selection, perspective mode and further selection filters remain open.
 
 ### Viewport selection actions
@@ -88,12 +92,25 @@ offset-only planes keep their original frames. Changing an already referenced pl
 can leave an oriented sketch support unresolved; use explicit support repair rather than silently
 retargeting it.
 
+## Native assistant setup
+
+**AI settings → Agent** shows local availability for Claude Code, Codex and OpenCode. The desktop
+checks executable files without starting them or accessing account credentials. Claude Code uses
+`claude-agent-acp`, Codex uses `codex-acp` and OpenCode uses `opencode acp`. A CLI can be present
+while its adapter or Node.js is missing. On macOS, the desktop and Jev helper also search the
+default fnm alias when launched outside a terminal. On Windows, discovery checks native executables
+on PATH. **Advanced connection** keeps custom executables and argument arrays editable.
+Selecting a different agent disconnects the current one. **Test connection** for a standalone ACP
+agent verifies initialization only. The chat header identifies the project’s agent and connection
+state. Empty chats offer editable prompts for creating, checking and modifying parts. Choosing
+one focuses the draft and leaves sending to the user.
+
 ## Native Jev connection
 
 **Agent → Jev (TypeSafe)** is a distinct bundled native adapter, with TypeSafe model/key settings
 and an optional **Argument model** selector for Codex, Claude Code, OpenCode or the saved custom
 ACP agent, using that agent's existing sign-in. The last saved custom command is reused without
-manual re-entry. Presets do not assert installed/authenticated availability; **Test connection**
+manual re-entry. Executable discovery does not verify account access. **Test connection**
 checks the selected helper with a small JSON inference. API fields appear only under the advanced
 API choice. The bundled Jev adapter does not ask for an executable or source path. Provider keys are connection-only and kept in host memory across projects for the app
 session; only non-secret settings persist. Launches and recovery reuse the shared TypeSafe key and
@@ -106,10 +123,11 @@ the modal and restore focus to its trigger. Rejected or pending connections and 
 failures keep it open for correction. Chat prompts become usable after both the agent and its
 project connection are ready. Explicit Connect
 restores project access after Stop AI; automatic startup, recovery and New chat preserve Stop.
-Agent-advertised mode, model, reasoning, collaboration and speed
-choices live in compact dropdown menus on an inset tray beneath the composer. The message surface
-slightly overlaps the tray's upper edge; settings remain fully visible below it. Their chips show the confirmed selected
-value and wrap at their natural width; hover or keyboard focus reveals the setting name and full value.
+**Model and settings** below the composer shows the confirmed model and reasoning level.
+Opening the picker exposes model search, reasoning choices and the remaining session controls.
+Arrow keys navigate search results and Enter selects a model. Escape returns focus to the trigger.
+Explicit on/off choices use switches. Other pairs and reasoning levels use radio buttons.
+The picker stays open when options change, including when a model changes its available reasoning levels.
 The message field grows with its content up to a bounded height, then scrolls internally. Attachment
 actions share a bottom row with the trailing send/stop actions. Sending a new user turn scrolls the
 transcript to the bottom and resumes following replies; reading older messages pauses following
@@ -196,7 +214,7 @@ the model to send another command. Saved batches expose **View before** / **View
 the existing internal checkpoint. These controls remain hidden while the agent is busy and do not
 move the transcript when the person is reading earlier messages. Inspection locks do not open
 connection settings, and control/display changes do not trigger transcript following without new
-message content. The compact chat header contains the chat title and actions in one row. The project
+message content. The compact chat header contains the title, connection status and actions in one row. The project
 name remains in the top project navigation; working status stays in the composer. Hiding chat preserves
 its draft, attachment reads, tool disclosure state, settings and active connection. The header AI chat toggle reopens
 the same panel; show/hide and message updates do not resize or remount the viewport canvas.
@@ -483,7 +501,7 @@ returns to zero.
 The model toolbar keeps Create sketch, Extrude, and Revolve directly accessible. Create, Modify, Primitives, and Inspect groups retain every other registered modeling command, its icon, shortcut, active state, and disabled explanation. When a group's menu has one remaining command, it becomes a direct icon. Responsive fitting measures that icon and preserves focus and one invocation path while commands move between direct controls and menus. Selected-part actions remain a separate group. Idle workspaces omit the introductory task panel and give its space to the viewport; selecting a saved sketch or starting a task restores its parameters without changing panel preferences.
 Undo and Redo occupy a separate History block that remains visible while the command area scrolls.
 
-The left browser contains Parts, unmanaged terminal Bodies, and Sketches; it does not duplicate the feature sequence. The bottom History strip scrolls horizontally and remains visible. One arrow switches between its existing icon strip and detailed rows without closing a task. The header shows the current position out of the total once; its tooltip names the active item. Detailed-row information tooltips contain dependency and rollback explanations. Hovering a feature preselects its geometry, while viewport body/face selection highlights its owning operation. **Find in browser** selects and reveals an available terminal result, including reopening a collapsed browser or object group. Consumed, suppressed, unavailable, or rolled-back outputs do not advertise that action. The divider and compact transport show the current History position; no insertion alert obscures the workspace. Delete and Delete preserving model-reference intent are available from the operation actions menu, with eligibility and confirmation; editing forms contain no deletion buttons. Layout changes preserve the mounted viewport, camera, active form, and document revision.
+The left browser contains Parts, unmanaged terminal Bodies, and Sketches; it does not duplicate the feature sequence. The bottom History strip scrolls horizontally by wheel, trackpad, or keyboard. Each edge fades only when more operations lie beyond it. One arrow switches between its existing icon strip and detailed rows without closing a task. The header shows the current position out of the total once; its tooltip names the active item. Detailed-row information tooltips contain dependency and rollback explanations. Hovering a feature preselects its geometry, while viewport body/face selection highlights its owning operation. **Find in browser** selects and reveals an available terminal result, including reopening a collapsed browser or object group. Consumed, suppressed, unavailable, or rolled-back outputs do not advertise that action. The divider and compact transport show the current History position; no insertion alert obscures the workspace. Delete and Delete preserving model-reference intent are available from the operation actions menu, with eligibility and confirmation; editing forms contain no deletion buttons. Layout changes preserve the mounted viewport, camera, active form, and document revision.
 
 1. Activate a feature in the bottom History timeline or a dimension in the viewport.
 2. Enter a new value and show a debounced preview.
@@ -915,8 +933,13 @@ See [the canonical workflows](lightweighting.md) for preview, Apply, cancellatio
 
 ## Shared interaction feedback
 
-Exact CAD feature previews show indeterminate progress in the parameter panel only while a worker
-preview is loading. Debounce gaps and incomplete or invalid drafts do not imply active computation.
+The initial HTML shows the VibeShape wordmark and an indeterminate track before the editor bundle
+arrives. A failed bundle load replaces the track with recovery instructions. Opening a project
+shows one named stage in the viewport while project history, geometry and the renderer become
+available. Ready is hidden during pending work.
+
+Exact CAD feature previews show indeterminate progress in the parameter panel header only while a worker
+preview is loading. Detached previews retain a viewport status. Debounce gaps and incomplete or invalid drafts do not imply active computation.
 Preview errors replace pending feedback, preserve expressions and reference selections, and leave
 inputs editable for repair. Specific feature messages and structured CAD diagnostics take precedence
 over the neutral fallback; an unknown topology failure does not establish that a dimension is too
@@ -925,9 +948,9 @@ require the same successful preview; detached forms without a preview-status con
 existing submission behavior. Cancel remains available during preview computation. A preview never
 creates a document mutation or an Undo entry.
 
-The complete VibeShape wordmark shows a printing shimmer without changing its text or dimensions while owned work is pending. Concurrent actions share this indicator; buttons, project tabs, panels, and dialogs keep their accessible pending states and action locks without local loaders. Exact CAD previews use the indeterminate task progress described above. Native `.vshape` export additionally shows a persistent accessible progress bar as soon as export starts, including after its menu closes. It announces the current worker stage: reading project history and assets, then building the project archive. These stages are indeterminate because the archive writer exposes no measurable completion fraction. Repeat export activation stays locked until success or failure. The upper bar stays fully visible. Reduced motion keeps a static highlighted wordmark and progress bar. Projects and the editor use the same application-header component for activity and native chrome. It reserves traffic-light space only while the macOS window is windowed; native fullscreen releases the left inset and exiting fullscreen restores it, including when navigating between Projects and the editor.
+The VibeShape wordmark reserves room for a single activity icon without changing its text or dimensions. Concurrent actions share this indicator; buttons, project tabs, panels, and dialogs keep their accessible pending states and action locks without local loaders. Exact CAD previews use the indeterminate task progress described above. Native `.vshape` export additionally shows a persistent accessible progress bar as soon as export starts, including after its menu closes. It announces the current worker stage: reading project history and assets, then building the project archive. These stages are indeterminate because the archive writer exposes no measurable completion fraction. Repeat export activation stays locked until success or failure. The upper bar stays fully visible. Reduced motion keeps a static highlighted wordmark and progress bar. Projects and the editor use the same application-header component for activity and native chrome. It reserves traffic-light space only while the macOS window is windowed; native fullscreen releases the left inset and exiting fullscreen restores it, including when navigating between Projects and the editor.
 
-Blocking document opening, project switching (including browser Back/Forward), and library mutations dim the interface and show a centered named loader until the operation settles. Background work keeps the interface available and animates the wordmark plus its reserved activity icon. Reduced motion uses a static highlighted state.
+Blocking library mutations dim the interface and show a centered named loader until the operation settles. Background work keeps the interface available and animates the reserved activity icon. Reduced motion uses a static highlighted state.
 
 Operational errors appear in a fixed notification region that does not change the shell or dialog layout. Messages persist until dismissed or their owning state clears; a new failed attempt may show the same message again. Notification dismissal preserves the active modal and its inputs. Field validation uses the shared inline field error beside its input with `aria-invalid` and `aria-describedby`. Whole-form errors and required dependency decisions use the shared Alert near the affected action. Icon-only controls have accessible names and bottom-positioned tooltips; directly labelled controls have no tooltip. Interactive labels do not start text selection, while text fields remain editable and selectable.
 

@@ -170,7 +170,7 @@ The Model workspace composes two presentations of the same document command call
 
 A transient reveal request connects a terminal feature result to its browser row, expands the browser and object group, and restores focus there. It never changes geometry or becomes saved document data. Origin plane controls and object-folder actions remain application commands and view preferences. Sidebar backgrounds default to 94% opacity without overriding saved preferences. The orientation inset labels its actual camera-aligned positive axis endpoints and distinguishes negative endpoints; it reuses the existing render schedule and owns/disposes its glyph resources.
 
-The viewport and active task stay mounted when the single History disclosure arrow switches between the existing icon strip and detailed rows. The track stays visible and reserves a separate lower lane for native horizontal scrollbars, keeping overlay scrollbars clear of operation controls; the header omits its redundant title and total count. A current/total position control exposes the full position description on hover or focus. Detailed rows put dependency and rollback explanations in a keyboard-accessible information tooltip while retaining visible repair diagnostics and interactive source links. Toolbar grouping composes the resolved editor commands rather than installing another registry or eligibility path. Visible category buttons and the inert fit probe share the same indicator sizing contract.
+The viewport and active task stay mounted when the single History disclosure arrow switches between the existing icon strip and detailed rows. The track hides its scrollbar and fades each edge with hidden content. The header omits its redundant title and total count. A current/total position control exposes the full position description on hover or focus. Detailed rows put dependency and rollback explanations in a keyboard-accessible information tooltip while retaining visible repair diagnostics and interactive source links. Toolbar grouping composes the resolved editor commands rather than installing another registry or eligibility path. Visible category buttons and the inert fit probe share the same indicator sizing contract.
 
 The History transport resolves positions against the complete interleaved order and reuses guarded
 History insertion actions. Its draggable vertical divider commits on release and shares one navigation lock with the
@@ -372,7 +372,12 @@ IDs remain available to assistive technology. A folded chat releases pointer inp
 while retaining its right-side lane, so other windows do not move.
 Model-tree and task surfaces grow with content up to the available workspace height; the AI chat
 overlay always fills that height. Task headings and footers use 4 px vertical and 8 px horizontal padding; parameter bodies use 8 px padding,
-28 px expression inputs, and compact label/value rows. Compact task sheets fit their content within the workspace-bounded compact-sheet cap.
+28 px inputs and single-line selects, and compact label/value rows. The shared compact field
+context applies switch styling to independent booleans and preserves checkboxes for collection
+membership. Field help aligns to the end of the label column or the full-width heading. Explicit
+`presentation="auto"` requires a controlled value. Controlled text choices measure one inert
+row at the active font size. They defer presentation changes while focus remains inside the field
+and keep the same form value, help, required state and disabled options across layouts. Compact task sheets fit their content within the workspace-bounded compact-sheet cap.
 `TaskPanelLifecycleActions` and `TaskPanelLifecycleButton` share action order, labels, pending state,
 and disabled feedback. Task footers use 32 px text buttons; independent compact controls retain
 their icon presentation and tooltips. Feature parameter forms retain their TanStack

@@ -556,8 +556,9 @@ describe("quick lightweighting task panel", () => {
       setup()
       await advance(650)
       const signal: AbortSignal = ports.generate.mock.calls[0]?.[1].signal
-      fireEvent.keyDown(screen.getByRole("combobox", { name: "Cell type" }), { key: "Enter" })
-      fireEvent.click(screen.getByRole("option", { name: label }))
+      fireEvent.change(screen.getByRole("combobox", { name: "Cell type" }), {
+        target: { value: cellType },
+      })
       if (cellType === "schwarz-d")
         expect(screen.getByText(messages.app.quickLightweighting.schwarzDSampling)).toBeTruthy()
       else expect(screen.queryByText(messages.app.quickLightweighting.schwarzDSampling)).toBeNull()
@@ -589,8 +590,9 @@ describe("quick lightweighting task panel", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "Sampling detail" }), {
       target: { value: "64" },
     })
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Cell type" }), { key: "Enter" })
-    fireEvent.click(screen.getByRole("option", { name: "Schwarz D" }))
+    fireEvent.change(screen.getByRole("combobox", { name: "Cell type" }), {
+      target: { value: "schwarz-d" },
+    })
     await advance(650)
     expect(ports.generate.mock.lastCall?.[0]).toMatchObject({
       cellType: "schwarz-d",

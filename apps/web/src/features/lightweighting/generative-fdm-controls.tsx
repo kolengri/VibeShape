@@ -1,7 +1,7 @@
 import { useTranslations } from "@vibeshape/i18n"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { Field, FieldLabel } from "@vibeshape/ui/components/field"
 import { Input } from "@vibeshape/ui/components/input"
-import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
 import { LightweightingSettingsDetails } from "./lightweighting-settings-details"
 import type { useGenerativeDesignTask } from "./use-generative-design-task"
 
@@ -20,21 +20,24 @@ export function GenerativeFdmControls({
   return (
     <fieldset className="grid min-w-0 grid-cols-1 gap-2">
       <legend className="mb-1 font-medium text-xs">{t("title")}</legend>
-      <SelectField
+      <ChoiceField
+        presentation="auto"
         id="generative-fdm-supports"
         label={t("supportMode")}
         value={fields.fdm.supportMode}
         onValueChange={(supportMode) => {
           if (supportMode === "forbidden" || supportMode === "allowed") change({ supportMode })
         }}
-      >
-        <SelectOption value="forbidden">{t("forbidden")}</SelectOption>
-        <SelectOption value="allowed">{t("allowed")}</SelectOption>
-      </SelectField>
+        options={[
+          { value: "forbidden", label: t("forbidden") },
+          { value: "allowed", label: t("allowed") },
+        ]}
+      />
       <p className="text-xs text-muted-foreground" role="note">
         {t(fields.fdm.supportMode === "forbidden" ? "forbiddenHelp" : "allowedHelp")}
       </p>
-      <SelectField
+      <ChoiceField
+        presentation="auto"
         id="generative-fdm-direction"
         label={t("buildDirection")}
         description={t("directionHelp")}
@@ -43,13 +46,11 @@ export function GenerativeFdmControls({
           const buildDirection = directions.find((direction) => direction === value)
           if (buildDirection) change({ buildDirection })
         }}
-      >
-        {directions.map((direction) => (
-          <SelectOption key={direction} value={direction}>
-            {t("direction", { direction: direction.toUpperCase() })}
-          </SelectOption>
-        ))}
-      </SelectField>
+        options={directions.map((direction) => ({
+          value: direction,
+          label: t("direction", { direction: direction.toUpperCase() }),
+        }))}
+      />
       <p className="text-xs text-muted-foreground">
         {t("settingsSummary", {
           feature: fields.fdm.minFeatureSizeMm,

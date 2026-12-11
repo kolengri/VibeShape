@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 import { datumPlaneParametersSchema } from "../../packages/domain/src/reference-geometry"
 import { openProject, saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 import { drawRectangle } from "./sketch-helpers"
 
 async function selectFeatureFace(page: Page, featureLabel: string) {
@@ -92,7 +92,7 @@ test.describe("datum plane reference geometry", () => {
     const plane = browser.getByRole("treeitem", { name: "Datum plane 1", exact: true })
     await invokeModelCommand(page, "Create", "Datum plane")
     const create = page.getByRole("form", { name: "Create datum plane", exact: true })
-    await create.getByRole("combobox", { name: "Rotation axis", exact: true }).selectOption("y")
+    await operationChoice(create, "Rotation axis").select("y")
     await create.getByRole("combobox", { name: "Angle", exact: true }).fill("45 deg")
     await expect(page.getByRole("region", { name: "3D viewport" })).toHaveAttribute(
       "data-preview-status",
@@ -137,9 +137,7 @@ test.describe("datum plane reference geometry", () => {
     await page.reload()
     await plane.click()
     await expect(edit.getByRole("combobox", { name: "Angle", exact: true })).toHaveValue("-30 deg")
-    await expect(edit.getByRole("combobox", { name: "Rotation axis", exact: true })).toHaveValue(
-      "y",
-    )
+    await operationChoice(edit, "Rotation axis").expectValue("y")
     await edit.getByRole("button", { name: "Cancel", exact: true }).click()
     const backup = await saveProject(page)
     await openProject(page, backup)
@@ -163,7 +161,7 @@ test.describe("datum plane reference geometry", () => {
 
     await invokeModelCommand(page, "Create", "Datum plane")
     const createForm = page.getByRole("form", { name: "Create datum plane" })
-    await createForm.getByRole("combobox", { name: "Support" }).selectOption("xz")
+    await operationChoice(createForm, "Support").select("xz")
     await createForm.getByRole("combobox", { name: "Offset" }).fill("14 mm")
     const viewport = page.getByRole("region", { name: "3D viewport" })
     await expect(viewport).toHaveAttribute("data-preview-status", "ready", {
@@ -201,7 +199,7 @@ test.describe("datum plane reference geometry", () => {
       .getByRole("treeitem", { name: "Datum plane 1" })
       .click()
     const editForm = page.getByRole("form", { name: "Edit datum plane" })
-    await expect(editForm.getByRole("combobox", { name: "Support" })).toHaveValue("xz")
+    await operationChoice(editForm, "Support").expectValue("xz")
     await editForm.getByRole("combobox", { name: "Offset" }).fill("16 mm")
     await expect(viewport).toHaveAttribute("data-preview-status", "ready", {
       timeout: 120_000,

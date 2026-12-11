@@ -39,6 +39,7 @@ describe("PrimitiveParameterPanel", () => {
       wrapper: ({ children }) => <I18nProvider i18n={i18n}>{children}</I18nProvider>,
     })
     const progress = screen.getByRole("progressbar", { name: "Feature preview progress" })
+    expect(progress.closest('[data-slot="task-panel-header"]')).toBeTruthy()
     expect(progress.hasAttribute("aria-valuenow")).toBe(false)
     expect(screen.getByRole("status").textContent).toBe("Building preview…")
     const radius = screen.getByRole<HTMLInputElement>("textbox", { name: "Radius" })

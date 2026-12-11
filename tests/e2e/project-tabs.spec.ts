@@ -215,6 +215,67 @@ const projectRebuildGate = `(() => {
     }
 })()`
 
+test("shows startup progress before the editor bundle arrives", async ({ page }) => {
+  await page.goto("/")
+  const gate = Promise.withResolvers<void>()
+  await page.route(/\/src\/mount-app\.tsx(\?|$)/, async (route) => {
+    await gate.promise
+    await route.continue()
+  })
+  const navigation = page.reload({ waitUntil: "commit" })
+  try {
+    await navigation
+    await expect(page.getByRole("progressbar", { name: "VibeShape" })).toBeVisible()
+    await expect(page.getByText("Starting the editor…")).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath("startup.png") })
+  } finally {
+    gate.resolve()
+  }
+  await saved(page)
+  await expect(page.locator(".application-startup")).toHaveCount(0)
+})
+
+test("keeps a single preview stage in the task header and removes it without shifting fields", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.evaluate(projectRebuildGate)
+  await invokeModelCommand(page, "Primitives", "Box")
+  const form = page.getByRole("form", { name: "Create box" })
+  const header = form.locator('[data-slot="task-panel-header"]')
+  const progress = header.getByRole("progressbar")
+  await expect(progress).toBeVisible()
+  await expect(page.locator('[data-preview-loading="true"]')).toBeHidden()
+  await expect(page.getByText("Ready", { exact: true })).toHaveCount(0)
+  const field = form.getByRole("combobox", { name: "Width", exact: true })
+  const top = await field.evaluate((element) => element.getBoundingClientRect().top)
+  await form.screenshot({ path: test.info().outputPath("preview.png") })
+  const fallback = page.locator('[data-preview-loading="true"]')
+  for (const action of ["Hide Task panel", "Show Task panel"]) {
+    await openApplicationMenuItem(page, "Settings…")
+    await page.getByRole("tab", { name: "Workspace", exact: true }).click()
+    await page.getByRole("button", { name: action, exact: true }).click()
+    await page.keyboard.press("Escape")
+    await expect(fallback).toBeVisible({ visible: action === "Hide Task panel" })
+  }
+  await expect(progress).toBeVisible()
+  const viewport = page.viewportSize()
+  if (!viewport) throw new Error("Missing viewport size")
+  await page.setViewportSize({ width: 640, height: 800 })
+  await page.getByRole("button", { name: "Collapse task panel", exact: true }).click()
+  await expect(fallback).toBeVisible()
+  await page.getByRole("button", { name: "Open task panel", exact: true }).click()
+  await expect(fallback).toBeHidden()
+  await expect(progress).toBeVisible()
+  await page.setViewportSize(viewport)
+  await expect(async () => {
+    await page.evaluate('window.dispatchEvent(new Event("release-project-rebuild"))')
+    await expect(form.getByRole("button", { name: "Create box", exact: true })).toBeEnabled()
+  }).toPass({ timeout: 30000 })
+  await expect(progress).toHaveCount(0)
+  expect(await field.evaluate((element) => element.getBoundingClientRect().top)).toBe(top)
+})
+
 test("selects and reloads a cold project with progressive viewport loading", async ({
   page,
 }, info) => {
@@ -253,7 +314,8 @@ test("selects and reloads a cold project with progressive viewport loading", asy
   await toolbar.getByRole("button", { name: "Primitives", exact: true }).click()
   await expect(page.getByRole("menuitem", { name: "Sphere", exact: true })).toBeDisabled()
   await page.keyboard.press("Escape")
-  await expect(page.getByText("Opening local document…", { exact: true })).toBeVisible()
+  await expect(page.getByText("Opening local document…", { exact: true })).not.toBeVisible()
+  await expect(page.getByRole("progressbar", { name: "Project loading progress" })).toHaveCount(1)
   await expect(
     page.getByRole("separator").and(page.locator('[data-slot="resizable-handle"]')),
   ).toHaveCount(0)
@@ -308,6 +370,7 @@ test("selects and reloads a cold project with progressive viewport loading", asy
     .poll(() => page.evaluate(() => localStorage.getItem("vibeshape.workspace-layout.v1")))
     .not.toBe(layoutBeforeDrag)
   await expect(page.locator('[data-rendered-feature-count="1"]')).toBeVisible()
+  await expect(page.getByText("Ready", { exact: true })).toHaveCount(0)
   expect(
     await page.evaluate<boolean>(`(() => {
     const canvas = document.querySelector('canvas[aria-label="3D viewport"]')

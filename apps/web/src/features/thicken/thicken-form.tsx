@@ -186,7 +186,6 @@ export function ThickenForm(props: ThickenFormProps) {
               <form.AppField name="side">
                 {(field) => (
                   <field.ChoiceField
-                    className="[&>fieldset]:grid [&>fieldset]:grid-cols-1"
                     label={copy.side}
                     description={copy.sideDescription}
                     onValueChange={state.clearSubmissionErrors}
@@ -197,7 +196,6 @@ export function ThickenForm(props: ThickenFormProps) {
               <form.AppField name="operation">
                 {(field) => (
                   <field.ChoiceField
-                    className="[&>fieldset]:grid [&>fieldset]:grid-cols-1"
                     label={copy.operation}
                     description={copy.operationDescription}
                     onValueChange={state.clearSubmissionErrors}

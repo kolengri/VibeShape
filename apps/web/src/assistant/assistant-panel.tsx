@@ -58,6 +58,7 @@ type AssistantPanelProps = AssistantComposerProps & {
   draftDisplay?: AssistantDraftDisplay | undefined
   onApplyDraft?: (apply: () => Promise<boolean>) => Promise<boolean>
   configuration: ReactNode
+  connectionLabel?: string | undefined
   configurationRequired?: boolean
   permission?: ReactNode
   question?: AssistantQuestion | null
@@ -234,6 +235,7 @@ function AssistantChangeReview({ props }: { props: AssistantPanelProps }) {
 }
 
 function AssistantHeader({
+  connectionLabel,
   titleId,
   settingsOpen,
   onSettings,
@@ -244,6 +246,7 @@ function AssistantHeader({
   onHistory,
   historyButtonRef,
 }: {
+  connectionLabel?: string | undefined
   titleId: string
   settingsOpen: boolean
   onSettings: () => void
@@ -258,9 +261,16 @@ function AssistantHeader({
   return (
     <WindowHeader className="gap-1 px-2 py-1">
       <div className="flex min-w-0 items-start gap-2">
-        <WindowTitle id={titleId} aria-label={t("title")} className="flex-1 text-sm leading-5">
+        <WindowTitle id={titleId} aria-label={t("title")} className="shrink-0 text-sm leading-5">
           <WindowCollapseTitle>{t("title")}</WindowCollapseTitle>
         </WindowTitle>
+        <span
+          className="min-w-0 flex-1 truncate text-xs leading-5 text-muted-foreground"
+          role={connectionLabel ? "status" : undefined}
+          title={connectionLabel}
+        >
+          {connectionLabel}
+        </span>
         <div className="flex shrink-0 items-center gap-2">
           {onHistory && (
             <AssistantIconAction
@@ -392,6 +402,7 @@ function AssistantConversationHeader({
   return (
     <>
       <AssistantHeader
+        connectionLabel={props.connectionLabel}
         titleId={titleId}
         settingsOpen={settings.open}
         onSettings={settings.show}
@@ -503,6 +514,7 @@ function AssistantPanelContent(props: AssistantPanelProps) {
           <AssistantReviewControls props={props} />
           <AssistantConversationComposer
             key={composerKey}
+            showStarters={props.messages.length === 0}
             focusOnMount={composerKey === 0}
             {...props}
             busy={props.busy || numericalWorkPending(props)}

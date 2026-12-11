@@ -349,15 +349,17 @@ export function DatumPointForm({
         >
           <form.AppField name="mode">
             {(field) => (
-              <field.NativeSelectField
+              <field.ChoiceField
+                presentation="auto"
                 label={copy.mode}
                 description={copy.modeDescription}
                 onValueChange={clearSubmissionErrors}
-              >
-                <option value="coordinates">{copy.modeCoordinates}</option>
-                <option value="vertex">{copy.modeVertex}</option>
-                <option value="circle-center">{copy.modeCircleCenter}</option>
-              </field.NativeSelectField>
+                options={[
+                  { value: "coordinates", label: copy.modeCoordinates },
+                  { value: "vertex", label: copy.modeVertex },
+                  { value: "circle-center", label: copy.modeCircleCenter },
+                ]}
+              />
             )}
           </form.AppField>
           <form.Subscribe selector={(state) => state.values.mode}>

@@ -227,10 +227,10 @@ async function fill() {
   change("Yield strength (MPa)", "40")
   change("Density (kg/m³)", "1200")
   change("Total force for case 1 (N)", "10")
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Direction for case 1" }), {
-    key: "Enter",
-  })
-  await userEvent.click(screen.getByRole("option", { name: "Positive Z axis" }))
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "Direction for case 1" }),
+    screen.getByRole("option", { name: "Positive Z axis" }),
+  )
   await userEvent.click(screen.getByRole("button", { name: "Reverse direction for case 1" }))
   await pickFaces()
 }
@@ -436,9 +436,10 @@ describe("Generative Design workflow", () => {
     setup(controller, false, "", {}, true)
     await fill()
     change("Retained mass targets (%)", "35, 50, 70")
-    expect(screen.getByRole("combobox", { name: "Support policy" }).textContent).toBe(
-      "Supports allowed",
-    )
+    expect(
+      screen.getByRole("combobox", { name: "Support policy" }).querySelector("option:checked")
+        ?.textContent,
+    ).toBe("Supports allowed")
     change("Minimum feature size (mm)", "")
     expect(
       (screen.getByRole("button", { name: "Generate alternatives" }) as HTMLButtonElement).disabled,
@@ -454,10 +455,14 @@ describe("Generative Design workflow", () => {
       (screen.getByRole("button", { name: "Generate alternatives" }) as HTMLButtonElement).disabled,
     ).toBe(true)
     change("Maximum overhang from vertical (degrees)", "35")
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Support policy" }), { key: "Enter" })
-    await userEvent.click(screen.getByRole("option", { name: "Without supports" }))
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Build direction" }), { key: "Enter" })
-    await userEvent.click(screen.getByRole("option", { name: "Build toward -X" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Support policy" }),
+      screen.getByRole("option", { name: "Without supports" }),
+    )
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Build direction" }),
+      screen.getByRole("option", { name: "Build toward -X" }),
+    )
     await generate()
     expect(
       screen.getAllByText("No unsupported area under the selected conservative limits.").length,
@@ -470,8 +475,10 @@ describe("Generative Design workflow", () => {
         layerHeightMm: 0.2,
         maxOverhangAngleDeg: 35,
       })
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Support policy" }), { key: "Enter" })
-    await userEvent.click(screen.getByRole("option", { name: "Supports allowed" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Support policy" }),
+      screen.getByRole("option", { name: "Supports allowed" }),
+    )
     expect(screen.queryByRole("region", { name: "Design candidates" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Apply as new mesh Part" })).toBeNull()
     await generate()
@@ -725,10 +732,10 @@ describe("Lightweighting workflow", () => {
         faceOrdinal: 1,
       }),
     )
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Direction for case 1" }), {
-      key: "Enter",
-    })
-    await userEvent.click(screen.getByRole("option", { name: "Face normal (outward)" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Direction for case 1" }),
+      screen.getByRole("option", { name: "Face normal (outward)" }),
+    )
     const analyze = screen.getByRole("button", { name: "Analyze and optimize" })
     expect(analyze).toHaveProperty("disabled", true)
     expect(
@@ -736,10 +743,10 @@ describe("Lightweighting workflow", () => {
     ).toBe(
       "The selected faces for case 1 have no combined normal. Choose an axis direction or change the picked faces.",
     )
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Direction for case 1" }), {
-      key: "Enter",
-    })
-    await userEvent.click(screen.getByRole("option", { name: "Positive X axis" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Direction for case 1" }),
+      screen.getByRole("option", { name: "Positive X axis" }),
+    )
     expect(analyze).toHaveProperty("disabled", false)
     expect(
       viewportInteraction?.overlays.find((overlay) => overlay.kind === "force-arrow"),
@@ -886,10 +893,10 @@ describe("Lightweighting workflow", () => {
     setup()
     await fill()
     await analyze()
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Optimization objective" }), {
-      key: "Enter",
-    })
-    await userEvent.click(screen.getByRole("option", { name: "Maximize stiffness at target mass" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Optimization objective" }),
+      screen.getByRole("option", { name: "Maximize stiffness at target mass" }),
+    )
     expect(screen.queryByRole("img")).toBeNull()
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Apply as new mesh Part" }).disabled,
@@ -907,10 +914,10 @@ describe("Lightweighting workflow", () => {
     setup()
     await fill()
     await analyze()
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Optimization method" }), {
-      key: "Enter",
-    })
-    await userEvent.click(screen.getByRole("option", { name: "Topology optimization (SIMP)" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Optimization method" }),
+      screen.getByRole("option", { name: "Topology optimization (SIMP)" }),
+    )
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Apply as new mesh Part" }).disabled,
     ).toBe(true)
@@ -935,10 +942,10 @@ describe("Lightweighting workflow", () => {
   it("rejects underresolved adaptive walls and passes resolved lattice settings through the same workflow", async () => {
     setup()
     await fill()
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Optimization method" }), {
-      key: "Enter",
-    })
-    await userEvent.click(screen.getByRole("option", { name: "Adaptive lattice (FEM)" }))
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Optimization method" }),
+      screen.getByRole("option", { name: "Adaptive lattice (FEM)" }),
+    )
     change("Minimum requested wall thickness (mm)", "1")
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Analyze and optimize" }).disabled,

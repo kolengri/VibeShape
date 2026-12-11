@@ -7,7 +7,7 @@ export type NativeSelectFieldProps = Omit<
   React.ComponentProps<"select">,
   "aria-describedby" | "aria-invalid" | "className"
 > & {
-  className?: string
+  className?: string | undefined
   description?: React.ReactNode
   error?: React.ReactNode
   label: React.ReactNode

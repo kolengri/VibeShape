@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 import { openApplicationMenuItem } from "./application-menu-support"
 import { expect as baseExpect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 
 test.setTimeout(90_000)
 const expect = baseExpect.configure({ timeout: 15_000 })
@@ -55,9 +55,7 @@ test("places a datum point at a circular edge center, undoes it, and restores it
   await palette.getByRole("combobox", { name: "Search commands" }).fill("Datum point")
   await palette.getByRole("option", { name: /^Datum point/ }).click()
   const form = page.getByRole("form", { name: "Create datum point" })
-  await form.getByRole("combobox", { name: "Locate by", exact: true }).selectOption({
-    label: "Circular edge center",
-  })
+  await operationChoice(form, "Locate by").select("circle-center")
   const circle = form.getByRole("combobox", { name: "Circular edge", exact: true })
   const option = circle.locator("option", { hasText: "(0, 0, 30)" })
   await expect(option).toHaveCount(1)
@@ -78,9 +76,7 @@ test("places a datum point at a circular edge center, undoes it, and restores it
   await page.reload()
   await point.click()
   const edit = page.getByRole("form", { name: "Edit datum point" })
-  await expect(edit.getByRole("combobox", { name: "Locate by", exact: true })).toHaveValue(
-    "circle-center",
-  )
+  await operationChoice(edit, "Locate by").expectValue("circle-center")
   await expect(edit.getByRole("combobox", { name: "Circular edge", exact: true })).toHaveValue(
     "saved",
   )

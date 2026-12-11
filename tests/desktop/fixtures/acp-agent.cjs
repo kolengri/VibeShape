@@ -39,7 +39,7 @@ function advertisedModelOptions() {
     },
     ...(manyOptions
       ? Array.from({ length: 98 }, (_, index) => ({
-          value: `fixture-model-${index + 3}`,
+          value: index === 97 ? " fixture-model-99" : `fixture-model-${index + 3}`,
           name: `Fixture model ${index + 3}`,
         }))
       : []),

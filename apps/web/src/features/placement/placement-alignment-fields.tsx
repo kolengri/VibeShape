@@ -1,6 +1,7 @@
 import type { DocumentDisplayUnits, VariableDefinition } from "@vibeshape/domain"
 import { useFormatter, useTranslations } from "@vibeshape/i18n"
 import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { NativeSelectField } from "@vibeshape/ui/components/native-select-field"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
@@ -220,17 +221,19 @@ export function PlacementAlignmentFields({
             setTargetKey(key)
           }}
         />
-        <NativeSelectField
+        <ChoiceField
+          presentation="auto"
           label={t("alignmentOrientation")}
           value={orientation}
-          onChange={(event) => {
+          onValueChange={(value) => {
             clearFeedback()
-            setOrientation(event.currentTarget.value === "same" ? "same" : "opposed")
+            setOrientation(value === "same" ? "same" : "opposed")
           }}
-        >
-          <option value="opposed">{t("alignmentOpposed")}</option>
-          <option value="same">{t("alignmentSame")}</option>
-        </NativeSelectField>
+          options={[
+            { value: "opposed", label: t("alignmentOpposed") },
+            { value: "same", label: t("alignmentSame") },
+          ]}
+        />
         <LengthExpressionField
           id="placement-alignment-offset"
           value={offset}

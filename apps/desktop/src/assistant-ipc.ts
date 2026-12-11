@@ -1,8 +1,12 @@
 import {
   ASSISTANT_CONNECTION_TEST_CHANNEL,
+  ASSISTANT_DISCOVER_AGENTS_CHANNEL,
   ASSISTANT_REQUEST_CHANNEL,
+  type AssistantAgentAvailability,
   type AssistantConnectionTestResult,
   type AssistantResult,
+  assistantAgentAvailabilitySchema,
+  assistantAgentDiscoveryArgumentsSchema,
   assistantConnectionTestResultSchema,
   assistantConnectionTestSchema,
   assistantRequestSchema,
@@ -14,6 +18,7 @@ export function registerAssistantIpc(options: {
   ipcMain: Pick<IpcMain, "handle" | "removeHandler">
   isOwnedSender: (event: IpcMainInvokeEvent) => boolean
   service: ReturnType<typeof createAssistantService>
+  discoverAgents: () => Promise<AssistantAgentAvailability>
 }) {
   options.ipcMain.handle(
     ASSISTANT_REQUEST_CHANNEL,
@@ -44,8 +49,25 @@ export function registerAssistantIpc(options: {
       }
     },
   )
+  options.ipcMain.handle(
+    ASSISTANT_DISCOVER_AGENTS_CHANNEL,
+    async (event, ...args: unknown[]): Promise<AssistantAgentAvailability | null> => {
+      if (
+        !options.isOwnedSender(event) ||
+        !assistantAgentDiscoveryArgumentsSchema.safeParse(args).success
+      )
+        return null
+      try {
+        const result = assistantAgentAvailabilitySchema.safeParse(await options.discoverAgents())
+        return result.success ? result.data : null
+      } catch {
+        return null
+      }
+    },
+  )
   return () => {
     options.ipcMain.removeHandler(ASSISTANT_REQUEST_CHANNEL)
     options.ipcMain.removeHandler(ASSISTANT_CONNECTION_TEST_CHANNEL)
+    options.ipcMain.removeHandler(ASSISTANT_DISCOVER_AGENTS_CHANNEL)
   }
 }

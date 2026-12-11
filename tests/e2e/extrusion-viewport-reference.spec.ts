@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test"
 import { readExtrusionFeatureParameters } from "../../packages/domain/src/part-design"
 import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 import { confirmSketchPlane, drawRectangle, selectSketchTool } from "./sketch-helpers"
 
 async function standardView(page: Page, name: "Bottom" | "Top" | "Isometric") {
@@ -93,7 +93,7 @@ test("anchors and drags Extrude at an offset profile on a tilted support", async
   await saved(page)
   await invokeModelCommand(page, "Create", "Datum plane")
   const plane = page.getByRole("form", { name: "Create datum plane", exact: true })
-  await plane.getByRole("combobox", { name: "Rotation axis", exact: true }).selectOption("y")
+  await operationChoice(plane, "Rotation axis").select("y")
   await plane.getByRole("combobox", { name: "Angle", exact: true }).fill("45 deg")
   await plane.getByRole("combobox", { name: "Offset", exact: true }).fill("14 mm")
   await plane.getByRole("button", { name: "Create datum plane", exact: true }).click()
@@ -189,7 +189,7 @@ async function createEndpointFixture(page: Page, kind: EndpointKind) {
   await page.getByRole("button", { name: "Finish sketch", exact: true }).click()
   await invokeModelCommand(page, "Create", "Extrude")
   const form = page.getByRole("form", { name: "Extrude profile", exact: true })
-  await form.getByRole("combobox", { name: "End condition", exact: true }).selectOption(kind)
+  await operationChoice(form, "End condition").select(kind)
   await page.getByRole("button", { name: "Fit view", exact: true }).click()
   await standardView(page, kind === "up-to-body" ? "Bottom" : "Top")
   return { form, viewport: page.getByRole("region", { name: "3D viewport" }) }

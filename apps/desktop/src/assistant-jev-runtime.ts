@@ -19,6 +19,7 @@ const operatingSystemVariables = new Set([
   "XDG_CONFIG_HOME",
   "XDG_DATA_HOME",
   "XDG_CACHE_HOME",
+  "FNM_DIR",
   "CODEX_HOME",
   "CLAUDE_CONFIG_DIR",
   "LOGNAME",

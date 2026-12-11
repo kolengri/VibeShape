@@ -30,6 +30,7 @@ import {
   type WebContents,
   type WebFrameMain,
 } from "electron"
+import { discoverAssistantAgents } from "./assistant-discovery"
 import { registerAssistantIpc } from "./assistant-ipc"
 import { createAssistantLaunchResolver } from "./assistant-jev-runtime"
 import { createAssistantService } from "./assistant-service"
@@ -624,6 +625,7 @@ function installAssistant() {
     ipcMain,
     isOwnedSender: isEditorSender,
     service: assistant,
+    discoverAgents: () => discoverAssistantAgents(assistantDirectory),
   })
 }
 function installNativeSlicer() {

@@ -3,7 +3,7 @@ import { readHoleFeatureParameters } from "../../packages/domain/src/part-design
 import { readThreadFeatureParameters } from "../../packages/domain/src/part-design-thread"
 import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 import { confirmSketchPlane, drawRectangle } from "./sketch-helpers"
 
 test("selects an exact planar extrusion endpoint and saves its captured body revision", async ({
@@ -26,9 +26,7 @@ test("selects an exact planar extrusion endpoint and saves its captured body rev
   const viewport = page.getByRole("region", { name: "3D viewport" })
   await commands.getByRole("button", { name: "Extrude", exact: true }).click()
   const form = page.getByRole("form", { name: "Extrude profile", exact: true })
-  await form
-    .getByRole("combobox", { name: "End condition", exact: true })
-    .selectOption("up-to-face")
+  await operationChoice(form, "End condition").select("up-to-face")
   await form.getByRole("combobox", { name: "End support body", exact: true }).click()
   await page.getByRole("combobox", { name: "Search options…", exact: true }).fill("Box 1 · result")
   await page.getByRole("option", { name: "Box 1 · result", exact: true }).click()
@@ -122,7 +120,7 @@ test("authors a counterbore from the ordinary hole task and retains its exact re
   await invokeModelCommand(page, "Modify", "Hole")
   const form = page.getByRole("form", { name: "Hole", exact: true })
   await form.getByRole("checkbox", { name: "Point 1", exact: true }).check()
-  await form.getByRole("combobox", { name: "Hole style", exact: true }).selectOption("counterbore")
+  await operationChoice(form, "Hole style").select("counterbore")
   await form.getByRole("combobox", { name: "Recess diameter", exact: true }).fill("8 mm")
   await form.getByRole("combobox", { name: "Recess depth", exact: true }).fill("3 mm")
   await expect(form.getByRole("button", { name: "Create hole", exact: true })).toBeEnabled({

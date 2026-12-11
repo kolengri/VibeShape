@@ -1,3 +1,4 @@
+import { CompactFields } from "@vibeshape/ui/components/field"
 import { cn } from "@vibeshape/ui/lib/cn"
 import { type ComponentProps, createContext, type ReactNode, useContext, useRef } from "react"
 import { TaskPanelFooter } from "./task-panel-footer"
@@ -64,7 +65,9 @@ export function TaskPanelSurface({
 export function TaskPanelLayout(props: Parameters<typeof TaskPanelLayoutContent>[0]) {
   return (
     <WindowCollapseProvider>
-      <TaskPanelLayoutContent {...props} />
+      <CompactFields value>
+        <TaskPanelLayoutContent {...props} />
+      </CompactFields>
     </WindowCollapseProvider>
   )
 }
@@ -72,6 +75,7 @@ export function TaskPanelLayout(props: Parameters<typeof TaskPanelLayoutContent>
 type TaskPanelLayoutProps = {
   title: string
   description?: ReactNode
+  progress?: ReactNode
   instruction?: ReactNode
   actions?: ReactNode
   footerContent?: ReactNode
@@ -83,6 +87,7 @@ type TaskPanelLayoutProps = {
 function TaskPanelLayoutContent({
   title,
   description,
+  progress,
   actions,
   footerContent,
   className,
@@ -102,12 +107,11 @@ function TaskPanelLayoutContent({
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col overscroll-contain",
         fit.flow ? "overflow-y-auto" : "overflow-hidden",
-        "[&_[data-slot=input]]:h-7 [&_[data-slot=input]]:px-2 [&_[data-slot=input]]:text-xs",
         className,
       )}
       onScroll={fit.onScroll}
     >
-      <TaskPanelHeader title={title} description={description} />
+      <TaskPanelHeader title={title} description={description} progress={progress} />
       <TaskPanelFields flow={fit.flow} {...fields} />
       {actions || footerContent ? (
         <TaskPanelFooter>

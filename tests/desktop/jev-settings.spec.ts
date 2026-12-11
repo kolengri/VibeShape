@@ -11,7 +11,7 @@ test("Jev selects a local argument agent, closes after saving and restores its s
     await chat.getByRole("button", { name: "AI settings", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "AI settings", exact: true })
     await dialog.getByRole("combobox", { name: "Agent", exact: true }).click()
-    await page.getByRole("option", { name: "Jev (TypeSafe)", exact: true }).click()
+    await page.getByRole("option", { name: /^Jev \(TypeSafe\)/ }).click()
     const helper = dialog.getByRole("combobox", { name: "Argument model", exact: true })
     await helper.click()
     await expect(page.getByRole("option")).toHaveText([

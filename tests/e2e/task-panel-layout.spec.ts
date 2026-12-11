@@ -349,3 +349,83 @@ test("keeps Fillet fields, pick buttons and Apply clickable in a 512 × 360 comp
   await expect(form).toHaveCount(0, { timeout: 30_000 })
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled()
 })
+
+test("keeps compact empty-model actions available and uses the same parameter switches", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 760, height: 740 })
+  await page.goto("/")
+  const sketch = page.getByRole("button", { name: "Create sketch from the viewport" })
+  const box = page.getByRole("button", { name: "Box from the viewport" })
+  await expect(sketch).toBeInViewport()
+  await box.click()
+  const form = page.getByRole("form", { name: "Create box", exact: true })
+  const expand = page.getByRole("button", { name: "Open task panel", exact: true })
+  if (await expand.isVisible()) await expand.click()
+  const toggle = form.getByRole("checkbox")
+  await expect(toggle).toHaveCSS("width", "42px")
+  await toggle.check()
+  await expect(toggle).toBeChecked()
+  await form.getByRole("button", { name: "Cancel", exact: true }).click()
+  await sketch.click()
+  await expect(page.locator('[data-slot="task-panel-header"]')).toContainText(/sketch/i)
+})
+
+test("adapts operation choices to measured space without losing keyboard focus or values", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await invokeModelCommand(page, "Create", "Coil")
+  const form = page.getByRole("form", { name: "Coil", exact: true })
+  const button = form.getByRole("radio", { name: "Left-hand", exact: true })
+  const choice = form
+    .locator("[data-choice-layout]")
+    .filter({ has: page.getByRole("radio", { name: "Left-hand", exact: true }) })
+  await expect(choice).toBeVisible()
+  await expect(choice).toHaveAttribute("data-choice-layout", "inline")
+  await expect(form.locator("[data-choice-layout]").first()).toHaveAttribute(
+    "data-choice-layout",
+    "stacked",
+  )
+  await button.check()
+  await button.focus()
+  await choice.evaluate((element) => {
+    element.style.width = "96px"
+  })
+  await expect(button).toBeFocused()
+  await button.press("Tab")
+  const select = page.getByRole("combobox", { name: "Handedness", exact: true })
+  await expect(select).toBeVisible()
+  await expect(select.locator("option:checked")).toHaveText("Left-hand")
+  await select.selectOption({ label: "Right-hand" })
+  await select.blur()
+  await form
+    .locator("[data-choice-layout]")
+    .filter({ has: select })
+    .evaluate((element) => {
+      element.style.width = ""
+    })
+  await expect(form.getByRole("radio", { name: "Right-hand", exact: true })).toBeChecked()
+  await expect(page.getByRole("region", { name: "3D viewport", exact: true })).toHaveAttribute(
+    "data-preview-status",
+    "ready",
+    { timeout: 30_000 },
+  )
+  const help = form.locator('[data-slot="field-label-row"] > [data-slot="field-help"]')
+  const positions = await help.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().right),
+  )
+  expect(positions.length).toBeGreaterThan(2)
+  expect(new Set(positions).size).toBe(1)
+  await help.first().press("Enter")
+  await expect(page.getByRole("dialog", { name: "Helix radius" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(help.first()).toBeFocused()
+  await help.first().blur()
+  for (const theme of ["light", "dark"]) {
+    await page
+      .locator("html")
+      .evaluate((root, theme) => root.classList.toggle("dark", theme === "dark"), theme)
+    await form.screenshot({ path: test.info().outputPath(`coil-${theme}.png`) })
+  }
+})
