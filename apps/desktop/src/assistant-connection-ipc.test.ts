@@ -11,7 +11,7 @@ import { exposeAssistantBridge } from "./assistant-preload"
 const input = { projectId: "project", agent: { command: "/adapter", args: [] } }
 
 describe("connection-test IPC boundary", () => {
-  test("uses the exact owned-sender check, validates input and output, and removes both handlers", async () => {
+  test("uses the exact owned-sender check, validates input and output, and removes registered handlers", async () => {
     const handlers = new Map<string, Parameters<IpcMain["handle"]>[1]>()
     const owned = {} as IpcMainInvokeEvent
     let calls = 0
@@ -26,6 +26,7 @@ describe("connection-test IPC boundary", () => {
         },
       },
       isOwnedSender: (event) => event === owned,
+      discoverAgents: async () => ({ claude: "missing", codex: "missing", opencode: "missing" }),
       service: {
         handle: async () => ({ ok: false, code: "request-failed" }),
         close: async () => {},
@@ -62,7 +63,7 @@ describe("connection-test IPC boundary", () => {
       code: "request-failed",
       stage: "agent",
     })
-    expect(handlers.size).toBe(2)
+    expect(handlers.size).toBe(3)
     remove()
     expect(handlers.size).toBe(0)
   })

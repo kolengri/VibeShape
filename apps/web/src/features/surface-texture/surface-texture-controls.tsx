@@ -1,8 +1,8 @@
 import type { SurfaceTextureLayer } from "@vibeshape/domain/surface-textures"
 import { useTranslations } from "@vibeshape/i18n"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { Field, FieldLabel } from "@vibeshape/ui/components/field"
 import { Input } from "@vibeshape/ui/components/input"
-import { NativeSelect } from "@vibeshape/ui/components/native-select"
 import { useEffect, useId, useState } from "react"
 import { BooleanParameterField } from "../part-design/boolean-parameter-field"
 
@@ -63,10 +63,6 @@ export function SurfaceTextureControls({
 }) {
   const t = useTranslations("app.surfaceTexture")
   const [linked, setLinked] = useState(layer.sizeUMm === layer.sizeVMm)
-  const directionId = useId()
-  const mappingId = useId()
-  const axisId = useId()
-  const blendId = useId()
   return (
     <div className="grid gap-2">
       <TextureNumberField
@@ -77,22 +73,16 @@ export function SurfaceTextureControls({
         step={0.01}
         onChange={(heightMm) => update({ heightMm })}
       />
-      <Field>
-        <FieldLabel htmlFor={directionId}>{t("direction")}</FieldLabel>
-        <NativeSelect
-          id={directionId}
-          value={layer.direction}
-          onChange={(event) =>
-            update({ direction: event.target.value as SurfaceTextureLayer["direction"] })
-          }
-        >
-          {(["outward", "inward", "centered"] as const).map((value) => (
-            <option key={value} value={value}>
-              {t(value)}
-            </option>
-          ))}
-        </NativeSelect>
-      </Field>
+      <ChoiceField
+        presentation="auto"
+        label={t("direction")}
+        value={layer.direction}
+        onValueChange={(value) => update({ direction: value as SurfaceTextureLayer["direction"] })}
+        options={(["outward", "inward", "centered"] as const).map((value) => ({
+          value,
+          label: t(value),
+        }))}
+      />
       <TextureNumberField
         label={t("width")}
         value={layer.sizeUMm}
@@ -123,44 +113,33 @@ export function SurfaceTextureControls({
         step={1}
         onChange={(rotationDeg) => update({ rotationDeg })}
       />
-      <Field>
-        <FieldLabel htmlFor={mappingId}>{t("mapping")}</FieldLabel>
-        <NativeSelect
-          id={mappingId}
-          value={layer.mapping.kind}
-          onChange={(event) =>
-            update({
-              mapping: {
-                ...layer.mapping,
-                kind: event.target.value as SurfaceTextureLayer["mapping"]["kind"],
-              },
-            })
-          }
-        >
-          {(["triplanar", "planar", "cylindrical", "spherical"] as const).map((value) => (
-            <option key={value} value={value}>
-              {t(`projections.${value}`)}
-            </option>
-          ))}
-        </NativeSelect>
-      </Field>
+      <ChoiceField
+        presentation="auto"
+        label={t("mapping")}
+        value={layer.mapping.kind}
+        onValueChange={(value) =>
+          update({
+            mapping: {
+              ...layer.mapping,
+              kind: value as SurfaceTextureLayer["mapping"]["kind"],
+            },
+          })
+        }
+        options={(["triplanar", "planar", "cylindrical", "spherical"] as const).map((value) => ({
+          value,
+          label: t(`projections.${value}`),
+        }))}
+      />
       {layer.mapping.kind !== "triplanar" && (
-        <Field>
-          <FieldLabel htmlFor={axisId}>{t("axis")}</FieldLabel>
-          <NativeSelect
-            id={axisId}
-            value={layer.mapping.axis}
-            onChange={(event) =>
-              update({ mapping: { ...layer.mapping, axis: event.target.value as "x" | "y" | "z" } })
-            }
-          >
-            {["x", "y", "z"].map((value) => (
-              <option key={value} value={value}>
-                {value.toUpperCase()}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
+        <ChoiceField
+          presentation="auto"
+          label={t("axis")}
+          value={layer.mapping.axis}
+          onValueChange={(value) =>
+            update({ mapping: { ...layer.mapping, axis: value as "x" | "y" | "z" } })
+          }
+          options={["x", "y", "z"].map((value) => ({ value, label: value.toUpperCase() }))}
+        />
       )}
       <details className="border-t pt-2">
         <summary className="cursor-pointer text-xs font-medium">{t("advanced")}</summary>
@@ -191,19 +170,13 @@ export function SurfaceTextureControls({
             max={100_000}
             onChange={(boundaryFadeMm) => update({ boundaryFadeMm })}
           />
-          <Field>
-            <FieldLabel htmlFor={blendId}>{t("overlap")}</FieldLabel>
-            <NativeSelect
-              id={blendId}
-              value={layer.blend}
-              onChange={(event) =>
-                update({ blend: event.target.value as SurfaceTextureLayer["blend"] })
-              }
-            >
-              <option value="replace">{t("replace")}</option>
-              <option value="add">{t("add")}</option>
-            </NativeSelect>
-          </Field>
+          <ChoiceField
+            presentation="auto"
+            label={t("overlap")}
+            value={layer.blend}
+            onValueChange={(value) => update({ blend: value as SurfaceTextureLayer["blend"] })}
+            options={(["replace", "add"] as const).map((value) => ({ value, label: t(value) }))}
+          />
         </div>
       </details>
     </div>

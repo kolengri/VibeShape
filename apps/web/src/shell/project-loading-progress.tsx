@@ -10,7 +10,7 @@ export function ProjectLoadingProgress({
   return (
     <div
       data-project-loading={phase}
-      className="pointer-events-none absolute left-[var(--workspace-chrome-left,0px)] right-[var(--workspace-chrome-right,0px)] top-0 bottom-[var(--workspace-chrome-bottom,0px)] z-40 flex items-end justify-center p-6"
+      className="pointer-events-none absolute left-[var(--workspace-chrome-left,0px)] right-[var(--workspace-chrome-right,0px)] top-0 bottom-[var(--workspace-chrome-bottom,0px)] z-40 flex items-end justify-center p-4"
     >
       <TaskProgress status={t(phase)} label={t("progress")} />
     </div>

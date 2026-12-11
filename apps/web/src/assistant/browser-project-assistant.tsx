@@ -72,6 +72,7 @@ function BrowserProjectChat({
   const [chat] = useState(() => chats.get(projectId))
   const onToolHighlight = useAssistantToolHighlight(projectId)
   const state = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot)
+  const t = useTranslations("app.assistant")
   const error = useApiChatError(state)
   useEffect(() => {
     if (ready) void chats.activate(projectId)
@@ -85,6 +86,11 @@ function BrowserProjectChat({
       onApplyDraft={chat.applyDraft}
       busy={state.busy}
       canSend={ready && state.connected && !state.switchingChat && !assistantCheckpointBusy(state)}
+      connectionLabel={
+        state.model
+          ? t("connectionLabel", { agent: state.model, status: t("api.connected") })
+          : t("api.disconnected")
+      }
       configurationRequired={!state.connected}
       canUndoAgentChanges={state.canUndoAgentChanges}
       undoingAgentChanges={state.undoingAgentChanges}

@@ -4,7 +4,6 @@ import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { FieldError } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Scan } from "@vibeshape/ui/components/icons"
-import { NativeSelectField } from "@vibeshape/ui/components/native-select-field"
 import { cn } from "@vibeshape/ui/lib/cn"
 import type { ComponentProps } from "react"
 import { useId, useMemo, useRef, useState } from "react"
@@ -517,15 +516,16 @@ function ChamferControls({ props }: { props: PreparedTreatmentControlsProps }) {
   return (
     <fieldset className="grid gap-2">
       <legend className="text-xs font-medium">{t("chamferControls")}</legend>
-      <NativeSelectField
+      <ChoiceField
+        presentation="auto"
         label={t("modeLabel")}
         value={values.mode}
         disabled={props.disabled}
-        onChange={(event) => {
+        onValueChange={(choice) => {
           const mode =
-            event.currentTarget.value === "two-distances"
+            choice === "two-distances"
               ? "two-distances"
-              : event.currentTarget.value === "distance-angle"
+              : choice === "distance-angle"
                 ? "distance-angle"
                 : "equal-distance"
           props.onChange({
@@ -535,11 +535,12 @@ function ChamferControls({ props }: { props: PreparedTreatmentControlsProps }) {
             ...(mode === "equal-distance" ? { flip: false, directionOverrides: [] } : {}),
           })
         }}
-      >
-        <option value="equal-distance">{t("modeEqual")}</option>
-        <option value="two-distances">{t("modeTwo")}</option>
-        <option value="distance-angle">{t("modeAngle")}</option>
-      </NativeSelectField>
+        options={[
+          { value: "equal-distance", label: t("modeEqual") },
+          { value: "two-distances", label: t("modeTwo") },
+          { value: "distance-angle", label: t("modeAngle") },
+        ]}
+      />
       {values.mode === "two-distances" && (
         <LengthExpressionField
           id="edge-treatment-secondDistance"
@@ -564,21 +565,23 @@ function ChamferControls({ props }: { props: PreparedTreatmentControlsProps }) {
           onValueChange={(angle) => props.onChange({ ...values, angle })}
         />
       )}
-      <NativeSelectField
+      <ChoiceField
+        presentation="auto"
         label={t("measurementLabel")}
         value={values.measurement}
         disabled={props.disabled}
-        onChange={(event) =>
+        onValueChange={(choice) =>
           props.onChange({
             ...values,
             scope: "selected",
-            measurement: event.currentTarget.value === "tangent" ? "tangent" : "offset",
+            measurement: choice === "tangent" ? "tangent" : "offset",
           })
         }
-      >
-        <option value="offset">{t("measurementOffset")}</option>
-        <option value="tangent">{t("measurementTangent")}</option>
-      </NativeSelectField>
+        options={[
+          { value: "offset", label: t("measurementOffset") },
+          { value: "tangent", label: t("measurementTangent") },
+        ]}
+      />
       <BooleanParameterField
         label={t("tangentPropagation")}
         description={t("tangentPropagationDescription")}

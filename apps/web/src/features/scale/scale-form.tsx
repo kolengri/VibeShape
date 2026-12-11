@@ -140,7 +140,6 @@ export function ScaleForm({
               <form.AppField name="center">
                 {(field) => (
                   <field.ChoiceField
-                    className="[&>fieldset]:grid [&>fieldset]:grid-cols-1"
                     label={copy.center}
                     description={copy.centerDescription}
                     onValueChange={state.clearSubmissionErrors}

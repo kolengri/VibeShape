@@ -387,8 +387,10 @@ function useAssistantTranscriptScroll(
   messages: readonly ChatMessage[],
   active: boolean,
   scrollToEnd: () => void,
+  cancelScroll: () => void,
 ) {
   const following = useRef(true)
+  const lastOffset = useRef(0)
   const wasActive = useRef(false)
   const [canJump, setCanJump] = useState(false)
   const previousMessages = useRef<readonly ChatMessage[] | null>(null)
@@ -442,6 +444,10 @@ function useAssistantTranscriptScroll(
       const target = event.target
       following.current =
         nearBottom(event.currentTarget) && (!(target instanceof HTMLElement) || nearBottom(target))
+      // A growing row can leave the log short of the end during measurement.
+      // Only a move toward earlier messages should interrupt the virtualizer.
+      if (!following.current && event.currentTarget.scrollTop < lastOffset.current) cancelScroll()
+      lastOffset.current = event.currentTarget.scrollTop
       setCanJump(!nearBottom(event.currentTarget))
     },
     followLatest() {
@@ -483,7 +489,13 @@ export function AssistantMessages({
     if (virtualized) virtualizer.scrollToEnd()
     else log.current?.scrollTo({ top: log.current.scrollHeight })
   }, [virtualized, virtualizer])
-  const scrolling = useAssistantTranscriptScroll(log, messages, active, scrollToEnd)
+  const scrolling = useAssistantTranscriptScroll(
+    log,
+    messages,
+    active,
+    scrollToEnd,
+    virtualizer.cancelScroll,
+  )
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div

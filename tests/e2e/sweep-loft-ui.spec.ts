@@ -4,7 +4,7 @@ import { readSweepFeatureParameters } from "../../packages/domain/src/part-desig
 import { openApplicationMenuItem } from "./application-menu-support"
 import { openProject, saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 import { confirmSketchPlane, selectSketchTool } from "./sketch-helpers"
 import { visibleCadPickPositions } from "./visible-cad-picking-support"
 
@@ -99,7 +99,7 @@ test("authors Loft sections on an explicit datum plane, cancels, reorders, edits
   await drawCenteredProfile(page)
   await invokeModelCommand(page, "Create", "Datum plane")
   const datum = page.getByRole("form", { name: "Create datum plane", exact: true })
-  await datum.getByRole("combobox", { name: "Support", exact: true }).selectOption("xy")
+  await operationChoice(datum, "Support").select("xy")
   await datum.getByRole("combobox", { name: "Offset", exact: true }).fill("20 mm")
   await expect(datum.getByRole("button", { name: "Create datum plane", exact: true })).toBeEnabled({
     timeout: 30_000,

@@ -41,6 +41,7 @@ function SelectField({
       </FieldLabel>
       <SelectPrimitive.Root {...props}>
         <SelectPrimitive.Trigger
+          data-slot="select-trigger"
           id={id}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={

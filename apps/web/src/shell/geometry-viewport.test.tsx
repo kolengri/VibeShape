@@ -10,6 +10,8 @@ import type {
 import type { ViewerEdgeCandidate, ViewerToolPlane } from "@vibeshape/viewer/three-viewport"
 import { surfaceTextureProjectFixture } from "../../../../tests/fixtures/surface-texture-project"
 import { vi } from "../../../../tests/unit/support/bun-test"
+import { builtInEditorCommandDescriptors } from "../commands/built-in-editor-commands"
+import { editorCommandIds, type ResolvedEditorCommand } from "../commands/editor-command"
 import type { DocumentControllerState } from "../document/document-controller"
 import type { PartVisibilityOverrides } from "../editor-session/part-visibility"
 import type { ModelBodySelection } from "../features/part-design/model-bodies"
@@ -348,6 +350,7 @@ function renderViewport(
   }>,
   featureHighlight?: Readonly<{
     edgeSelection?: ModelEdgeViewportSelection | undefined
+    emptyModelCommands?: readonly ResolvedEditorCommand[]
     readOnlyPresentation?: boolean
     pendingViewport?: Promise<GeometryViewportPort>
     partVisibilityOverrides?: PartVisibilityOverrides
@@ -2687,6 +2690,54 @@ describe("GeometryViewport", () => {
     expect(screen.getByText("Start with Create sketch or Box.").textContent).toBe(
       "Start with Create sketch or Box.",
     )
+  })
+
+  it("invokes empty viewport commands by pointer and keyboard and hides them in read-only presentation", async () => {
+    const createSketch = vi.fn()
+    const createBox = vi.fn()
+    const emptyModelCommands = (
+      [
+        [editorCommandIds.createSketch, createSketch],
+        [editorCommandIds.createBox, createBox],
+      ] as const
+    ).map(([id, invoke]) => {
+      const descriptor = builtInEditorCommandDescriptors.find((command) => command.id === id)
+      if (!descriptor) throw new Error(`Missing viewport command ${id}`)
+      return {
+        descriptor,
+        invoke,
+        active: false,
+        eligibility: { enabled: true },
+        toolbarVisible: true,
+      } satisfies ResolvedEditorCommand
+    })
+    const { onSelectionChange, rerenderEdgeSelection } = renderViewport(
+      readyController([], []),
+      null,
+      undefined,
+      undefined,
+      undefined,
+      { emptyModelCommands },
+    )
+    const user = userEvent.setup()
+    const viewport = screen.getByRole("region", { name: "3D viewport" })
+    await waitFor(() => expect(viewport.getAttribute("aria-busy")).toBe("false"))
+    const sketch = screen.getByRole("button", {
+      name: "Create sketch from the viewport",
+    })
+    const box = screen.getByRole("button", { name: "Box from the viewport" })
+
+    await user.click(sketch)
+    await user.tab()
+    expect(document.activeElement).toBe(box)
+    await user.keyboard("{Enter}")
+    expect(createSketch).toHaveBeenCalledTimes(1)
+    expect(createBox).toHaveBeenCalledTimes(1)
+    expect(onSelectionChange).not.toHaveBeenCalled()
+
+    rerenderEdgeSelection(undefined, true)
+    expect(screen.queryByRole("button", { name: /from the viewport/ })).toBeNull()
+    expect(screen.getByText("Create a feature to display its rebuilt geometry.")).toBeTruthy()
   })
 
   it("highlights visible hover outputs while retaining historical geometry for the opened feature", async () => {

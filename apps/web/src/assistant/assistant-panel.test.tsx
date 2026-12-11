@@ -211,6 +211,19 @@ describe("assistant transcript and composer", () => {
     expect(screen.getByRole("log")).toBe(log)
   })
 
+  it("inserts an editable starter without sending or replacing an existing message", async () => {
+    const onSend = vi.fn()
+    render(panel({ onSend, connectionLabel: "Claude Code · Agent connected" }))
+    expect(screen.getByText("Claude Code · Agent connected")).toBeTruthy()
+    await userEvent.click(screen.getByRole("button", { name: "Check the model" }))
+    expect(draft().value).toContain("Check the current model")
+    expect(document.activeElement).toBe(draft())
+    expect(screen.queryByRole("button", { name: "Create a part" })).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+    await userEvent.clear(draft())
+    expect(screen.getByRole("button", { name: "Modify a part" })).toBeTruthy()
+  })
+
   it("shows Thinking above the composer while busy and preserves the chat heading", () => {
     const view = render(panel({ busy: true }))
     const chat = screen.getByRole("complementary", { name: "AI chat" })

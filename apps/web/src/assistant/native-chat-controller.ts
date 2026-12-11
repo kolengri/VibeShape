@@ -28,9 +28,9 @@ import {
   createAssistantCheckpoints,
 } from "./assistant-checkpoints"
 import { type AgentChatSession, type ChatMessage, retainChatMessages } from "./chat-history"
-
 import { createChatHistoryCoordinator } from "./chat-history-coordinator"
 import type { ChatHistoryStore } from "./chat-history-storage"
+import { agentPresetId } from "./connection-presets"
 import { createNativeNumericalJobs, numericalCompletionPrompt } from "./native-numerical-jobs"
 
 type Permission = Extract<AssistantEvent, { type: "permission" }>
@@ -98,6 +98,7 @@ type ChatState = Readonly<
     previousChats: readonly TranscriptArchiveSummary[]
     switchingChat: boolean
     configured: boolean
+    agentId: ReturnType<typeof agentPresetId> | null
     projectAccessReady: boolean
     recovery: {
       attempt: number
@@ -158,6 +159,7 @@ export function createNativeChatController({
     previousChats: [],
     switchingChat: false,
     configured: false,
+    agentId: null,
     projectAccessReady: automationReady(),
     recovery: null,
     canUndoAgentChanges: false,
@@ -674,7 +676,7 @@ export function createNativeChatController({
     agent = configuration
     automaticRecoveryAllowed = !stoppedStartup(automatic)
     recoveryAttempt = 0
-    publish({ configured: true })
+    publish({ configured: true, agentId: agentPresetId(configuration) })
     const resume = matchingResume(configuration)
     if (agentSession && !resume) {
       agentSession = undefined
@@ -698,7 +700,7 @@ export function createNativeChatController({
       })
     }
     const connected = await receiveConnection(at, result, automatic, access)
-    recoverConnectFailure(at, result)
+    recoverConnectFailure(at, result, automatic)
     return connected
   }
   async function connect(
@@ -727,8 +729,11 @@ export function createNativeChatController({
       finishConnecting(at)
     }
   }
-  function recoverConnectFailure(at: number, result: AssistantResult) {
-    if (isCurrent(at) && !result.ok) beginRecovery(result.code)
+  function recoverConnectFailure(at: number, result: AssistantResult, automatic: boolean) {
+    if (!isCurrent(at) || result.ok) return
+    // An explicit launch failure needs an editable executable, not a locked retry countdown.
+    if (!automatic && result.code === "launch-failed") return
+    beginRecovery(result.code)
   }
   function cancelRecovery() {
     clearHealthyIdleTimer()

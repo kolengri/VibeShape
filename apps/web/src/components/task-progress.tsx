@@ -1,17 +1,28 @@
-export function TaskProgress({ status, label }: { status: string; label: string }) {
+type TaskProgressProps = {
+  status: string
+  label: string
+  compact?: boolean
+}
+
+export function TaskProgress({ status, label, compact = false }: TaskProgressProps) {
   return (
-    <div className="grid w-full max-w-xs gap-2 rounded-md border bg-popover p-4 text-popover-foreground shadow-md">
-      <p role="status" className="text-sm" aria-live="polite">
+    <div
+      data-slot={compact ? "preview-progress" : "task-progress"}
+      className={
+        compact
+          ? "grid min-w-6 max-w-[55%] shrink-[6] gap-0.5 self-center text-xs text-muted-foreground"
+          : "grid w-full max-w-xs gap-2 rounded-lg border bg-popover p-4 text-sm font-medium text-popover-foreground shadow-md"
+      }
+    >
+      <p role="status" className={compact ? "truncate leading-4" : "break-words"} title={status}>
         {status}
       </p>
       <div
         role="progressbar"
         aria-label={label}
         aria-valuetext={status}
-        className="h-1 overflow-hidden rounded-full bg-muted"
-      >
-        <div className="h-full w-full animate-pulse bg-primary motion-reduce:animate-none" />
-      </div>
+        className="activity-track"
+      />
     </div>
   )
 }

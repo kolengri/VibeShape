@@ -1,6 +1,6 @@
 import { saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 import { pickSourceEdge } from "./source-edge-picking-support"
 
 test("creates an actual two-distance Chamfer with an explicitly picked side face", async ({
@@ -22,9 +22,7 @@ test("creates an actual two-distance Chamfer with an explicitly picked side face
   await invokeModelCommand(page, "Modify", "Chamfer")
   const form = page.getByRole("form", { name: "Create chamfer", exact: true })
   await pickSourceEdge(page)
-  await form
-    .getByRole("combobox", { name: "Chamfer mode", exact: true })
-    .selectOption("two-distances")
+  await operationChoice(form, "Chamfer mode").select("two-distances")
   await form.getByRole("combobox", { name: "Distance", exact: true }).fill("3 mm")
   await form.getByRole("combobox", { name: "Second distance", exact: true }).fill("1 mm")
   await expect(form.getByRole("button", { name: "Create chamfer", exact: true })).toBeDisabled()

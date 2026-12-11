@@ -94,9 +94,6 @@ export function ProjectWorkbenchSkeleton() {
             <ProjectLoadingProgress />
           </WorkspacePanels>
         </div>
-        <footer className="flex min-w-0 items-center text-xs text-muted-foreground">
-          <span>{t("applicationBar.loading")}</span>
-        </footer>
       </div>
     </WorkspaceWorkbench>
   )

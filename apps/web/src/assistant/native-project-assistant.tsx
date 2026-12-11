@@ -10,6 +10,7 @@ import type { AssistantComposerProps } from "./assistant-composer"
 import { type AssistantDraftDisplay, useAssistantDraftDisplay } from "./assistant-draft-display"
 import { AssistantPanel } from "./assistant-panel"
 import { useAssistantToolHighlight } from "./assistant-tool-highlight"
+import { agentPresets } from "./connection-presets"
 import { NativeAgentConfiguration } from "./native-agent-configuration"
 import type { createNativeChatController } from "./native-chat-controller"
 import {
@@ -81,7 +82,10 @@ function NativeProjectChat({
       onApplyDraft={chat.applyDraft}
       busy={state.busy}
       canSend={canSend && !assistantCheckpointBusy(state)}
-      configurationRequired={!state.configured}
+      connectionLabel={useConnectionLabel(state)}
+      configurationRequired={
+        !state.configured || (!state.snapshot && !state.connecting && !state.recovery)
+      }
       canUndoAgentChanges={state.canUndoAgentChanges}
       undoingAgentChanges={state.undoingAgentChanges}
       viewingBefore={state.viewingBefore}
@@ -111,7 +115,7 @@ function NativeProjectChat({
       storageFailed={state.storageFailed}
       onRetryHistory={chat.retryHistory}
       error={error}
-      configuration={<AgentConnection chat={chat} state={state} />}
+      configuration={<AgentConnection bridge={bridge} chat={chat} state={state} error={error} />}
       sessionControls={
         <>
           <NativeRecoveryControls chat={chat} state={state} />
@@ -216,16 +220,44 @@ function numericalWorkPending(state: NativeChatState) {
   return state.numericalJobs.some((job) => job.status !== "completed")
 }
 
+function useConnectionLabel(state: NativeChatState) {
+  const t = useTranslations("app.assistant")
+  const id = state.agentId
+  const status = state.connecting
+    ? "connecting"
+    : (state.snapshot?.status ?? (state.recovery ? "error" : "disconnected"))
+  const label =
+    status === "ready" && !state.projectAccessReady ? t("accessOff") : t(`status.${status}`)
+  return id && id !== "choose"
+    ? t("connectionLabel", { agent: t(`agents.${id}`), status: label })
+    : label
+}
+
 function useNativeChatError(state: NativeChatState) {
   const t = useTranslations("app.assistant")
   if (state.checkpointError) return t(state.checkpointError)
+  const preset = agentPresets.find(({ id }) => id === state.agentId)
+  if (state.error === "launch-failed" && preset)
+    return t("adapterFailed", { command: preset.command })
   return state.error ? t(`errors.${state.error}`) : null
 }
 
-function AgentConnection({ chat, state }: { chat: NativeChat; state: NativeChatState }) {
+function AgentConnection({
+  error,
+  chat,
+  state,
+  bridge,
+}: {
+  error: string | null
+  chat: NativeChat
+  state: NativeChatState
+  bridge: AssistantBridge
+}) {
   const snapshot = state.snapshot
   return (
     <NativeAgentConfiguration
+      discoverAgents={bridge.discoverAgents}
+      connectionError={error}
       chat={chat}
       connecting={state.connecting}
       connected={

@@ -13,6 +13,21 @@ const options = [
 ]
 
 describe("ChoiceField", () => {
+  it("preserves field classes and selection before the adaptive field is measured", () => {
+    render(
+      <ChoiceField
+        presentation="auto"
+        className="wide-field"
+        label="Method"
+        options={options}
+        value="remove"
+      />,
+    )
+    const control = screen.getByRole<HTMLSelectElement>("combobox", { name: "Method" })
+    expect(control.closest('[data-slot="field"]')?.classList.contains("wide-field")).toBe(true)
+    expect(control.value).toBe("remove")
+    expect(control.options[1]?.disabled).toBe(true)
+  })
   it("uses uncontrolled native radio selection, form submission and reset", async () => {
     const user = userEvent.setup()
     const change = mock(() => {})

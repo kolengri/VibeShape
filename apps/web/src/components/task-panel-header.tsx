@@ -8,12 +8,14 @@ import { WindowCollapseTitle } from "./window-collapse"
 export function TaskPanelHeader({
   title,
   description,
+  progress,
   instruction,
   className,
   children,
 }: {
   title: string
   description?: ReactNode
+  progress?: ReactNode
   instruction?: ReactNode
   className?: string
   children?: ReactNode
@@ -21,9 +23,10 @@ export function TaskPanelHeader({
   return (
     <WindowHeader data-slot="task-panel-header" className={cn("gap-1 px-2 py-1", className)}>
       <div className="flex min-w-0 items-start gap-2">
-        <WindowTitle aria-label={title} className="flex-1 text-sm leading-5">
+        <WindowTitle aria-label={title} className="flex-auto text-sm leading-5">
           <WindowCollapseTitle>{title}</WindowCollapseTitle>
         </WindowTitle>
+        {progress}
         {description ? <FieldHelp label={title}>{description}</FieldHelp> : null}
       </div>
       {instruction ? (

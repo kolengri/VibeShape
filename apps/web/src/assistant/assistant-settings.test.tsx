@@ -317,21 +317,27 @@ describe("assistant connection settings", () => {
       ],
     }
     const view = show(<NativeSessionControls chat={chat} snapshot={snapshot} busy={false} />)
-    expect(screen.getAllByRole("button")).toHaveLength(3)
-    expect(screen.queryByRole("button", { name: "Agent mode" })).toBeNull()
-    await choose("Reasoning effort", "Deep")
+    const picker = screen.getByRole("button", { name: "Model and settings" })
+    expect(picker.textContent).toBe("Small · Brief")
+    await userEvent.click(picker)
+    expect(screen.queryByText("Legacy mode")).toBeNull()
+    expect(screen.queryByText("Legacy model")).toBeNull()
+    expect(screen.getByRole("option", { name: "Small" }).getAttribute("aria-current")).toBe("true")
+    expect((screen.getByRole("radio", { name: "Brief" }) as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(screen.getByRole("radio", { name: "Deep" }))
     expect(chat.setConfigOption).toHaveBeenCalledWith("opaque-reasoning", "deep")
-    expect(screen.getByRole("button", { name: "Reasoning effort" }).textContent).toContain("Brief")
-    expect(screen.getAllByRole("button").every((element) => element.hasAttribute("disabled"))).toBe(
-      true,
-    )
+    expect(picker.textContent).toContain("Brief")
+    expect(screen.getByRole("combobox", { name: "Access" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("option", { name: "Small" }).getAttribute("aria-disabled")).toBe("true")
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(document.activeElement).toBe(picker))
+    await userEvent.keyboard("{Enter}")
+    expect(screen.queryByRole("dialog")).toBeNull()
     await act(async () => {
       pending.resolve()
       await pending.promise
     })
-    expect(
-      screen.getAllByRole("button").every((element) => !element.hasAttribute("disabled")),
-    ).toBe(true)
+    expect(picker.hasAttribute("disabled")).toBe(false)
     view.unmount()
     show(
       <NativeSessionControls
@@ -352,11 +358,10 @@ describe("assistant connection settings", () => {
         busy={false}
       />,
     )
-    expect(screen.getByRole("button", { name: "Reasoning effort" }).textContent).toContain(
-      "Extreme",
-    )
-    fireEvent.keyDown(screen.getByRole("button", { name: "Reasoning effort" }), { key: "Enter" })
-    expect(screen.queryByRole("menuitemradio", { name: "Deep" })).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Model and settings" }))
+    await userEvent.click(screen.getByRole("combobox", { name: "Reasoning effort" }))
+    expect(screen.getByRole("option", { name: "Extreme" })).toBeTruthy()
+    expect(screen.queryByRole("option", { name: "Deep" })).toBeNull()
   })
 
   it("keeps advertised runtime choices inside the composer and releases the shared lock after rejection", async () => {
@@ -441,43 +446,38 @@ describe("assistant connection settings", () => {
       />,
     )
     const composer = screen.getByRole("region", { name: "Message" })
+    const picker = within(composer).getByRole("button", { name: "Model and settings" })
+    expect(picker.getAttribute("aria-description")).toBe("6.1 Sol · Medium")
+    await userEvent.click(picker)
+    const dialog = screen.getByRole("dialog", { name: "Model and settings" })
+    expect(within(dialog).getByRole("group", { name: "Reasoning effort" })).toBeTruthy()
     for (const [name, value] of [
       ["Mode", "Auto review"],
       ["Collaboration mode", "Default"],
-      ["Model", "6.1 Sol"],
-      ["Reasoning effort", "Medium"],
-      ["Fast mode", "Off"],
     ] as const) {
-      const button = within(composer).getByRole("button", { name })
-      expect(button.textContent).toBe(value)
-      expect(button.getAttribute("aria-description")).toBe(value)
+      expect(within(dialog).getByRole("combobox", { name }).textContent).toBe(value)
     }
-    const fast = within(composer).getByRole("button", { name: "Fast mode" })
-    fireEvent.focus(fast)
-    expect(screen.getByRole("tooltip").textContent).toBe("Fast mode: Off")
-    fireEvent.blur(fast)
-    await choose("Reasoning effort", "High")
+    const fast = within(dialog).getByRole("switch", { name: "Fast mode" })
+    expect(fast.getAttribute("aria-checked")).toBe("false")
+    await userEvent.click(screen.getByRole("radio", { name: "High" }))
     expect(chat.setConfigOption).toHaveBeenCalledTimes(1)
-    expect(within(composer).getByRole("button", { name: "Model" }).hasAttribute("disabled")).toBe(
-      true,
-    )
-    expect(within(composer).getByRole("button", { name: "Reasoning effort" }).textContent).toBe(
-      "Medium",
-    )
+    expect(picker.getAttribute("aria-disabled")).toBe("true")
+    expect(picker.textContent).toContain("Medium")
     await act(async () => {
       reject(new Error("Disconnected"))
       await pending.catch(() => {})
     })
     expect(screen.getByRole("alert").textContent).toContain("Reconnect and try again")
     expect(fast.hasAttribute("disabled")).toBe(false)
-    await choose("Fast mode", "On")
+    await userEvent.click(fast)
     expect(chat.setConfigOption).toHaveBeenLastCalledWith("fast", "on")
     expect(screen.queryByRole("alert")).toBeNull()
+    await userEvent.keyboard("{Escape}")
     await userEvent.click(screen.getByRole("button", { name: "AI settings" }))
     expect(screen.getByRole("dialog").textContent).toContain("Private connection settings")
     expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Model" })).toBeNull()
     await userEvent.keyboard("{Escape}")
-    expect(within(composer).getByRole("button", { name: "Model" }).textContent).toBe("6.1 Sol")
+    expect(picker.textContent).toContain("6.1 Sol")
   })
 
   it("releases a rejected probe for retry and clears its actionable error on success", async () => {
@@ -503,6 +503,40 @@ describe("assistant connection settings", () => {
         .getByText("ACP handshake passed. Provider access was not tested.")
         .closest('[data-tone="success"]'),
     ).toBeTruthy()
+  })
+
+  it("shows discovered adapters and reports a Claude launch failure without Codex instructions", async () => {
+    const chat = {
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      testConnection: vi
+        .fn()
+        .mockResolvedValue({ ok: false, stage: "agent", code: "launch-failed" }),
+    }
+    show(
+      <NativeAgentConfiguration
+        chat={chat}
+        connecting={false}
+        connected={false}
+        discoverAgents={async () => ({
+          claude: "adapter-required",
+          codex: "installed",
+          opencode: "missing",
+        })}
+      />,
+    )
+    await userEvent.click(screen.getByRole("combobox", { name: "Agent" }))
+    expect(screen.getByRole("option", { name: "Codex · Installed" })).toBeTruthy()
+    expect(screen.getByRole("option", { name: "OpenCode · Not found" })).toBeTruthy()
+    await userEvent.click(screen.getByRole("option", { name: "Claude Code · Adapter required" }))
+    expect(chat.connect).not.toHaveBeenCalled()
+    expect(chat.testConnection).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole("button", { name: "Test connection" }))
+    const error = screen.getByRole("alert").textContent
+    expect(error).toContain("claude-agent-acp")
+    expect(error).not.toContain("Codex")
+    await choose("Agent", "OpenCode · Not found")
+    expect(screen.queryByRole("alert")).toBeNull()
   })
 
   it("selects a known installed-command preset without launching or installing until Connect", async () => {
@@ -994,10 +1028,16 @@ describe("assistant connection settings", () => {
       authMethods: [],
     }
     const view = show(<NativeSessionControls chat={chat} snapshot={snapshot} busy={false} />)
-    expect(screen.getByRole("button", { name: "Agent mode" }).textContent).toContain("Review")
-    await choose("Model", "Advertised model")
+    const trigger = screen.getByRole("button", { name: "Model and settings" })
+    await userEvent.click(trigger)
+    expect(screen.getByRole("combobox", { name: "Agent mode" }).textContent).toContain("Review")
+    const search = screen.getByPlaceholderText("Search models…")
+    await userEvent.type(search, "no-match")
+    expect(screen.getByText("No matching models")).toBeTruthy()
+    await userEvent.clear(search)
+    await userEvent.type(search, "Advertised{Enter}")
     expect(chat.setModel).toHaveBeenCalledWith("advertised-model")
-    expect(screen.getByRole("button", { name: "Model" }).hasAttribute("disabled")).toBe(true)
+    expect(trigger.getAttribute("aria-disabled")).toBe("true")
     expect(screen.getByRole("status", { name: "Global activity" }).textContent).toBe("active")
     await act(async () => {
       pending.resolve()
@@ -1061,7 +1101,7 @@ describe("compact chat actions", () => {
       </ApplicationNoticesProvider>,
     )
     expect(screen.getAllByRole("alert")).toHaveLength(1)
-    expect(screen.getByRole("alert").textContent).toContain("codex-acp")
+    expect(screen.getByRole("alert").textContent).not.toContain("codex-acp")
     expect(screen.getByRole("alert").textContent).toContain("absolute path")
     expect(screen.queryByText("Agent connection failed")).toBeNull()
     expect(screen.getByRole("complementary").querySelector('[role="alert"]')).toBeNull()

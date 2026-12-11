@@ -1,14 +1,16 @@
-import { type ComponentProps, type ReactNode, useId } from "react"
-import { Field, FieldError, FieldLabel } from "#components/field"
+import { type ComponentProps, type ReactNode, useContext, useId } from "react"
+import { CompactFields, Field, FieldError, FieldLabel } from "#components/field"
 import { cn } from "#lib/cn"
 
 export type CheckboxFieldProps = Omit<ComponentProps<"input">, "type"> & {
+  presentation?: "checkbox" | "switch"
   label: ReactNode
   description?: ReactNode
   error?: ReactNode
 }
 
 export function CheckboxField({
+  presentation,
   label,
   description,
   error,
@@ -16,6 +18,8 @@ export function CheckboxField({
   className,
   ...props
 }: CheckboxFieldProps) {
+  const compact = useContext(CompactFields)
+  const useSwitchStyle = presentation ? presentation === "switch" : compact
   const generatedId = useId()
   const id = providedId ?? generatedId
   const describedBy = [
@@ -43,9 +47,10 @@ export function CheckboxField({
         {...props}
         id={id}
         type="checkbox"
+        data-slot={useSwitchStyle ? "switch" : "checkbox-control"}
         aria-invalid={error ? true : props["aria-invalid"]}
         aria-describedby={describedBy || undefined}
-        className={cn("size-4 rounded border-input accent-primary", className)}
+        className={cn(!useSwitchStyle && "size-4 rounded border-input accent-primary", className)}
       />
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>

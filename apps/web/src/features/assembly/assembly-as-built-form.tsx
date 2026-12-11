@@ -166,6 +166,7 @@ export function AssemblyRigidGroupForm({ assembly, capture, selectedId, actions 
               <form.AppField key={instance.id} name={`members[${index}].selected`}>
                 {(field) => (
                   <field.CheckboxField
+                    presentation="checkbox"
                     label={instance.name}
                     disabled={instance.id === values.anchorId}
                   />

@@ -1,6 +1,6 @@
 import { documentIdSchema, featureIdSchema, sketchIdSchema } from "@vibeshape/domain/identifiers"
 import { z } from "zod"
-import { assistantExternalAgentSchema } from "./assistant-agents"
+import { assistantAgentPresets, assistantExternalAgentSchema } from "./assistant-agents"
 
 export { assistantExternalAgentSchema } from "./assistant-agents"
 
@@ -10,6 +10,14 @@ import { utf8StringBytes } from "./query-byte-budget"
 export const ASSISTANT_REQUEST_CHANNEL = "vibeshape:assistant:request"
 export const ASSISTANT_EVENT_CHANNEL = "vibeshape:assistant:event"
 export const ASSISTANT_CONNECTION_TEST_CHANNEL = "vibeshape:assistant:test-connection"
+export const ASSISTANT_DISCOVER_AGENTS_CHANNEL = "vibeshape:assistant:discover-agents"
+
+export const assistantAgentDiscoveryArgumentsSchema = z.tuple([])
+export const assistantAgentAvailabilitySchema = z.record(
+  z.enum(assistantAgentPresets.map(({ id }) => id)),
+  z.enum(["installed", "missing", "adapter-required", "node-required"]),
+)
+export type AssistantAgentAvailability = z.infer<typeof assistantAgentAvailabilitySchema>
 
 const id = z
   .string()
@@ -378,6 +386,7 @@ export type AssistantAttachment = z.infer<typeof assistantAttachmentSchema>
 export type AssistantQuestion = z.infer<typeof assistantQuestionSchema>
 export type AssistantBridge = Readonly<{
   protocolVersion: 1
+  discoverAgents?(): Promise<AssistantAgentAvailability | null>
   connect(input: z.infer<typeof assistantConnectSchema>): Promise<AssistantResult>
   testConnection?(
     input: z.infer<typeof assistantConnectionTestSchema>,

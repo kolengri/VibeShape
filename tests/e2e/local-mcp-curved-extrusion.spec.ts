@@ -9,7 +9,7 @@ import {
   openAutoApplySetup,
 } from "./application-menu-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 
 const id = (n: number) => `0195b5ac-b250-7a2c-8c33-${String(n).padStart(12, "0")}`
 function success<T>(
@@ -225,7 +225,7 @@ test("authors a finite spherical v7 endpoint through MCP, rejects stale support,
     const item = page.getByRole("treeitem", { name: "Curved extrusion", exact: true })
     await item.click()
     const edit = page.getByRole("form", { name: "Edit extrusion" })
-    await expect(edit.getByLabel("End condition")).toHaveValue("up-to-face")
+    await operationChoice(edit, "End condition").expectValue("up-to-face")
     await expect(edit.locator('select[name="endFace"]')).toHaveValue(
       JSON.stringify(selected.reference),
     )

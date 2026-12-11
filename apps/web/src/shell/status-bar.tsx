@@ -1,4 +1,5 @@
 import { useTranslations } from "@vibeshape/i18n"
+import { useActivityPending } from "@vibeshape/ui/components/activity"
 import { NativeSelect } from "@vibeshape/ui/components/native-select"
 import type { ViewerOriginPlane } from "@vibeshape/viewer/origin-planes"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
@@ -111,6 +112,7 @@ export function StatusBar({
   onModelEdgeSelectionEnabledChange?: (enabled: boolean) => void
 }) {
   const t = useTranslations("app.shell.statusBar")
+  const pending = useActivityPending()
   const displayUnits = useDocumentDisplayUnits()
   const ordinarySelection = useSelectionLabel(
     controller,
@@ -148,7 +150,9 @@ export function StatusBar({
       </span>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <AutomationStatus controller={controller} />
-        <span className="hidden xl:inline">{t("ready")}</span>
+        {controller.status === "ready" && controller.saveStatus === "saved" && !pending ? (
+          <span className="hidden xl:inline">{t("ready")}</span>
+        ) : null}
       </div>
     </footer>
   )

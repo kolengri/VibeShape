@@ -47,8 +47,10 @@ export function useAssistantConnectionTest(probe: Probe | undefined) {
 
 export function AssistantConnectionTestFeedback({
   result,
+  command,
   attempt,
 }: {
+  command?: string | undefined
   result: AssistantConnectionTestResult | null
   attempt: number
 }) {
@@ -69,7 +71,10 @@ export function AssistantConnectionTestFeedback({
       {t("connectionTestFailed", {
         stage: result.stage,
         httpStatus: result.httpStatus === undefined ? "none" : String(result.httpStatus),
-        reason: t(`errors.${result.code}`),
+        reason:
+          result.code === "launch-failed" && command
+            ? t("adapterFailed", { command })
+            : t(`errors.${result.code}`),
       })}
     </Alert>
   )

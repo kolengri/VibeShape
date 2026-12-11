@@ -1,6 +1,6 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { Button } from "@vibeshape/ui/components/button"
-import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { LightweightingMaterialSelector } from "./lightweighting-material-selector"
 import type { LightweightingFields } from "./lightweighting-model"
 import { LightweightingNumberField } from "./lightweighting-number-field"
@@ -105,7 +105,8 @@ export function PrintOptimizationControls({
         {numeric("minFeatureSizeMm", 0.01)}
         {numeric("layerHeightMm", 0.001)}
         {numeric("maxIterations", 0)}
-        <SelectField
+        <ChoiceField
+          presentation="auto"
           id="print-optimization-supports"
           label={t("supportMode")}
           value={fields.supportMode}
@@ -113,10 +114,11 @@ export function PrintOptimizationControls({
             if (value === "allowed" || value === "forbidden")
               onChange({ ...fields, supportMode: value })
           }}
-        >
-          <SelectOption value="allowed">{t("supportsAllowed")}</SelectOption>
-          <SelectOption value="forbidden">{t("supportsForbidden")}</SelectOption>
-        </SelectField>
+          options={[
+            { value: "allowed", label: t("supportsAllowed") },
+            { value: "forbidden", label: t("supportsForbidden") },
+          ]}
+        />
         <p className="text-xs text-muted-foreground">{t("constraintsHelp")}</p>
         <p className="text-xs text-muted-foreground">{t("scenarios")}</p>
         <p className="text-xs text-muted-foreground">{t("materialLimit")}</p>

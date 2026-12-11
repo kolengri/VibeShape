@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { expandHistoryDetails, invokeModelCommand } from "./model-command-support"
+import { expandHistoryDetails, invokeModelCommand, operationChoice } from "./model-command-support"
 import { resultOperationLabels } from "./result-operation-helpers"
 import {
   clickSavedProfileInViewport,
@@ -596,7 +596,7 @@ test.describe("selector-backed revolve", () => {
     const viewport = page.getByRole("region", { name: "3D viewport" })
     await expect(viewport).toHaveAttribute("data-preview-status", "ready", { timeout: 120_000 })
 
-    await form.getByLabel("Extent").selectOption("symmetric")
+    await operationChoice(form, "Extent").select("symmetric")
     await form.getByRole("combobox", { name: "Total angle" }).fill("90 deg")
     await expect(form.getByRole("checkbox", { name: "Reverse direction" })).toBeDisabled()
     await expect(viewport).toHaveAttribute("data-preview-status", "ready", { timeout: 120_000 })
@@ -612,10 +612,10 @@ test.describe("selector-backed revolve", () => {
     await page.reload()
     await page.getByRole("treeitem", { name: "Revolve 1", exact: true }).click()
     const editForm = page.getByRole("form", { name: "Edit revolve" })
-    await expect(editForm.getByLabel("Extent")).toHaveValue("symmetric")
+    await operationChoice(editForm, "Extent").expectValue("symmetric")
     await expect(editForm.getByRole("combobox", { name: "Total angle" })).toHaveValue("90 deg")
 
-    await editForm.getByLabel("Extent").selectOption("two-sided")
+    await operationChoice(editForm, "Extent").select("two-sided")
     await editForm.getByRole("combobox", { name: "First angle" }).fill("300 deg")
     await editForm.getByRole("combobox", { name: "Second angle" }).fill("61 deg")
     // More than one turn has no valid preview, so Apply stays blocked.
@@ -631,7 +631,7 @@ test.describe("selector-backed revolve", () => {
     await page.reload()
     await page.getByRole("treeitem", { name: "Revolve 1", exact: true }).click()
     const reopened = page.getByRole("form", { name: "Edit revolve" })
-    await expect(reopened.getByLabel("Extent")).toHaveValue("two-sided")
+    await operationChoice(reopened, "Extent").expectValue("two-sided")
     await expect(reopened.getByRole("combobox", { name: "Second angle" })).toHaveValue("45 deg")
     await expect(reopened.getByRole("checkbox", { name: "Reverse direction" })).toBeChecked()
   })
@@ -664,8 +664,8 @@ test.describe("selector-backed revolve", () => {
     const form = page.getByRole("form", { name: "Revolve profile" })
     const viewport = page.getByRole("region", { name: "3D viewport" })
     await form.getByRole("button", { name: "Vertical sketch axis (Y)" }).click()
-    await form.getByLabel("End condition").selectOption("up-to-body")
-    await expect(form.getByLabel("Extent")).toHaveCount(0)
+    await operationChoice(form, "End condition").select("up-to-body")
+    await expect(operationChoice(form, "Extent").control).toHaveCount(0)
     await form.getByRole("combobox", { name: "End body" }).click()
     await page.getByRole("combobox", { name: "Search options…" }).fill("Box 1")
     await page.getByRole("option", { name: "Box 1 · result" }).click()
@@ -677,7 +677,7 @@ test.describe("selector-backed revolve", () => {
     await page.reload()
     await page.getByRole("treeitem", { name: "Revolve 1", exact: true }).click()
     const editForm = page.getByRole("form", { name: "Edit revolve" })
-    await expect(editForm.getByLabel("End condition")).toHaveValue("up-to-body")
+    await operationChoice(editForm, "End condition").expectValue("up-to-body")
     await expect(
       editForm.getByRole("button", { name: "Select End body in 3D", exact: true }),
     ).toHaveText("Box 1 · result")

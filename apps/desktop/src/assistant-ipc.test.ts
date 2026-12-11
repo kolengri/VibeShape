@@ -1,14 +1,22 @@
 import { describe, expect, it } from "bun:test"
 import {
   ASSISTANT_CONNECTION_TEST_CHANNEL,
+  ASSISTANT_DISCOVER_AGENTS_CHANNEL,
   ASSISTANT_EVENT_CHANNEL,
   ASSISTANT_REQUEST_CHANNEL,
+  type AssistantAgentAvailability,
   type AssistantBridge,
   type AssistantEvent,
 } from "@vibeshape/automation-api/assistant"
 import type { IpcMain, IpcMainInvokeEvent, IpcRendererEvent } from "electron"
 import { registerAssistantIpc } from "./assistant-ipc"
 import { exposeAssistantBridge } from "./assistant-preload"
+
+const availability: AssistantAgentAvailability = {
+  claude: "node-required",
+  codex: "installed",
+  opencode: "missing",
+}
 
 describe("native assistant IPC boundary", () => {
   it("checks the exact owned sender and strict request schema before calling the service", async () => {
@@ -27,6 +35,7 @@ describe("native assistant IPC boundary", () => {
         },
       },
       isOwnedSender: (event) => event === owned,
+      discoverAgents: async () => availability,
       service: {
         async testConnection() {
           return { ok: true, checks: ["agent"] }
@@ -64,7 +73,68 @@ describe("native assistant IPC boundary", () => {
     ).toEqual({ ok: false, code: "forbidden" })
     expect(calls).toBe(1)
     unregister()
-    expect(removed).toEqual([ASSISTANT_REQUEST_CHANNEL, ASSISTANT_CONNECTION_TEST_CHANNEL])
+    expect(removed).toEqual([
+      ASSISTANT_REQUEST_CHANNEL,
+      ASSISTANT_CONNECTION_TEST_CHANNEL,
+      ASSISTANT_DISCOVER_AGENTS_CHANNEL,
+    ])
+  })
+
+  it("only allows owned, argument-free discovery and returns exact preset statuses", async () => {
+    const owned = {} as IpcMainInvokeEvent
+    let handler: Parameters<IpcMain["handle"]>[1] | undefined
+    let calls = 0
+    let response: AssistantAgentAvailability = availability
+    registerAssistantIpc({
+      ipcMain: {
+        handle(channel, listener) {
+          if (channel === ASSISTANT_DISCOVER_AGENTS_CHANNEL) handler = listener
+        },
+        removeHandler() {},
+      },
+      isOwnedSender: (event) => event === owned,
+      discoverAgents: async () => {
+        calls += 1
+        return response
+      },
+      service: {
+        handle: async () => ({ ok: false, code: "request-failed" }),
+        testConnection: async () => ({ ok: true, checks: ["agent"] }),
+        close: async () => {},
+      },
+    })
+    if (!handler) throw new Error("Missing discovery handler.")
+    expect(await handler({} as IpcMainInvokeEvent)).toBeNull()
+    expect(await handler(owned, { command: "/private/custom" })).toBeNull()
+    expect(calls).toBe(0)
+    expect(await handler(owned)).toEqual(availability)
+    const extra = { ...availability, path: "/private/custom" }
+    response = extra
+    expect(await handler(owned)).toBeNull()
+  })
+
+  it("validates discovery replies and contains transport errors", async () => {
+    let bridge: AssistantBridge | undefined
+    let response: unknown = availability
+    exposeAssistantBridge(
+      { exposeInMainWorld: (_name, value) => (bridge = value) },
+      {
+        async invoke(channel, ...args) {
+          expect(channel).toBe(ASSISTANT_DISCOVER_AGENTS_CHANNEL)
+          expect(args).toEqual([])
+          if (response instanceof Error) throw response
+          return response
+        },
+        on() {},
+        removeListener() {},
+      },
+    )
+    if (!bridge?.discoverAgents) throw new Error("Missing exposed discovery.")
+    expect(await bridge.discoverAgents()).toEqual(availability)
+    response = { claude: "installed", codex: "missing" }
+    expect(await bridge.discoverAgents()).toBeNull()
+    response = new Error("private transport error")
+    expect(await bridge.discoverAgents()).toBeNull()
   })
 
   it("exposes a narrow bridge and validates requests, responses and streamed events", async () => {

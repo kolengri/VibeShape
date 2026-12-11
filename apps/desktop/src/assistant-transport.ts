@@ -4,12 +4,12 @@ import {
   spawn as nodeSpawn,
 } from "node:child_process"
 import { homedir } from "node:os"
-import { delimiter, join } from "node:path"
 import * as acp from "@agentclientprotocol/sdk"
 import type {
   AssistantErrorCode,
   AssistantExternalAgent,
 } from "@vibeshape/automation-api/assistant"
+import { macosAssistantPath } from "@vibeshape/automation-api/assistant-agents"
 
 export type AssistantProcessLaunch = {
   agent: AssistantExternalAgent
@@ -54,19 +54,8 @@ export function spawnAssistantProcess(
   const env = { ...(options.env ?? process.env) }
   delete env.ELECTRON_RUN_AS_NODE
   if (options.runAsNode) env.ELECTRON_RUN_AS_NODE = "1"
-  // Finder launches do not inherit the shell's local executable directories.
-  if (process.platform === "darwin" && !options.runAsNode) {
-    const home = env.HOME || homedir()
-    env.PATH = [
-      ...new Set([
-        ...(env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(delimiter),
-        join(home, ".local", "bin"),
-        join(home, ".bun", "bin"),
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-      ]),
-    ].join(delimiter)
-  }
+  if (process.platform === "darwin" && !options.runAsNode)
+    env.PATH = macosAssistantPath(env.HOME || homedir(), env)
   const child = (options.spawn ?? nodeSpawn)(options.agent.command, options.agent.args, {
     cwd: options.cwd,
     env,

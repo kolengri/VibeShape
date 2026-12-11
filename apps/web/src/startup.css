@@ -1,0 +1,53 @@
+/* The initial HTML is visible before the editor bundle and theme are available. */
+.application-startup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: #121316;
+  color: #f5f5f6;
+  font:
+    13px / 1.5 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.application-startup strong {
+  font-size: 18px;
+}
+
+.activity-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--muted, #383a40);
+}
+
+.application-startup .activity-track {
+  width: min(224px, 75vw);
+}
+
+.activity-track::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ring, #86bfff);
+  animation: activity-sweep 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes activity-sweep {
+  to {
+    transform: translateX(150%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-track::after {
+    width: 100%;
+    animation: none;
+  }
+}

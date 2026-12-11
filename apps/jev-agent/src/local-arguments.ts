@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process"
 import { mkdtemp, rm } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
-import { delimiter, join } from "node:path"
+import { join } from "node:path"
 import { Readable, Writable } from "node:stream"
 import * as acp from "@agentclientprotocol/sdk"
 import type { AssistantExternalAgent } from "@vibeshape/automation-api/assistant"
+import { macosAssistantPath } from "@vibeshape/automation-api/assistant-agents"
 import { JevFailure } from "./failure"
 import { windowsArgumentLaunch } from "./windows-argument-process"
 
@@ -73,24 +74,14 @@ function localEnvironment() {
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_CACHE_HOME",
+    "FNM_DIR",
     "CODEX_HOME",
     "CLAUDE_CONFIG_DIR",
   ])
     if (process.env[key]) env[key] = process.env[key]
   if (process.platform === "win32" && process.env.VIBESHAPE_ARGUMENT_TRACE)
     env.VIBESHAPE_ARGUMENT_TRACE = process.env.VIBESHAPE_ARGUMENT_TRACE
-  if (process.platform === "darwin") {
-    const home = env.HOME || homedir()
-    env.PATH = [
-      ...new Set([
-        ...(env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(delimiter),
-        join(home, ".local", "bin"),
-        join(home, ".bun", "bin"),
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-      ]),
-    ].join(delimiter)
-  }
+  if (process.platform === "darwin") env.PATH = macosAssistantPath(env.HOME || homedir(), env)
   return env
 }
 

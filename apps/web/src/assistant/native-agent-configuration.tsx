@@ -1,4 +1,8 @@
-import { assistantExternalAgentSchema } from "@vibeshape/automation-api/assistant"
+import {
+  type AssistantAgentAvailability,
+  type AssistantBridge,
+  assistantExternalAgentSchema,
+} from "@vibeshape/automation-api/assistant"
 import { useTranslations } from "@vibeshape/i18n"
 import { useReportActivity } from "@vibeshape/ui/components/activity"
 import { Alert } from "@vibeshape/ui/components/alert"
@@ -6,7 +10,7 @@ import { Button } from "@vibeshape/ui/components/button"
 import { DialogBody, DialogFooter } from "@vibeshape/ui/components/dialog"
 import { SelectOption } from "@vibeshape/ui/components/select-field"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import {
   AssistantConnectionTestFeedback,
   useAssistantConnectionTest,
@@ -34,17 +38,93 @@ function parseConfiguration({ command, args }: { command: string; args: string }
   }
 }
 
+function useAgentAvailability(
+  discoverAgents: AssistantBridge["discoverAgents"],
+  connected: boolean,
+) {
+  const t = useTranslations("app.assistant")
+  const [availability, setAvailability] = useState<AssistantAgentAvailability | null>(null)
+  const [scan, setScan] = useState(0)
+  useEffect(() => {
+    if (!discoverAgents) return
+    let cancelled = false
+    const update = (result: AssistantAgentAvailability | null) => {
+      if (!cancelled) setAvailability(result)
+    }
+    void discoverAgents().then(update, () => update(null))
+    return () => {
+      cancelled = true
+    }
+  }, [discoverAgents, scan])
+
+  function option(id: keyof AssistantAgentAvailability | "jev" | "custom") {
+    const agent = t(`agents.${id}`)
+    if (!availability) return agent
+    const status = id === "jev" || id === "custom" ? id : availability[id]
+    return t("agentOption", { agent, availability: t(`availability.${status}`) })
+  }
+  function notice(preset: (typeof agentPresets)[number] | undefined) {
+    if (!preset) return t("presetNotice")
+    const { id, command } = preset
+    const status = availability?.[id]
+    if (status === "node-required") return t("nodeRequired")
+    if (status === "installed") return t("installedNotice", { command })
+    return t(`presetHelp.${id}`)
+  }
+  const options = agentPresets.map(({ id }) => (
+    <SelectOption key={id} value={id}>
+      {option(id)}
+    </SelectOption>
+  ))
+  return {
+    option,
+    options,
+    switchWarning: connected ? { menuDescription: t("switchNotice"), menuLabel: t("agent") } : {},
+    notice,
+    refresh: (open: boolean) => {
+      if (open) setScan((value) => value + 1)
+    },
+  }
+}
+
+function ConnectionIssues({
+  failed,
+  storageFailed,
+  error,
+}: {
+  failed: boolean
+  storageFailed: boolean
+  error: string | null | undefined
+}) {
+  const t = useTranslations("app.assistant")
+  return (
+    <>
+      {failed && <Alert>{error ?? t("errors.request-failed")}</Alert>}
+      {storageFailed && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("settingsNotSaved")}
+        </p>
+      )}
+    </>
+  )
+}
+
 export function NativeAgentConfiguration({
   chat,
+  discoverAgents,
+  connectionError,
   connecting,
   connected,
 }: {
   chat: Connection
+  discoverAgents?: AssistantBridge["discoverAgents"]
+  connectionError?: string | null
   connecting: boolean
   connected: boolean
 }) {
   const t = useTranslations("app.assistant")
   const id = useId()
+  const agents = useAgentAvailability(discoverAgents, connected)
   const onSaved = useAssistantSettingsSaved()
   const test = useAssistantConnectionTest(chat.testConnection)
   const [initial] = useState(initialConfiguration)
@@ -89,6 +169,9 @@ export function NativeAgentConfiguration({
       },
     }
   }
+  const feedbackMessage = (
+    <ConnectionIssues failed={failed} storageFailed={storageFailed} error={connectionError} />
+  )
   const form = useAppForm({
     defaultValues: initial,
     onSubmitMeta: "connect" as "connect" | "test",
@@ -100,6 +183,7 @@ export function NativeAgentConfiguration({
     listeners: {
       onChange: ({ formApi, fieldApi }) => {
         test.clear()
+        setFailed(false)
         const { choice, command, args } = formApi.state.values
         if (fieldApi.name === "choice") {
           const preset = agentPresets.find((entry) => entry.id === choice)
@@ -135,26 +219,32 @@ export function NativeAgentConfiguration({
       {([choice, submitting]) => {
         const pending = connecting || disconnecting || submitting || test.pending
         const locked = pending || connected
+        const preset = agentPresets.find(({ id }) => id === choice)
         const agentField = (
           <form.AppField name="choice">
             {(field) => (
-              <field.SelectField label={t("agent")} disabled={pending}>
+              <field.SelectField
+                label={t("agent")}
+                disabled={pending}
+                onOpenChange={agents.refresh}
+                {...agents.switchWarning}
+              >
                 <SelectOption value="choose" disabled>
                   {t("chooseAgent")}
                 </SelectOption>
-                {agentPresets.map((preset) => (
-                  <SelectOption key={preset.id} value={preset.id}>
-                    {t(`agents.${preset.id}`)}
-                  </SelectOption>
-                ))}
-                <SelectOption value="jev">{t("agents.jev")}</SelectOption>
-                <SelectOption value="custom">{t("agents.custom")}</SelectOption>
+                {agents.options}
+                <SelectOption value="jev">{agents.option("jev")}</SelectOption>
+                <SelectOption value="custom">{agents.option("custom")}</SelectOption>
               </field.SelectField>
             )}
           </form.AppField>
         )
         const feedback = (
-          <AssistantConnectionTestFeedback result={test.result} attempt={test.attempt} />
+          <AssistantConnectionTestFeedback
+            command={preset?.command}
+            result={test.result}
+            attempt={test.attempt}
+          />
         )
         return (
           <>
@@ -185,7 +275,7 @@ export function NativeAgentConfiguration({
               >
                 <DialogBody className="gap-3">
                   {agentField}
-                  <p className="text-xs text-muted-foreground">{t("presetNotice")}</p>
+                  <p className="text-xs text-muted-foreground">{agents.notice(preset)}</p>
                   <details
                     open={advanced}
                     onToggle={(event) => setAdvanced(event.currentTarget.open)}
@@ -208,13 +298,9 @@ export function NativeAgentConfiguration({
                       </form.AppField>
                     </div>
                   </details>
-                  {failed && <Alert>{t("errors.request-failed")}</Alert>}
-                  {storageFailed && (
-                    <p role="status" className="text-xs text-muted-foreground">
-                      {t("settingsNotSaved")}
-                    </p>
-                  )}
+                  {feedbackMessage}
                   <p className="text-xs text-muted-foreground">{t("historyNotice")}</p>
+                  <p className="text-xs text-muted-foreground">{t("probeScope")}</p>
                   {feedback}
                 </DialogBody>
                 <DialogFooter>

@@ -1,9 +1,9 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { Field, FieldLabel } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Input } from "@vibeshape/ui/components/input"
-import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
 import { useId } from "react"
 import { LightweightingAlgorithmControls } from "./lightweighting-algorithm-controls"
 import { LightweightingMaterialSelector } from "./lightweighting-material-selector"
@@ -91,7 +91,8 @@ function LoadForceControls({
         min={0}
         onChange={(magnitudeN) => onChange({ magnitudeN })}
       />
-      <SelectField
+      <ChoiceField
+        presentation="auto"
         id={`lightweighting-direction-${load.id}`}
         label={t("forceDirection", { index: index + 1 })}
         value={force.direction}
@@ -99,12 +100,13 @@ function LoadForceControls({
           if (direction === "normal" || direction === "x" || direction === "y" || direction === "z")
             onChange({ direction })
         }}
-      >
-        <SelectOption value="normal">{t("directionNormal")}</SelectOption>
-        <SelectOption value="x">{t("directionX")}</SelectOption>
-        <SelectOption value="y">{t("directionY")}</SelectOption>
-        <SelectOption value="z">{t("directionZ")}</SelectOption>
-      </SelectField>
+        options={[
+          { value: "normal", label: t("directionNormal") },
+          { value: "x", label: t("directionX") },
+          { value: "y", label: t("directionY") },
+          { value: "z", label: t("directionZ") },
+        ]}
+      />
       <Button
         type="button"
         variant="outline"
@@ -166,7 +168,8 @@ function ObjectiveControls({
   const t = useTranslations("app.lightweighting")
   return (
     <fieldset className="grid min-w-0 grid-cols-1 gap-2" aria-label={t("objective")}>
-      <SelectField
+      <ChoiceField
+        presentation="auto"
         id="lightweighting-objective"
         description={t(
           fields.objective === "minimize-mass" ? "minimizeMassHelp" : "maximizeStiffnessHelp",
@@ -177,10 +180,11 @@ function ObjectiveControls({
           if (objective === "minimize-mass" || objective === "maximize-stiffness")
             onChange({ ...fields, objective })
         }}
-      >
-        <SelectOption value="minimize-mass">{t("minimizeMass")}</SelectOption>
-        <SelectOption value="maximize-stiffness">{t("maximizeStiffness")}</SelectOption>
-      </SelectField>
+        options={[
+          { value: "minimize-mass", label: t("minimizeMass") },
+          { value: "maximize-stiffness", label: t("maximizeStiffness") },
+        ]}
+      />
       {fields.objective === "maximize-stiffness" && (
         <Field>
           <FieldLabel htmlFor="lightweighting-retained-mass">

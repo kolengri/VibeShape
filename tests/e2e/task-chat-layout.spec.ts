@@ -436,7 +436,7 @@ test("keeps every toolbar action inside its measured budget near category fit th
   }
 })
 
-test("keeps symmetric History spacing and a separate scrollbar lane below operation controls", async ({
+test("keeps symmetric History spacing and fades only the edges with hidden operations", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -448,14 +448,20 @@ test("keeps symmetric History spacing and a separate scrollbar lane below operat
     .click()
   const history = page.getByRole("region", { name: "Feature history", exact: true })
   const track = history.locator("[data-history-track]")
-  // Overlay scrollbars paint without consuming layout space; reserve their lane explicitly.
-  await page.addStyleTag({ content: "[data-history-track] { scrollbar-width: none; }" })
+  await expect(history.locator("[data-history-id]").first()).toBeVisible()
+  await expect(track).toHaveCSS("scrollbar-width", "none")
+  await expect(track).toHaveCSS("mask-image", "none")
   await track.evaluate((element) => {
     element.style.maxWidth = "48px"
   })
   for (const detailed of [false, true]) {
     if (detailed) await history.getByRole("button", { name: "Details", exact: true }).click()
-    expect(await track.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+    await track.evaluate((element) => {
+      element.scrollLeft = 0
+    })
+    await expect(track).toHaveAttribute("data-more-right", "")
+    await expect(track).not.toHaveAttribute("data-more-left")
+    await expect(track).toHaveCSS("mask-image", /linear-gradient/)
     await expect
       .poll(async () => {
         const rail = await track.boundingBox()
@@ -479,14 +485,23 @@ test("keeps symmetric History spacing and a separate scrollbar lane below operat
         ),
       ).toBe(true)
     }
+    await track.hover()
+    await page.mouse.wheel(0, 10)
+    await expect(track).toHaveAttribute("data-more-left", "")
+    await expect(track).toHaveAttribute("data-more-right", "")
     await track.evaluate((element) => {
       element.scrollLeft = element.scrollWidth
     })
-    expect(await track.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+    await expect(track).not.toHaveAttribute("data-more-right")
+    await expect(track).toHaveAttribute("data-more-left", "")
     await track.evaluate((element) => {
       element.scrollLeft = 0
     })
   }
+  await track.evaluate((element) => {
+    element.style.maxWidth = ""
+  })
+  await expect(track).toHaveCSS("mask-image", "none")
 })
 
 test("keeps browser icons uniform without an Operations heading or a History hover outline", async ({

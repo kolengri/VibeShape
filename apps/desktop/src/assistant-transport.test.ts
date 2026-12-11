@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test"
 import { ChildProcess } from "node:child_process"
 import { once } from "node:events"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { vi } from "../../../tests/unit/support/bun-test"
+import { discoverAssistantAgents } from "./assistant-discovery"
 import { killAssistantProcess, spawnAssistantProcess } from "./assistant-transport"
 
 const directories: string[] = []
@@ -42,6 +43,25 @@ describe.skipIf(process.platform !== "darwin")("assistant executable discovery",
     expect(await output("codex-acp", env)).toBe("literal spaces; $(exit 42)")
     expect(env.PATH).toBe("/usr/bin:/bin:/usr/sbin:/sbin")
     expect(env.ELECTRON_RUN_AS_NODE).toBe("1")
+  })
+
+  it("discovers and launches a Finder ACP adapter and its Node interpreter through the fnm default alias", async () => {
+    const { home } = await installedAdapter()
+    const fnm = join(home, ".local", "share", "fnm")
+    const aliases = join(fnm, "aliases")
+    const version = join(fnm, "node-versions", "v22.1.0", "installation")
+    const bin = join(version, "bin")
+    await mkdir(aliases, { recursive: true })
+    await mkdir(bin, { recursive: true })
+    await symlink(version, join(aliases, "default"))
+    await symlink(process.execPath, join(bin, "node"))
+    const script = join(version, "entry.js")
+    await writeFile(script, "#!/usr/bin/env node\nconsole.log(process.argv[2])\n", { mode: 0o700 })
+    await symlink(script, join(bin, "claude-agent-acp"))
+
+    const env = { HOME: home, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" }
+    expect((await discoverAssistantAgents(home, env)).claude).toBe("installed")
+    expect(await output("claude-agent-acp", env)).toBe("literal spaces; $(exit 42)")
   })
 
   it("keeps inherited command precedence and respects an absolute custom executable", async () => {

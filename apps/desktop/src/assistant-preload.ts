@@ -1,9 +1,11 @@
 import {
   ASSISTANT_CONNECTION_TEST_CHANNEL,
+  ASSISTANT_DISCOVER_AGENTS_CHANNEL,
   ASSISTANT_EVENT_CHANNEL,
   ASSISTANT_REQUEST_CHANNEL,
   type AssistantBridge,
   type AssistantResult,
+  assistantAgentAvailabilitySchema,
   assistantConnectionTestResultSchema,
   assistantConnectionTestSchema,
   assistantEventSchema,
@@ -39,6 +41,16 @@ export function exposeAssistantBridge(
   }
   const bridge: AssistantBridge = Object.freeze({
     protocolVersion: 1,
+    async discoverAgents() {
+      try {
+        const result = assistantAgentAvailabilitySchema.safeParse(
+          await ipcRenderer.invoke(ASSISTANT_DISCOVER_AGENTS_CHANNEL),
+        )
+        return result.success ? result.data : null
+      } catch {
+        return null
+      }
+    },
     connect: (input) => invoke({ operation: "connect", input }),
     async testConnection(input) {
       const parsed = assistantConnectionTestSchema.safeParse(input)

@@ -74,6 +74,9 @@ Provider-scoped model settings remain separate from session history and are pres
 back. Follow the [native session recovery procedure](desktop-macos.md#recover-an-unavailable-native-agent-session)
 when the ACP test succeeds but the project chat cannot connect.
 
+[Desktop discovery](product/ux-flows.md#native-assistant-setup) reports standalone agent availability.
+The argument helper resolves its own launchers, including supported npm shims on Windows. A separate account check requires an explicit provider test.
+
 Choose **Argument model → Codex / Claude Code / OpenCode** to reuse the installed ACP agent's
 existing sign-in. A previously saved custom ACP command is also available and selected when switching
 from that agent to Jev. The choices are launch presets, not a claim that an executable is installed

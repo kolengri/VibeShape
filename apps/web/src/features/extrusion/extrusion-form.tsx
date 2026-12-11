@@ -1046,7 +1046,8 @@ function ExtrusionAdvancedFields({ controller }: { controller: ExtrusionFormCont
           <div className="grid gap-3 pt-3">
             <form.AppField name="endKind">
               {(field) => (
-                <field.NativeSelectField
+                <field.ChoiceField
+                  presentation="auto"
                   id="extrusion-end-condition"
                   label={t("condition")}
                   disabled={controller.disabled}
@@ -1056,12 +1057,13 @@ function ExtrusionAdvancedFields({ controller }: { controller: ExtrusionFormCont
                     form.setFieldValue("symmetric", false)
                     form.setFieldValue("secondDirection", false)
                   }}
-                >
-                  <option value="distance">{t("distance")}</option>
-                  <option value="through-all">{t("throughAll")}</option>
-                  <option value="up-to-body">{t("upToBody")}</option>
-                  <option value="up-to-face">{t("upToFace")}</option>
-                </field.NativeSelectField>
+                  options={[
+                    { value: "distance", label: t("distance") },
+                    { value: "through-all", label: t("throughAll") },
+                    { value: "up-to-body", label: t("upToBody") },
+                    { value: "up-to-face", label: t("upToFace") },
+                  ]}
+                />
               )}
             </form.AppField>
             <ExtrusionEndReferenceFields controller={controller} values={values} />

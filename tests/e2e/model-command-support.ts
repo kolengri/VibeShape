@@ -36,3 +36,23 @@ export async function expandHistoryDetails(page: Page) {
   if ((await details.getAttribute("aria-expanded")) !== "true") await details.click()
   await expect(details).toHaveAttribute("aria-expanded", "true")
 }
+
+export function operationChoice(form: Locator, name: string) {
+  const dropdown = form.getByRole("combobox", { name, exact: true })
+  const buttons = form
+    .locator('[data-component="choice-field"]')
+    .getByRole("group", { name, exact: true })
+  return {
+    control: dropdown.or(buttons),
+    async select(value: string) {
+      await expect(dropdown.or(buttons)).toBeVisible()
+      if (await dropdown.isVisible()) await dropdown.selectOption(value)
+      else await buttons.locator(`input[type="radio"][value="${value}"]`).check()
+    },
+    async expectValue(value: string) {
+      await expect(dropdown.or(buttons)).toBeVisible()
+      if (await dropdown.isVisible()) await expect(dropdown).toHaveValue(value)
+      else await expect(buttons.getByRole("radio", { checked: true })).toHaveValue(value)
+    },
+  }
+}

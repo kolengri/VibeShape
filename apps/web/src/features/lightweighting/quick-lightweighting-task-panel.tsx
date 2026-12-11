@@ -2,9 +2,9 @@ import { useTranslations } from "@vibeshape/i18n"
 import { useReportActivity } from "@vibeshape/ui/components/activity"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { Field, FieldLabel, fieldVariants } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
-import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
 import { useMemo, useRef, useState } from "react"
 import { ActionAvailability } from "../../components/action-availability"
 import { TaskPanelLayout } from "../../components/task-panel-layout"
@@ -253,7 +253,8 @@ function QuickCellControls({ state, disabled }: { state: QuickState; disabled: b
   const change = state.changeSettings
   return (
     <>
-      <SelectField
+      <ChoiceField
+        presentation="auto"
         id="quick-cell-type"
         label={t("cellType")}
         value={state.settings.cellType}
@@ -272,11 +273,12 @@ function QuickCellControls({ state, disabled }: { state: QuickState; disabled: b
                 : {}),
             })
         }}
-      >
-        <SelectOption value="gyroid">{t("cellGyroid")}</SelectOption>
-        <SelectOption value="schwarz-p">{t("cellSchwarzP")}</SelectOption>
-        <SelectOption value="schwarz-d">{t("cellSchwarzD")}</SelectOption>
-      </SelectField>
+        options={[
+          { value: "gyroid", label: t("cellGyroid") },
+          { value: "schwarz-p", label: t("cellSchwarzP") },
+          { value: "schwarz-d", label: t("cellSchwarzD") },
+        ]}
+      />
       {state.settings.cellType === "schwarz-d" && (
         <p className="text-xs text-muted-foreground">{t("schwarzDSampling")}</p>
       )}

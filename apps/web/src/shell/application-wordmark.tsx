@@ -11,7 +11,7 @@ export function ApplicationWordmark({ busy = false }: { busy?: boolean }) {
       aria-busy={pending || undefined}
     >
       <span
-        className={pending ? "application-wordmark-ink" : undefined}
+        className={pending ? "text-primary" : undefined}
         data-global-loader={pending || undefined}
       >
         VibeShape

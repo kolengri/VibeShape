@@ -61,6 +61,11 @@ import {
   useRef,
   useState,
 } from "react"
+import type { ResolvedEditorCommand } from "../commands/editor-command"
+import {
+  EditorCommandIconView,
+  useEditorCommandCopy,
+} from "../commands/editor-command-presentation"
 import {
   type DocumentControllerState,
   saveActiveProjectThumbnail,
@@ -376,7 +381,7 @@ function viewportMessage(
   const documentMessage = documentViewportMessage(controller, copy)
   if (documentMessage) return documentMessage
   if (meshCount === 0 && !originPlaneSelectionActive) {
-    return { kind: "empty" as const, text: copy.empty }
+    return { kind: "empty" as const, content: copy.empty }
   }
   return null
 }
@@ -1228,6 +1233,8 @@ function useProjectThumbnail(
   return onNavigationActivityChange
 }
 
+const viewportStatusClassName = "mt-2 text-sm text-muted-foreground"
+
 function ViewportMessage({
   message,
   title,
@@ -1248,8 +1255,10 @@ function ViewportMessage({
         <p className="text-sm font-medium">{title}</p>
         {message.kind === "error" ? (
           <Alert className="mt-2">{message.text}</Alert>
+        ) : message.kind === "empty" ? (
+          message.content
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground" role="status">
+          <p className={viewportStatusClassName} role="status">
             {message.text}
           </p>
         )}
@@ -1258,17 +1267,44 @@ function ViewportMessage({
   )
 }
 
-function EmptyModelHint() {
+function EmptyModelHint({ commands }: { commands: GeometryViewportProps["emptyModelCommands"] }) {
   const t = useTranslations("app.shell.viewport")
   const tCommand = useTranslations("app.commands.items")
   const tToolbar = useTranslations("app.shell.commandToolbar")
-  const commands = { sketch: tCommand("createSketch.label"), box: tCommand("createBox.label") }
+  const commandCopy = useEditorCommandCopy()
+  const labels = { sketch: tCommand("createSketch.label"), box: tCommand("createBox.label") }
   return (
     <>
-      <span data-empty-model-wide>{t("emptyModel", commands)}</span>
-      <span className="hidden" data-empty-model-compact>
-        {t("emptyModelCompact", { ...commands, menu: tToolbar("modelPrimaryLabel") })}
-      </span>
+      {commands?.length ? (
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          {commands.map((command) => {
+            const label = commandCopy.label(command.descriptor)
+            return (
+              <Button
+                key={command.descriptor.id}
+                aria-label={t("emptyModelAction", { action: label })}
+                className="pointer-events-auto min-w-0 max-w-full"
+                onClick={command.invoke}
+                size="content"
+                type="button"
+                variant="outline"
+              >
+                <EditorCommandIconView icon={command.descriptor.icon} />
+                {label}
+              </Button>
+            )
+          })}
+        </div>
+      ) : (
+        <p className={viewportStatusClassName} data-empty-model-wide role="status">
+          {t("emptyModel", labels)}
+        </p>
+      )}
+      {!commands?.length && (
+        <p className={cn(viewportStatusClassName, "hidden")} data-empty-model-compact role="status">
+          {t("emptyModelCompact", { ...labels, menu: tToolbar("modelPrimaryLabel") })}
+        </p>
+      )}
     </>
   )
 }
@@ -1508,21 +1544,22 @@ function hasExtrusionErrorDetails(preview: FeaturePreviewState | undefined) {
 
 function PreviewStatus({ preview }: { preview: FeaturePreviewState | undefined }) {
   const t = useTranslations("app.shell.viewport")
-  useReportActivity(preview?.status === "loading")
+  const loading = preview?.status === "loading"
+  useReportActivity(loading)
   const messageKey = previewMessageKey(preview)
   if (!messageKey) return null
-  const failed = preview?.status === "error"
   const detailedExtrusionError = hasExtrusionErrorDetails(preview)
+  const showAlert = preview?.status === "error" && !detailedExtrusionError
   return (
     <div
+      data-preview-loading={loading && !preview.assistantDraft}
       className={cn(
         "pointer-events-none absolute left-3 top-14 max-w-sm",
-        (!failed || detailedExtrusionError) &&
-          "rounded-md border bg-background/90 px-3 py-2 shadow-sm backdrop-blur-sm",
+        !showAlert && "rounded-md border bg-background/90 px-3 py-2 shadow-sm backdrop-blur-sm",
         SAFE_VIEWPORT_LEFT,
       )}
     >
-      {failed && !detailedExtrusionError ? (
+      {showAlert ? (
         <Alert aria-live="polite">{t(messageKey)}</Alert>
       ) : (
         <p className="text-xs text-muted-foreground" role="status">
@@ -1534,6 +1571,7 @@ function PreviewStatus({ preview }: { preview: FeaturePreviewState | undefined }
 }
 
 type GeometryViewportProps = Readonly<{
+  emptyModelCommands?: readonly ResolvedEditorCommand[] | undefined
   readOnlyPresentation?: boolean
   toolPlane?: ViewerToolPlane | null | undefined
   viewControls?: ReactNode
@@ -1715,27 +1753,29 @@ function useClearInvalidSelection(
 }
 
 function translatedViewportMessage(
-  controller: DocumentControllerState,
+  props: GeometryViewportProps,
   rendererFailed: boolean,
-  meshes: readonly ViewerMesh[],
-  sketches: readonly ViewerSketch[],
-  originPlaneSelection: GeometryViewportProps["originPlaneSelection"],
-  preview: FeaturePreviewState | undefined,
-  readOnly: boolean,
+  meshCount: number,
   t: ReturnType<typeof useTranslations<"app.shell.viewport">>,
 ) {
-  if (!previewAllowsViewportMessage(preview)) return null
+  if (!previewAllowsViewportMessage(props.featurePreview)) return null
   return viewportMessage(
-    controller,
+    props.controller,
     rendererFailed,
-    meshes.length + sketches.length,
-    originPlaneSelection !== undefined,
+    meshCount,
+    props.originPlaneSelection !== undefined,
     {
       loading: t("loading"),
       loadFailed: t("loadFailed"),
       rebuildFailed: t("rebuildFailed"),
       unavailable: t("unavailable"),
-      empty: readOnly ? t("empty") : <EmptyModelHint />,
+      empty: props.readOnlyPresentation ? (
+        <p className={viewportStatusClassName} role="status">
+          {t("empty")}
+        </p>
+      ) : (
+        <EmptyModelHint commands={props.emptyModelCommands} />
+      ),
     },
   )
 }
@@ -2281,13 +2321,9 @@ function useGeometryViewportModel(props: GeometryViewportProps) {
   useSketchProjectionSynchronization(interaction.viewportRef, props.sketchContext)
   useSketchNavigationSynchronization(interaction.viewportRef, props.sketchContext)
   const message = translatedViewportMessage(
-    props.controller,
+    props,
     interaction.rendererFailed,
-    scene.meshes,
-    scene.sketches,
-    props.originPlaneSelection,
-    props.featurePreview,
-    props.readOnlyPresentation === true,
+    scene.meshes.length + scene.sketches.length,
     t,
   )
   return {
@@ -4030,6 +4066,7 @@ function ViewportAvailability({
   documentLoading: boolean
 }) {
   const t = useTranslations("app.shell.viewport")
+  useReportActivity(rendererPending && !contextLost)
   if (contextLost)
     return (
       <ViewportMessage title={t("title")} message={{ kind: "status", text: t("contextLost") }} />

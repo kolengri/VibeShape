@@ -58,7 +58,7 @@ import {
 import { automationDraftViewportPreview } from "../automation/automation-draft-viewport"
 import { automationReviews } from "../automation/automation-review-controller"
 import { AutomationReviewPanel } from "../automation/automation-review-panel"
-import type { ResolvedEditorCommand } from "../commands/editor-command"
+import { editorCommandIds, type ResolvedEditorCommand } from "../commands/editor-command"
 import {
   commitAuthoredMetadata,
   type DocumentControllerState,
@@ -552,6 +552,7 @@ function revolveAngularGizmoProps(
 }
 
 type WorkspaceContentProps = Readonly<{
+  emptyModelCommands?: readonly ResolvedEditorCommand[] | undefined
   viewControls?: ReactNode
   actions: Readonly<{
     onBodySelectionChange?: (body: ModelBodySelection | null) => void
@@ -796,6 +797,7 @@ function modelingFeatureInteractionProps(
 }
 
 function ModelingWorkspaceContent({
+  emptyModelCommands,
   viewControls,
   actions,
   controller,
@@ -805,7 +807,10 @@ function ModelingWorkspaceContent({
   sketchContext,
   activeSketchDisplay,
   editVisibility,
-}: Pick<WorkspaceContentProps, "actions" | "controller" | "model" | "sketch" | "viewControls"> & {
+}: Pick<
+  WorkspaceContentProps,
+  "actions" | "controller" | "emptyModelCommands" | "model" | "sketch" | "viewControls"
+> & {
   activeSketchDisplay?: SketchDisplayRecord | null
   editVisibility: Readonly<{
     featureIds: readonly FeatureId[]
@@ -836,6 +841,7 @@ function ModelingWorkspaceContent({
   )
   return (
     <GeometryViewport
+      emptyModelCommands={emptyModelCommands}
       viewControls={viewControls}
       controller={controller}
       printerProfile={printPreferences.printerProfile}
@@ -1461,6 +1467,7 @@ function WorkspaceContentView({
     <ModelingSketchViewportStack
       modeling={
         <ModelingWorkspaceContent
+          emptyModelCommands={props.emptyModelCommands}
           viewControls={props.viewControls}
           actions={props.actions}
           controller={props.controller}
@@ -2492,12 +2499,13 @@ function EditorContent({
   props: EditorWorkspaceProps
 }) {
   const { actions, activeSketchId, activeSketchTool, controller, selection, workspace } = props
+  const readOnly = controller.report?.mode === "read-only"
   const extrusion = useExtrusionManipulator(
     props.activeTool,
     manipulatorFeature,
     props.extrusionDistanceRequest,
     rebuiltSketchDisplays(controller),
-    controller.report?.mode === "read-only",
+    readOnly,
   )
   const selectedSketch =
     controller.report?.snapshot.sketches.find(({ id }) => id === activeSketchId) ?? null
@@ -2511,6 +2519,7 @@ function EditorContent({
   )
   return (
     <WorkspaceContent
+      emptyModelCommands={props.commands}
       viewControls={props.viewControls}
       actions={{
         onExtrusionDistanceChange: actions.setExtrusionDistance,
@@ -2549,7 +2558,7 @@ function EditorContent({
           props.activeTool,
           manipulatorFeature,
           props.primitivePlacementRequest,
-          props.controller.report?.mode === "read-only",
+          readOnly,
         ),
         revolveManipulator: revolveManipulator(
           props.activeTool,
@@ -2557,7 +2566,7 @@ function EditorContent({
           props.revolveAngleRequest,
           revolveAxisCandidates,
           rebuiltSketchDisplays(props.controller),
-          props.controller.report?.mode === "read-only",
+          readOnly,
         ),
         hiddenFeatureIds: props.hiddenFeatureIds,
         partVisibilityOverrides: props.partVisibility?.overrides,
@@ -3012,11 +3021,21 @@ function useWorkspaceManipulatorBindings(props: EditorWorkspaceProps) {
   }
 }
 
-function viewportContextMenuEnabled(
+function idleModelViewportAvailable(
   props: EditorWorkspaceProps,
   review: ReturnType<typeof automationReviews.getSnapshot>,
 ) {
   return idleModelWorkspace(props) && !review && !props.controller.assistantCheckpointPresentation
+}
+
+function eligibleEmptyModelCommands(commands: readonly ResolvedEditorCommand[], enabled: boolean) {
+  if (!enabled) return []
+  return commands.filter(
+    ({ descriptor, eligibility }) =>
+      eligibility.enabled &&
+      (descriptor.id === editorCommandIds.createSketch ||
+        descriptor.id === editorCommandIds.createBox),
+  )
 }
 
 function revealForSurface<T extends { destination?: "browser" | "timeline" }>(
@@ -3061,6 +3080,7 @@ function EditorWorkspaceContent(
     automationReviews.getSnapshot,
     automationReviews.getSnapshot,
   )
+  const idleViewport = idleModelViewportAvailable(props, review)
   const {
     holePicking,
     patternPathPicking,
@@ -3091,7 +3111,7 @@ function EditorWorkspaceContent(
         controller={props.controller}
         commands={fullProps.commands}
         actions={props.actions}
-        enabled={viewportContextMenuEnabled(props, review)}
+        enabled={idleViewport}
         selectedBody={props.selectedBody}
         selection={props.selection}
         partVisibility={props.partVisibility}
@@ -3177,7 +3197,10 @@ function EditorWorkspaceContent(
               splitManipulator={split}
               onFeatureProfileChange={selectFeatureProfile}
               onRevolveAxisChange={revolveAxisSelection.setValue}
-              props={props}
+              props={{
+                ...props,
+                commands: eligibleEmptyModelCommands(fullProps.commands, idleViewport),
+              }}
               revolveAxisCandidates={revolveAxisCandidates}
               revolveAxisSelection={revolveAxisSelection.value}
               revolveSelectionPurpose={revolveSelectionPurpose.value}

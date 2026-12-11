@@ -56,6 +56,7 @@ export type AssistantComposerProps = {
   busy: boolean
   canSend: boolean
   sessionControls?: ReactNode
+  showStarters?: boolean
   feedback?: ReactNode
   question?: AssistantQuestion | null
   onAnswer?: (answers: Record<string, string> | null) => Promise<boolean>
@@ -574,6 +575,47 @@ function assistantComposerQuestion(props: AssistantComposerProps) {
   )
 }
 
+function PromptStarters({
+  show,
+  insert,
+}: {
+  show: boolean | undefined
+  insert: (text: string) => void
+}) {
+  const t = useTranslations("app.assistant")
+  if (!show) return null
+  return (
+    <div className="flex flex-wrap gap-1">
+      {(["create", "inspect", "edit"] as const).map((action) => (
+        <Button
+          key={action}
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() => insert(t(`quick.${action}Prompt`))}
+        >
+          {t(`quick.${action}`)}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function canShowStarters(
+  props: AssistantComposerProps,
+  draft: AssistantComposerDraft,
+  pending: boolean,
+) {
+  return (
+    props.showStarters &&
+    props.canSend &&
+    !props.question &&
+    !pending &&
+    !draft.text &&
+    !draft.attachments.length
+  )
+}
+
 export function AssistantComposer({
   draft,
   onDraftChange,
@@ -625,6 +667,13 @@ export function AssistantComposer({
       <div className="space-y-2 p-3">
         {props.feedback}
         <AssistantQueue {...props} />
+        <PromptStarters
+          show={canShowStarters(props, draft, submission.pending)}
+          insert={(text) => {
+            onDraftChange((current) => ({ ...current, text }))
+            composer.current?.focus()
+          }}
+        />
         <section {...drop.handlers} aria-label={t("prompt")} className="isolate min-w-0">
           <div
             className={cn(

@@ -31,8 +31,7 @@ Bare startup opens the project chooser without creating or restoring a model. Ex
 URLs open that project. Open-project tabs retain validated IDs and labels and switch through ordinary
 draft, persistence and AI guards. Closing a tab does not delete its saved project. The chooser shares
 its authoritative catalog, import, duplicate and confirmed-delete actions with the project dialog.
-During autosave, a small animated 3D printer replaces the first wordmark letter without moving the
-header. Reduced motion retains a static icon. The save status remains available to assistive
+During autosave, the reserved activity icon beside the wordmark spins without moving the header. Reduced motion retains a static icon. The save status remains available to assistive
 technology; failures retain visible recovery copy.
 
 | Capability | Priority | Completion condition |

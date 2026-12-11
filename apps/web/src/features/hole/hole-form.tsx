@@ -842,16 +842,18 @@ export function HoleForm(props: HoleFormProps) {
               />
               <form.AppField name="treatment">
                 {(field) => (
-                  <field.NativeSelectField
+                  <field.ChoiceField
+                    presentation="auto"
                     label={copy.treatment}
                     onValueChange={() => {
                       clearSubmissionErrors()
                     }}
-                  >
-                    <option value="simple">{copy.simple}</option>
-                    <option value="counterbore">{copy.counterbore}</option>
-                    <option value="countersink">{copy.countersink}</option>
-                  </field.NativeSelectField>
+                    options={[
+                      { value: "simple", label: copy.simple },
+                      { value: "counterbore", label: copy.counterbore },
+                      { value: "countersink", label: copy.countersink },
+                    ]}
+                  />
                 )}
               </form.AppField>
               <form.Subscribe selector={(formState) => formState.values.treatment}>
@@ -906,15 +908,17 @@ export function HoleForm(props: HoleFormProps) {
               </form.Subscribe>
               <form.AppField name="extent">
                 {(field) => (
-                  <field.NativeSelectField
+                  <field.ChoiceField
+                    presentation="auto"
                     label={copy.extent}
                     onValueChange={() => {
                       clearSubmissionErrors()
                     }}
-                  >
-                    <option value="blind">{copy.blind}</option>
-                    <option value="through-all">{copy.throughAll}</option>
-                  </field.NativeSelectField>
+                    options={[
+                      { value: "blind", label: copy.blind },
+                      { value: "through-all", label: copy.throughAll },
+                    ]}
+                  />
                 )}
               </form.AppField>
               <form.Subscribe selector={(formState) => formState.values.extent}>
@@ -968,15 +972,17 @@ export function HoleForm(props: HoleFormProps) {
               </form.Subscribe>
               <form.AppField name="direction">
                 {(field) => (
-                  <field.NativeSelectField
+                  <field.ChoiceField
+                    presentation="auto"
                     label={copy.direction}
                     onValueChange={() => {
                       clearSubmissionErrors()
                     }}
-                  >
-                    <option value="forward">{copy.forward}</option>
-                    <option value="reverse">{copy.reverse}</option>
-                  </field.NativeSelectField>
+                    options={[
+                      { value: "forward", label: copy.forward },
+                      { value: "reverse", label: copy.reverse },
+                    ]}
+                  />
                 )}
               </form.AppField>
             </ParameterPanel>

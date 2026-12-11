@@ -104,7 +104,7 @@
 }
 
 .editor-workbench:has([data-compact-model-toolbar]) [data-empty-model-compact] {
-  display: inline;
+  display: block;
 }
 
 .workspace-history {
@@ -112,18 +112,30 @@
   z-index: 20;
 }
 
+[data-history-track] {
+  scrollbar-width: none;
+}
+
 [data-history-track]::-webkit-scrollbar {
-  height: 8px;
+  display: none;
 }
 
-[data-history-track]::-webkit-scrollbar-thumb {
-  border: 2px solid var(--panel);
-  border-radius: var(--radius);
-  background: var(--muted-foreground);
+[data-history-track][data-more-left] {
+  --history-left: transparent;
 }
 
-[data-history-track]::-webkit-scrollbar-track {
-  background: var(--panel);
+[data-history-track][data-more-right] {
+  --history-right: transparent;
+}
+
+[data-history-track]:is([data-more-left], [data-more-right]) {
+  mask-image: linear-gradient(
+    to right,
+    var(--history-left, black),
+    black min(18px, 25%),
+    black max(calc(100% - 18px), 75%),
+    var(--history-right, black)
+  );
 }
 
 .cad-shell:has(nav[data-sketch-mode="true"]) {
@@ -310,6 +322,45 @@
 :is(input, textarea, [contenteditable="true"]) {
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* A detached preview keeps its viewport feedback when there is no parameter panel. */
+.cad-shell:has([data-slot="preview-progress"]:not([hidden] *, [inert] *))
+[data-preview-loading="true"] {
+  display: none;
+}
+
+/* Use the same control rhythm across task panels, including native and searchable fields. */
+[data-slot="task-panel-layout"] legend [data-slot="field-help"],
+[data-slot="task-panel-layout"] [data-slot="field-label-row"] > [data-slot="field-help"] {
+  margin-inline-start: auto;
+}
+
+[data-slot="task-panel-layout"] legend:has([data-slot="field-help"]),
+[data-slot="task-panel-layout"] legend > span:has(> [data-slot="field-help"]) {
+  width: 100%;
+}
+
+[data-slot="task-panel-layout"]
+  :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-slot="native-select"],
+    [data-slot="searchable-select-trigger"]
+  ) {
+  min-height: 28px;
+  padding-inline-start: 8px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+[data-slot="task-panel-layout"]
+  :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="native-select"]) {
+  height: 28px;
+}
+
+[data-slot="task-panel-layout"] [data-slot="button"]:is([data-size="default"], [data-size="sm"]) {
+  font-size: 0.75rem;
 }
 
 /* A folded window retains its fields and session while exposing only its heading. */

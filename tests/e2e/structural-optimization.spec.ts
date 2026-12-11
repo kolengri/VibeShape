@@ -11,7 +11,7 @@ import type {
 } from "../../packages/structural-optimization/src/quick-contract"
 import { denseBoxMesh } from "../../packages/structural-optimization/tests/dense-box-fixture"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 
 async function openExplicitOptimization(page: Page, mode: "Lightweighting" | "Generative Design") {
   await invokeModelCommand(page, "Modify", mode)
@@ -89,8 +89,7 @@ for (const mode of ["Lightweighting", "Generative Design"] as const) {
     await expect(page.getByRole("treeitem", { name: "Part Box 1", exact: true })).toBeVisible()
     await openExplicitOptimization(page, mode)
     const panel = page.getByRole("region", { name: mode, exact: true })
-    await panel.getByRole("combobox", { name: "Optimization method", exact: true }).click()
-    await page.getByRole("option", { name: "Topology optimization (SIMP)", exact: true }).click()
+    await operationChoice(panel, "Optimization method").select("simp")
     if (mode === "Lightweighting")
       await expect(panel.getByLabel("Target retained volume (%)", { exact: true })).toHaveValue(
         "50",
@@ -101,14 +100,11 @@ for (const mode of ["Lightweighting", "Generative Design"] as const) {
           exact: true,
         }),
       ).toBeVisible()
-    await panel.getByRole("combobox", { name: "Optimization method", exact: true }).click()
-    await page.getByRole("option", { name: "Adaptive lattice (FEM)", exact: true }).click()
+    await operationChoice(panel, "Optimization method").select("adaptive-lattice")
     await expect(
       panel.getByLabel("Minimum requested wall thickness (mm)", { exact: true }),
     ).toBeVisible()
-    await expect(
-      panel.getByRole("combobox", { name: "Thickness field", exact: true }),
-    ).toBeVisible()
+    await expect(operationChoice(panel, "Thickness field").control).toBeVisible()
     const apply = panel.getByRole("button", { name: "Apply as new mesh Part", exact: true })
     if (mode === "Lightweighting") await expect(apply).toBeDisabled()
     else {
@@ -131,6 +127,12 @@ for (const mode of ["Lightweighting", "Generative Design"] as const) {
     await page.setViewportSize({ width: 512, height: 384 })
     if (mode === "Generative Design") {
       const footer = panel.locator('[data-slot="task-panel-footer"]')
+      // The short sheet scrolls as one region when a pinned footer would leave less than 64px.
+      await expect(panel.locator('[data-slot="task-panel-layout"]')).toHaveAttribute(
+        "data-footer-layout",
+        "flow",
+      )
+      await footer.scrollIntoViewIfNeeded()
       await expect(
         footer.getByRole("button", { name: "Generate alternatives", exact: true }),
       ).toBeInViewport({ ratio: 1 })
@@ -147,18 +149,11 @@ for (const mode of ["Lightweighting", "Generative Design"] as const) {
       }
       expect(await footer.locator("p").count()).toBe(0)
     }
-    await panel
-      .getByRole("combobox", { name: "Optimization method", exact: true })
-      .scrollIntoViewIfNeeded()
-    await expect(
-      panel.getByRole("combobox", { name: "Optimization method", exact: true }),
-    ).toBeInViewport()
-    await expect(
-      panel.getByRole("combobox", { name: "Optimization method", exact: true }),
-    ).toBeVisible()
+    await operationChoice(panel, "Optimization method").control.scrollIntoViewIfNeeded()
+    await expect(operationChoice(panel, "Optimization method").control).toBeInViewport()
+    await expect(operationChoice(panel, "Optimization method").control).toBeVisible()
     expect(await panel.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false)
-    await panel.getByRole("combobox", { name: "Optimization method", exact: true }).click()
-    await page.getByRole("option", { name: "Topology optimization (SIMP)", exact: true }).click()
+    await operationChoice(panel, "Optimization method").select("simp")
     await panel.getByLabel("Density filter radius (mm)", { exact: true }).fill("2")
     await expect(panel.getByLabel("Density filter radius (mm)", { exact: true })).toHaveValue("2")
     await page.screenshot({

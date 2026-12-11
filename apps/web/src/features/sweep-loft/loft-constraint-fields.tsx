@@ -1,5 +1,6 @@
 import type { SketchProfileSelector } from "@vibeshape/domain"
 import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { fieldVariants } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Input } from "@vibeshape/ui/components/input"
@@ -211,23 +212,17 @@ function EndFields({
               copy={copy}
               onChange={(segmentTrack) => update({ segmentTrack })}
             />
-            <label
-              htmlFor={`${id}-${index}-continuity`}
-              className={fieldVariants({ orientation: "horizontal" })}
-            >
-              <span>{copy.continuity}</span>
-              <NativeSelect
-                id={`${id}-${index}-continuity`}
-                aria-label={copy.continuity}
-                value={value.continuity}
-                onChange={(event) =>
-                  update({ continuity: event.currentTarget.value === "G2" ? "G2" : "G1" })
-                }
-              >
-                <option value="G1">G1</option>
-                <option value="G2">G2</option>
-              </NativeSelect>
-            </label>
+            <ChoiceField
+              presentation="auto"
+              id={`${id}-${index}-continuity`}
+              label={copy.continuity}
+              value={value.continuity}
+              onValueChange={(next) => update({ continuity: next === "G2" ? "G2" : "G1" })}
+              options={[
+                { value: "G1", label: "G1" },
+                { value: "G2", label: "G2" },
+              ]}
+            />
             <label
               htmlFor={`${id}-${index}-support`}
               className={fieldVariants({ orientation: "horizontal" })}

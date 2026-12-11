@@ -3,7 +3,7 @@ import { boxFeatureParametersSchema } from "../../packages/domain/src/part-desig
 import { readDraftFeatureParameters } from "../../packages/domain/src/part-design-draft"
 import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { expandHistoryDetails, invokeModelCommand } from "./model-command-support"
+import { expandHistoryDetails, invokeModelCommand, operationChoice } from "./model-command-support"
 
 async function createBox(page: Page, number: number) {
   await invokeModelCommand(page, "Primitives", "Box")
@@ -89,9 +89,7 @@ test("repairs a Draft whose target body and neutral face were deleted onto anoth
   await expect(form.getByText("4 / 6 faces selected", { exact: true })).toBeVisible()
   // Each neutral-plane source in turn yields a valid preview on the replacement body.
   await source.selectOption({ label: "Origin reference" })
-  await expect(form.getByRole("combobox", { name: "Reference plane", exact: true })).toHaveValue(
-    "XY",
-  )
+  await operationChoice(form, "Reference plane").expectValue("XY")
   await expect(update).toBeEnabled({ timeout: 30_000 })
   await source.selectOption({ label: "Box 1 · result · primitive.box.cap.start" })
   await expect(update).toBeEnabled({ timeout: 30_000 })

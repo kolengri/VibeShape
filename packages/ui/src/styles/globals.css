@@ -171,3 +171,78 @@
 [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"]) {
   pointer-events: none;
 }
+
+@layer components {
+  [data-slot="switch"] {
+    appearance: none;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    width: 42px;
+    height: 24px;
+    padding: 2px;
+    border: 1px solid var(--input);
+    background: var(--muted);
+    border-radius: 8px 2px;
+    cursor: pointer;
+  }
+
+  input[data-slot="switch"]::before,
+  [data-slot="switch-thumb"] {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background: var(--foreground);
+    border-radius: 4px 0 0;
+    transition: transform 120ms ease-out;
+  }
+
+  [data-slot="switch"]:is(:checked, [data-state="checked"]) {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+
+  input[data-slot="switch"]:checked::before,
+  [data-slot="switch-thumb"][data-state="checked"] {
+    transform: translateX(18px);
+    border-radius: 0 0 4px;
+    background: var(--primary-foreground);
+  }
+
+  [data-slot="switch"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  [data-slot="switch"]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    input[data-slot="switch"]::before,
+    [data-slot="switch-thumb"] {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    input[data-slot="switch"] {
+      appearance: auto;
+    }
+    input[data-slot="switch"]::before {
+      content: none;
+    }
+    [data-slot="switch-thumb"] {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
+    [data-slot="switch-thumb"][data-state="checked"] {
+      background: HighlightText;
+    }
+    button[data-slot="switch"][data-state="checked"] {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+}

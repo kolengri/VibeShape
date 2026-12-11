@@ -66,6 +66,7 @@ describe("captured assembly authoring forms", () => {
     expect((screen.getByRole("checkbox", { name: "Member 1" }) as HTMLInputElement).disabled).toBe(
       true,
     )
+    expect(screen.getByRole("checkbox", { name: "Member 2" }).dataset.slot).toBe("checkbox-control")
     await user.click(screen.getByRole("checkbox", { name: "Member 2" }))
     await user.click(screen.getByRole("checkbox", { name: "Member 3" }))
     await user.click(screen.getByRole("checkbox", { name: "Member 2" }))

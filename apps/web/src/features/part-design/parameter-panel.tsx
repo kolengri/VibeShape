@@ -35,14 +35,21 @@ export function ParameterPanel({
   const t = useTranslations("app.shell.taskPanel.previewFeedback")
   const error = message ?? (previewStatus === "error" && !previewErrorHandled ? t("failed") : null)
   return (
-    <TaskPanelLayout title={copy.title} description={copy.description} actions={actions}>
+    <TaskPanelLayout
+      title={copy.title}
+      description={copy.description}
+      actions={actions}
+      progress={
+        previewStatus === "loading" ? (
+          <TaskProgress
+            compact
+            status={copy.previewLoading ?? t("loading")}
+            label={copy.previewProgress ?? t("progress")}
+          />
+        ) : null
+      }
+    >
       {error ? <Alert>{error}</Alert> : null}
-      {previewStatus === "loading" ? (
-        <TaskProgress
-          status={copy.previewLoading ?? t("loading")}
-          label={copy.previewProgress ?? t("progress")}
-        />
-      ) : null}
       <fieldset disabled={disabled} className="grid min-w-0 gap-2">
         <legend className="sr-only">{legend}</legend>
         {children}

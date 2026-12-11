@@ -1,5 +1,5 @@
 import { useTranslations } from "@vibeshape/i18n"
-import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import type { LightweightingAlgorithmFields } from "./lightweighting-algorithm-model"
 import type { LightweightingFields } from "./lightweighting-model"
 import { LightweightingNumberField } from "./lightweighting-number-field"
@@ -42,7 +42,8 @@ export function LightweightingAlgorithmControls({
   )
   return (
     <fieldset className="grid min-w-0 grid-cols-1 gap-2" aria-label={t("method")}>
-      <SelectField
+      <ChoiceField
+        presentation="auto"
         id="lightweighting-method"
         label={t("method")}
         value={settings.kind}
@@ -63,11 +64,12 @@ export function LightweightingAlgorithmControls({
         onValueChange={(kind) => {
           if (kind === "greedy" || kind === "simp" || kind === "adaptive-lattice") update({ kind })
         }}
-      >
-        <SelectOption value="greedy">{t("greedy")}</SelectOption>
-        <SelectOption value="simp">{t("simp")}</SelectOption>
-        <SelectOption value="adaptive-lattice">{t("adaptiveLattice")}</SelectOption>
-      </SelectField>
+        options={[
+          { value: "greedy", label: t("greedy") },
+          { value: "simp", label: t("simp") },
+          { value: "adaptive-lattice", label: t("adaptiveLattice") },
+        ]}
+      />
       {settings.kind === "simp" && (
         <>
           {study ? (
@@ -83,7 +85,8 @@ export function LightweightingAlgorithmControls({
       )}
       {settings.kind === "adaptive-lattice" && (
         <>
-          <SelectField
+          <ChoiceField
+            presentation="auto"
             id="lightweighting-lattice"
             label={t("lattice")}
             value={settings.lattice}
@@ -91,22 +94,25 @@ export function LightweightingAlgorithmControls({
               if (lattice === "gyroid" || lattice === "schwarz-p" || lattice === "schwarz-d")
                 update({ lattice })
             }}
-          >
-            <SelectOption value="gyroid">Gyroid</SelectOption>
-            <SelectOption value="schwarz-p">Schwarz P</SelectOption>
-            <SelectOption value="schwarz-d">Schwarz D</SelectOption>
-          </SelectField>
-          <SelectField
+            options={[
+              { value: "gyroid", label: "Gyroid" },
+              { value: "schwarz-p", label: "Schwarz P" },
+              { value: "schwarz-d", label: "Schwarz D" },
+            ]}
+          />
+          <ChoiceField
+            presentation="auto"
             id="lightweighting-field"
             label={t("field")}
             value={settings.field}
             onValueChange={(field) => {
               if (field === "strain-energy" || field === "von-mises") update({ field })
             }}
-          >
-            <SelectOption value="strain-energy">{t("strainEnergy")}</SelectOption>
-            <SelectOption value="von-mises">{t("vonMises")}</SelectOption>
-          </SelectField>
+            options={[
+              { value: "strain-energy", label: t("strainEnergy") },
+              { value: "von-mises", label: t("vonMises") },
+            ]}
+          />
           <div className="grid grid-cols-1 gap-2">
             {numeric("cellPeriodMm", 0.01)}
             {numeric("gamma", 0.1, 8)}
