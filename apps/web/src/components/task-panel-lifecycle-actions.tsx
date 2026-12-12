@@ -1,12 +1,12 @@
 import { cn } from "@vibeshape/ui/lib/cn"
 import { type MouseEvent, type ReactElement, useRef, useState } from "react"
 import { ActionAvailability } from "./action-availability"
-import { TaskPanelLifecycleButton } from "./task-panel-lifecycle-button"
+import { type TaskActionLabel, TaskPanelLifecycleButton } from "./task-panel-lifecycle-button"
 
 export type TaskPanelLifecycleActionsProps = Readonly<{
   acceptDisabled?: boolean
   acceptDisabledReason?: string | undefined
-  acceptLabel?: string
+  acceptLabel?: TaskActionLabel
   acceptLoading?: boolean
   acceptType?: "button" | "submit"
   ariaLabel: string
@@ -53,7 +53,7 @@ function TaskPanelAcceptAction({
   onAccept,
   renderAccept,
 }: {
-  label: string
+  label: TaskActionLabel
   disabled: boolean
   reason: string | undefined
   loading: boolean

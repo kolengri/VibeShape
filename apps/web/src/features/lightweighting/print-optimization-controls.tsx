@@ -50,16 +50,17 @@ export function PrintOptimizationControls({
     <fieldset disabled={disabled} className="grid min-w-0 gap-2">
       <Button
         type="button"
-        variant="outline"
+        className="h-7"
+        variant={picking === "bed" ? "default" : "outline"}
         aria-pressed={picking === "bed"}
         onClick={() => onPick("bed")}
       >
         {t(fields.bedFace === null ? "chooseBed" : "changeBed")}
       </Button>
-      <p className="text-xs text-muted-foreground">{t("bedHelp")}</p>
       <Button
         type="button"
-        variant="outline"
+        className="h-7"
+        variant={picking === "preserve" ? "default" : "outline"}
         aria-pressed={picking === "preserve"}
         onClick={() => onPick("preserve")}
       >
@@ -67,9 +68,8 @@ export function PrintOptimizationControls({
           count: fields.preserveFaces.length,
         })}
       </Button>
-      <p className="text-xs text-muted-foreground">{t("preserveHelp")}</p>
       {picking && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-xs leading-relaxed">
           {t(picking === "bed" ? "pickingBed" : "pickingPreserve")}
         </p>
       )}

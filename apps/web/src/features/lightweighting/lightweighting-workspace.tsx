@@ -8,6 +8,7 @@ import {
   LightweightingTaskPanel,
   type LightweightingViewportInteraction,
 } from "./lightweighting-dialog"
+import { type SourcePick, SourcePickContext } from "./lightweighting-source-selector"
 import { PrintOptimizationTaskPanel } from "./print-optimization-task-panel"
 import { QuickLightweightingTaskPanel } from "./quick-lightweighting-task-panel"
 import type { useLightweightingCommand } from "./use-lightweighting-command"
@@ -24,6 +25,7 @@ export function LightweightingWorkspace({
   children: ReactNode
 }) {
   const [interaction, setInteraction] = useState<LightweightingViewportInteraction | null>(null)
+  const [picker, setPicker] = useState<SourcePick | null>(null)
   const [applying, setApplying] = useState(false)
   const [preview, setPreview] = useState<WorkspaceTaskPreview | null>(null)
   const close = useCallback(() => {
@@ -63,13 +65,15 @@ export function LightweightingWorkspace({
           ? {
               activityKey: `lightweighting:${workflow.mode}`,
               panel,
-              interaction: workspaceInteraction(workflow.mode, interaction),
+              interaction: picker ?? workspaceInteraction(workflow.mode, interaction),
               preview,
             }
           : null
       }
     >
-      {children}
+      <SourcePickContext.Provider value={interaction?.picking ? null : setPicker}>
+        {children}
+      </SourcePickContext.Provider>
     </WorkspaceTaskProvider>
   )
 }

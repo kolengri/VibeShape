@@ -363,6 +363,114 @@
   font-size: 0.75rem;
 }
 
+/* Keep native range keyboard, touch and high-contrast behavior across CAD controls. */
+input[type="range"] {
+  height: 1.75rem;
+  min-width: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+input[type="range"]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-sm);
+}
+
+.cad-range-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.cad-range-row input[type="number"] {
+  appearance: textfield;
+  text-align: left;
+}
+
+.cad-range-row input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+[data-slot="task-panel-content"]:has(.cad-range-row, [data-slot="select-with-action"]) {
+  container-type: inline-size;
+}
+
+.quick-settings > div {
+  gap: 0.75rem;
+}
+
+/* Reveal field hints in place without shifting controls or hiding them from touch or keyboard. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  [data-slot="task-panel-content"]
+    [data-slot="field"]:not(:hover, :focus-within)
+    [data-slot="field-help"]:not([data-state="open"]) {
+    opacity: 0;
+  }
+}
+
+[data-slot="task-panel-content"] :is([data-slot="input"], input[type="number"]) {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot="task-panel-content"] [data-slot="button"]:is([data-size="default"], [data-size="sm"]) {
+  min-height: 1.75rem;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-slot="task-panel-content"] :is(label, p, [role="status"], [data-size="content"]).text-sm {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+@container (width < 24rem) {
+  .quick-settings [data-slot="field"]:has(> .cad-range-row) {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  [data-slot="field"]:has(> [data-slot="select-with-action"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (width < 17rem) {
+  .quick-settings [data-slot="field"]:has(> .cad-range-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-slot="task-panel-layout"] label.group\/field > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+[data-slot="task-panel-layout"] [data-slot="alert"] {
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+[data-slot="task-panel-layout"]
+  [data-slot="field-help"]:not(:hover, :focus-visible, [data-state="open"])
+  svg {
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+
 /* A folded window retains its fields and session while exposing only its heading. */
 [data-window-collapsed="true"]
 > :is(

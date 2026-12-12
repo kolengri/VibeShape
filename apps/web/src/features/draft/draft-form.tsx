@@ -161,6 +161,7 @@ export function DraftForm(props: DraftFormProps) {
         <form.Subscribe selector={(formState) => formState.isSubmitting}>
           {(pending) => (
             <PreviewedParameterPanel
+              mode={mode.kind}
               copy={copy}
               previewStatus={previewStatus}
               disabled={disabled}

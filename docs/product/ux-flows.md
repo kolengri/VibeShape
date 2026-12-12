@@ -921,8 +921,12 @@ convergence separately from reconstructed target achievement; adaptive lattices 
 conservative feature-size evidence. See [the algorithm contract](lightweighting.md#topology-optimization-and-adaptive-lattices).
 
 Structural and quick lightweighting use the toolbar **Modify** menu and the responsive right task
-panel. The selected exact solid is prefilled. Structural inputs select support, load, and optional
-preserved faces in the canvas; quick inputs select lattice cells and slider values. Required action
+panel. The selected exact solid is prefilled. In Quick lightweighting, print optimization,
+structural lightweighting and generative design, choose **Source Part** from the list or press
+**Pick** and click a visible solid in the 3D view. Picking temporarily shows the model instead
+of the preview. Escape cancels the pick without closing the task. Hidden solids remain available
+in the list. Structural inputs select support, load, and optional preserved faces in the canvas.
+Quick inputs select lattice cells and slider values. Required action
 reasons remain visible in task forms, with accessible disclosure on compact toolbar controls.
 The commands use distinct organic-branch and lattice-cell SVG icons. Quick generation displays
 current sampling or validation-pass progress and offers **Cancel generation**. Selecting a saved

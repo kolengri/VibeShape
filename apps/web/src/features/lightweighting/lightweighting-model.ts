@@ -123,6 +123,23 @@ export function availableLightweightingParts(
   return lightweightingParts(scoped, scoped !== controller)
 }
 
+/** Match only the eligible bindings at the current insertion point, including earlier tips. */
+export function selectedLightweightingPart(
+  parts: readonly ResolvedAuthoredPart[],
+  partId: string | null,
+  selection: { featureId: string; outputRole?: string } | null,
+) {
+  const matches = parts.filter(({ part, body }) => {
+    if (!part.visible || !body) return false
+    if (partId) return part.id === partId
+    return (
+      selection?.featureId === body.featureId &&
+      (selection.outputRole ?? "result") === (body.outputRole ?? "result")
+    )
+  })
+  return matches.length === 1 ? matches[0] : undefined
+}
+
 export function lightweightingSource(
   controller: DocumentControllerState,
   partId: string,

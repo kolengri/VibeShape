@@ -83,11 +83,11 @@ export function BodyShapeMeasurements({
     { label: t("solids"), value: number(shape.solidCount) },
   ]
   return (
-    <dl className="mt-4 grid gap-2 text-sm">
+    <dl className="grid min-w-0 gap-2 text-xs">
       {rows.map((row) => (
-        <div key={row.label} className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+        <div key={row.label} className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
           <dt>{row.label}</dt>
-          <dd className="font-mono tabular-nums">{row.value}</dd>
+          <dd className="min-w-0 tabular-nums wrap-anywhere">{row.value}</dd>
         </div>
       ))}
     </dl>
@@ -96,7 +96,7 @@ export function BodyShapeMeasurements({
 
 function MeasurementResult({ entry }: Readonly<{ entry: Entry | undefined }>) {
   const t = useTranslations("app.shell.taskPanel.measurement")
-  if (!entry) return <p className="mt-4 text-sm text-muted-foreground">{t("empty")}</p>
+  if (!entry) return <p className="text-xs text-muted-foreground">{t("empty")}</p>
   return <BodyShapeMeasurements shape={entry.shape} />
 }
 
@@ -111,7 +111,7 @@ function MeasurementPaging({
 }>) {
   const t = useTranslations("app.shell.taskPanel.measurement")
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
       <Button
         type="button"
         size="sm"
@@ -163,12 +163,12 @@ export function MeasurementPanel({
         }
       >
         {onAllOutputs ? (
-          <Button type="button" size="sm" variant="ghost" className="mt-3" onClick={onAllOutputs}>
+          <Button type="button" size="sm" variant="ghost" onClick={onAllOutputs}>
             {t("allOutputs")}
           </Button>
         ) : null}
         {unavailable ? (
-          <p className="mt-4 text-sm text-muted-foreground" role="status">
+          <p className="text-xs text-muted-foreground" role="status">
             {t(unavailableMessage)}
           </p>
         ) : (
@@ -203,7 +203,6 @@ function AvailableMeasurementPanel({
     <>
       {selected ? (
         <NativeSelectField
-          className="mt-4"
           label={t("output")}
           value={bodyEntryKey(selected)}
           onChange={(event) => setSelectedId(event.currentTarget.value)}

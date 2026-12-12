@@ -422,6 +422,7 @@ test("adapts operation choices to measured space without losing keyboard focus o
   await page.keyboard.press("Escape")
   await expect(help.first()).toBeFocused()
   await help.first().blur()
+  await expect(form.getByRole("button", { name: "Apply feature", exact: true })).toHaveText("Apply")
   for (const theme of ["light", "dark"]) {
     await page
       .locator("html")

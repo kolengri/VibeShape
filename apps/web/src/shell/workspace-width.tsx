@@ -24,7 +24,8 @@ export function WorkspaceWidthProvider({ children }: { children: ReactNode }) {
     if (!element) return
     const update = () => {
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-      setWidth(element.getBoundingClientRect().width / rem)
+      // Breakpoints use layout pixels. A zoomed bounding rectangle includes the visual scale.
+      setWidth(element.clientWidth / rem)
     }
     let frame = 0
     const schedule = () => {

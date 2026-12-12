@@ -15,6 +15,7 @@ import { type ReactNode, useId, useState } from "react"
 import type { ReferenceFrameOption, ReferenceFrameOptions } from "./reference-frame-options"
 
 type Props = {
+  heading?: ReactNode
   kind: "plane" | "axis"
   options: ReferenceFrameOptions
   value: ReferencePlane | ReferenceAxis | null | undefined
@@ -48,12 +49,15 @@ export function ReferencePlaneSelection(props: SelectionProps<ReferencePlane>) {
     </>
   )
 }
-export function ReferenceAxisSelection(props: SelectionProps<ReferenceAxis>) {
+export function ReferenceAxisSelection(
+  props: SelectionProps<ReferenceAxis> & Pick<Props, "heading">,
+) {
   return (
     <>
       {props.options && (
         <ReferenceSupportFields
           kind="axis"
+          heading={props.heading}
           options={props.options}
           value={props.value}
           selectedFace={props.selectedFace}
@@ -263,7 +267,14 @@ function useReferenceChoice(value: Props["value"], report: Props["onChange"]) {
   return { unset, invalid: value === null && !unset, onChange }
 }
 
-function ReferenceSupportFields({ kind, options, value, selectedFace, onChange: report }: Props) {
+function ReferenceSupportFields({
+  kind,
+  options,
+  value,
+  selectedFace,
+  heading,
+  onChange: report,
+}: Props) {
   const t = useTranslations("app.referenceFrame")
   // Preview replaces rendered source meshes and can clear the viewport selection.
   const [startingFace] = useState(selectedFace)
@@ -273,11 +284,11 @@ function ReferenceSupportFields({ kind, options, value, selectedFace, onChange: 
   const errorId = useId()
   return (
     <fieldset
-      className="grid gap-2 border-t pt-3"
+      className="grid min-w-0 gap-2 border-t pt-2"
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? errorId : undefined}
     >
-      <legend className="text-xs font-medium">{t(kind === "plane" ? "plane" : "axis")}</legend>
+      <legend className="text-xs font-medium">{heading ?? t(kind)}</legend>
       <ReferenceSourceField
         kind={kind}
         value={value}

@@ -11,7 +11,7 @@ import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
 import { TaskPanelContentProvider } from "../../components/task-panel-layout"
 import { ParameterPanel, type ParameterPanelCopy } from "../part-design/parameter-panel"
 import type { FeatureParameterFormProps, PrimitiveLengthCopy } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { applyOnCreate, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import type { ReferenceFrameOptions } from "../reference-geometry/reference-frame-options"
 import { ReferencePlaneSelection } from "../reference-geometry/reference-support-fields"
@@ -157,7 +157,7 @@ export function SplitForm(props: SplitFormProps) {
               }
               actions={
                 <TaskPanelFormActions
-                  acceptLabel={copy.submit}
+                  acceptLabel={applyOnCreate(mode.kind, copy.submit)}
                   ariaLabel={copy.title}
                   cancelLabel={copy.cancel}
                   disabled={disabled || !sourceBounds || !draft.referenceAvailable}

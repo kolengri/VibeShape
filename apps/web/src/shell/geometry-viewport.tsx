@@ -3669,12 +3669,22 @@ function TaskGeometryViewport(props: GeometryViewportProps) {
     [displayController],
   )
   const interaction = task?.interaction
-  const selectFace = useCallback(
-    (selection: ViewerSelection | null) => {
-      if (interaction?.picking && interaction.onFacePick(selection)) return
-      props.onSelectionChange(selection)
-    },
-    [interaction, props.onSelectionChange],
+  // Temporarily own the face raycast even when the editor is filtering for edges or profiles.
+  const pickContext = useMemo<GeometryViewportSketchContext | null>(
+    () =>
+      interaction?.picking
+        ? {
+            frame: null,
+            mode: "orbit",
+            faceIntersectionSelection: {
+              // Tasks validate the nearest hit themselves, including curved and split faces.
+              isCandidateEligible: () => true,
+              onSelect: interaction.onFacePick,
+              consumeBackground: true,
+            },
+          }
+        : null,
+    [interaction],
   )
   if (displayController) {
     return (
@@ -3693,7 +3703,12 @@ function TaskGeometryViewport(props: GeometryViewportProps) {
       />
     )
   }
-  return <GeometryViewport {...props} onSelectionChange={selectFace} />
+  return (
+    <GeometryViewport
+      {...props}
+      {...(pickContext ? { sketchContext: pickContext, idleOriginPlaneSelection: undefined } : {})}
+    />
+  )
 }
 
 const CHECKPOINT_NAVIGATION_CONTEXT = { frame: null, mode: "orbit" } as const

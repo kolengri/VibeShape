@@ -4,7 +4,7 @@ import type {
   FeatureRecord,
   VariableDefinition,
 } from "@vibeshape/domain"
-import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { Form } from "@vibeshape/ui/integrations/tanstack-form"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
 import { TaskPanelContentProvider } from "../../components/task-panel-layout"
@@ -28,6 +28,8 @@ import {
 import type { PlacementManipulator, PlacementSourceBounds } from "./placement-manipulator"
 import { PlacementManipulatorBinding } from "./placement-manipulator-binding"
 import { usePlacementDraft } from "./use-placement-draft"
+
+const manipulationAxes = ["translation", ...placementAxes] as const
 
 export type PlacementFormCopy = ParameterPanelCopy &
   PlacementValidationCopy & {
@@ -103,6 +105,7 @@ export function PlacementForm(props: PlacementFormProps) {
   } = props
   const draft = usePlacementDraft(props)
   const { form, state } = draft
+  const activeGizmo = draft.previewEnabled ? draft.manipulationAxis : ""
   return (
     <Form
       form={form}
@@ -166,22 +169,21 @@ export function PlacementForm(props: PlacementFormProps) {
                 }
               >
                 {onManipulatorChange && sourceBounds && (
-                  <fieldset className="flex min-w-0 flex-wrap gap-1" aria-label={copy.parameters}>
-                    {(["translation", ...placementAxes] as const).map((axis) => (
-                      <Button
-                        key={axis}
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        aria-pressed={draft.manipulationAxis === axis}
-                        onClick={() => draft.selectAxis(axis)}
-                      >
-                        {axis === "translation"
+                  <ChoiceField
+                    label={copy.parameters}
+                    value={activeGizmo}
+                    onValueChange={(value) => {
+                      const axis = manipulationAxes.find((item) => item === value)
+                      if (axis) draft.selectAxis(axis)
+                    }}
+                    options={manipulationAxes.map((axis) => ({
+                      value: axis,
+                      label:
+                        axis === "translation"
                           ? copy.translation
-                          : copy[placementFieldName("rotation", axis)]}
-                      </Button>
-                    ))}
-                  </fieldset>
+                          : copy[placementFieldName("rotation", axis)],
+                    }))}
+                  />
                 )}
                 {alignmentFaces && (
                   <PlacementAlignmentFields
