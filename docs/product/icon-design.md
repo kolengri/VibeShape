@@ -57,10 +57,14 @@ Use flat blue faces to indicate depth. Reserve transparent gaps for edges that n
 distinct at toolbar size. Use disjoint paths or even-odd cutouts so selected, hover and menu
 surfaces show through. Never paint a gap with an assumed background color.
 
-Use orange for the operation. For example, a fillet has a curved two-tone working face and a
-chamfer has a straight, single-tone cut. Keep sketch profiles open around their construction
-points. Retain meaningful dashed sketch planes and show section planes passing through the
-center of translucent cubes. Status icons keep their semantic shading.
+Modeling and sketch toolbar icons use rounded, solid blue silhouettes with transparent gaps
+and orange operation cues. Fillet uses a curved band with round ends. Chamfer uses a straight
+diagonal with squared ends. Keep sketch profiles open around their construction points.
+The Inspect menu uses a blue magnifier so the ruler identifies Measure alone. Connect Mounts
+uses paired mounting holes in both the command and History, distinct from Union.
+
+Retain meaningful dashed sketch planes and show section planes passing through the center of
+translucent cubes. Status icons keep their semantic shading.
 
 Compensate functional lines for optical/nested transforms. Simplify narrow facets, tiny badges,
 doubled seams and glints that become noise. Folder variants share one silhouette and an interior plus.
