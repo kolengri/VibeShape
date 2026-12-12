@@ -1,16 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react"
 
-export function ConstructionPlanes() {
-  return (
-    <div className="construction-planes" aria-hidden="true">
-      <div className="construction-plane construction-plane-floor" />
-      <div className="construction-plane construction-plane-upright" />
-      <div className="construction-plane construction-plane-cross" />
-      <div className="construction-orbit" />
-    </div>
-  )
-}
-
 function useSceneStart() {
   const sceneRef = useRef<HTMLDivElement>(null)
   const [started, setStarted] = useState(false)

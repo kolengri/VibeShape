@@ -29,7 +29,7 @@ export function WorkflowVisual({ stage }: { stage: WorkflowStage }) {
     <div
       data-stage={stage}
       className={cn(
-        "workflow-visual min-w-0 border-t border-border md:border-l md:border-t-0",
+        "workflow-visual min-w-0 border-t border-border md:col-start-2 md:row-span-2 md:row-start-1 md:border-l md:border-t-0",
         stage === "shape"
           ? "p-4 sm:p-6"
           : "blueprint-grid flex min-h-80 flex-col items-center justify-center gap-7 p-8",
@@ -38,10 +38,22 @@ export function WorkflowVisual({ stage }: { stage: WorkflowStage }) {
     >
       {stage === "sketch" ? (
         <>
-          <div className="relative flex h-32 w-48 items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/5">
-            <div className="size-12 rounded-full border-2 border-primary" />
-            <span className="absolute -top-6 font-mono text-xs text-primary">80 mm</span>
-            <span className="absolute -bottom-6 font-mono text-xs text-primary">Ø 20 mm</span>
+          <div className="relative w-full max-w-60">
+            <svg
+              aria-hidden="true"
+              viewBox="-49 -37 98 74"
+              className="w-full fill-background stroke-primary"
+              strokeWidth="0.8"
+            >
+              <rect x="-48" y="-36" width="96" height="72" rx="8" className="fill-primary/10" />
+              <circle r="16" />
+              <circle cx="-32" cy="-22" r="3.25" />
+              <circle cx="32" cy="-22" r="3.25" />
+              <circle cx="-32" cy="22" r="3.25" />
+              <circle cx="32" cy="22" r="3.25" />
+            </svg>
+            <span className="absolute -top-7 font-mono text-xs text-primary">{t("width")}</span>
+            <span className="absolute -bottom-7 font-mono text-xs text-primary">{t("bore")}</span>
           </div>
           <p className="mt-6 font-mono text-[11px] text-muted-foreground">{t("dimensions")}</p>
         </>

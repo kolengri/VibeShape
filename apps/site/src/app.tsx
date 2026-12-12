@@ -5,22 +5,26 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
   Cable,
-  Code,
   Download,
   HardDrive,
   LockKeyhole,
   Menu,
   Monitor,
-  Ruler,
   X,
 } from "lucide-react"
-import { type MouseEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from "react"
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { type DesktopRelease, useDesktopRelease } from "./desktop-release"
 import { HeroVisual } from "./hero-visual"
 import { articles, editorUrl, referenceUrl, releasesUrl, repository } from "./links"
-import { AnimatedScene, ConstructionPlanes, FeatureVisual, PrintVisual } from "./spatial-visuals"
+import { AnimatedScene, FeatureVisual, PrintVisual } from "./spatial-visuals"
 import { type WorkflowStage, WorkflowVisual } from "./workflow-visual"
 
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`
@@ -50,7 +54,7 @@ function ActionLink({
     <Button
       asChild
       variant={secondary ? "outline" : "default"}
-      className="h-auto min-h-12 whitespace-normal rounded-lg px-5 py-3 text-sm"
+      className="h-auto min-h-12 whitespace-normal rounded-lg px-5 py-3 text-sm font-semibold"
     >
       <a href={href}>{children}</a>
     </Button>
@@ -59,7 +63,7 @@ function ActionLink({
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="mb-5 font-mono text-[11px] font-medium tracking-[0.15em] text-primary">
+    <p className="section-label mb-5 flex items-center gap-3 font-mono text-xs font-semibold tracking-widest text-primary">
       {children}
     </p>
   )
@@ -69,8 +73,8 @@ function Header() {
   const t = useTranslations()
   const [menuOpen, setMenuOpen] = useState(false)
   const links = [
-    { href: "#features", label: t("nav.features") },
     { href: "#workflow", label: t("nav.workflow") },
+    { href: "#features", label: t("nav.features") },
     { href: "#documentation", label: t("nav.docs") },
     { href: "#downloads", label: t("nav.downloads") },
   ]
@@ -85,46 +89,49 @@ function Header() {
     })
   }
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-5 px-6 lg:px-12">
+    <header className="site-header sticky top-0 z-30">
+      <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-5 sm:min-h-18 sm:px-6 lg:px-12">
         <a
           href="#overview"
           aria-label="VibeShape"
-          className="flex shrink-0 items-center gap-2.5 text-xl font-semibold tracking-tight"
+          className="wordmark flex shrink-0 items-center gap-2 text-xl"
         >
           <img src={assetUrl("brand/logo-mark.png?v=benchy-mesh")} alt="" width="32" height="32" />
           VibeShape
         </a>
-        <nav aria-label={t("nav.label")} className="hidden items-center gap-7 text-sm md:flex">
+        <nav
+          aria-label={t("nav.label")}
+          className="hidden items-center gap-5 text-sm md:flex lg:gap-8"
+        >
           {links.map(({ href, label }) => (
             <a
               key={href}
               href={href}
               onClick={(event) => closeNavigation(event, href)}
-              className="py-3 text-muted-foreground transition-colors hover:text-foreground"
+              className="py-3 font-medium transition-colors hover:text-primary"
             >
               {label}
             </a>
           ))}
         </nav>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 lg:gap-3">
           <a
             href={repository}
             aria-label={t("nav.github")}
-            className="hidden size-11 items-center justify-center rounded-lg hover:bg-muted lg:flex"
+            className="hidden items-center gap-1 px-2 text-sm hover:underline lg:flex"
           >
-            <Code size={19} />
+            {t("nav.github")} <ArrowUpRight size={14} />
           </a>
-          <Button asChild className="hidden h-10 rounded-lg px-4 sm:inline-flex">
+          <Button asChild className="header-action h-10 rounded-md px-3 max-[360px]:hidden sm:px-4">
             <a href={editorUrl}>
               {t("nav.open")}
-              <ArrowUpRight />
+              <ArrowUpRight className="max-sm:hidden" />
             </a>
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="hover:bg-white/10 hover:text-white md:hidden"
             aria-label={t("nav.menu")}
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
@@ -158,81 +165,114 @@ function Header() {
 
 function Hero() {
   const t = useTranslations("hero")
+  const clip = useRef<HTMLVideoElement>(null)
+  const [unavailable, setUnavailable] = useState(false)
+  const playEdit = () => {
+    if (window.location.hash === "#edit") focusSection("#edit")
+    else window.location.hash = "#edit"
+    // Native controls remain available if the browser blocks scripted playback.
+    void clip.current?.play().catch(() => {})
+  }
   return (
-    <section
-      id="overview"
-      className="hero-scroll-section relative scroll-mt-20 border-b border-border"
-    >
-      <div className="hero-scroll-frame">
-        <ConstructionPlanes />
-        <div className="hero-scroll-content mx-auto grid w-full max-w-7xl items-center gap-4 px-6 pb-12 pt-16 md:grid-cols-2 md:pb-20 md:pt-24 lg:px-12">
-          <div className="relative z-10">
-            <Eyebrow>{t("eyebrow")}</Eyebrow>
-            <h1
-              id="main-heading"
-              tabIndex={-1}
-              className="max-w-xl text-5xl font-medium leading-[1.06] tracking-[-0.055em] outline-none sm:text-6xl lg:text-7xl xl:text-8xl"
+    <div className="studio">
+      <section id="overview" className="workbench">
+        <img
+          className="plate"
+          src={assetUrl("media/bearing-plate.webp")}
+          alt={t("plate")}
+          width="1942"
+          height="809"
+          fetchPriority="high"
+        />
+        <div className="pitch relative mx-auto max-w-7xl px-5 sm:px-6 lg:px-12">
+          <h1 id="main-heading" tabIndex={-1} className="hero-title outline-none">
+            {t.rich("title", { accent: (chunks) => <span className="block">{chunks}</span> })}
+          </h1>
+          <p className="hero-description">{t("description")}</p>
+          <div className="hero-actions flex flex-wrap items-center gap-x-7 gap-y-2">
+            <ActionLink href={editorUrl}>
+              {t("primary")}
+              <ArrowUpRight />
+            </ActionLink>
+            <button
+              type="button"
+              onClick={playEdit}
+              className="watch cursor-pointer inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline"
             >
-              {t.rich("title", {
-                accent: (chunks) => <span className="block text-primary">{chunks}</span>,
-              })}
-            </h1>
-            <p className="mt-7 max-w-md text-lg leading-relaxed text-muted-foreground">
-              {t("description")}
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <ActionLink href={editorUrl}>
-                {t("primary")}
-                <ArrowUpRight size={16} />
-              </ActionLink>
-              <ActionLink href="#docs/getting-started" secondary>
-                {t("secondary")}
-                <ArrowRight size={16} />
-              </ActionLink>
-            </div>
-            <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{t("note")}</p>
+              {t("secondary")}
+            </button>
           </div>
-          <div className="relative min-w-0">
-            <HeroVisual
-              source={assetUrl("media/hero-intro-return.mp4")}
-              loopSource={assetUrl("media/hero-float.mp4")}
-              poster={assetUrl("media/hero-model.jpg")}
-              description={t("illustration")}
-            />
-          </div>
+          <p className="mt-4 text-sm text-muted-foreground">{t("note")}</p>
         </div>
-      </div>
-    </section>
+      </section>
+      <section
+        id="edit"
+        className="mx-auto grid max-w-7xl items-center gap-7 px-5 py-14 sm:px-6 md:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] lg:gap-12 lg:px-12 lg:py-24"
+      >
+        <div>
+          <h2 tabIndex={-1}>{t("editTitle")}</h2>
+          <p className="mt-5 max-w-md leading-relaxed text-muted-foreground">{t("steps")}</p>
+          <a
+            className="mt-6 inline-flex min-h-11 items-center gap-2 font-medium hover:underline"
+            href={assetUrl("models/bearing-plate.vshape")}
+            download
+          >
+            <Download size={18} />
+            {t("download")}
+          </a>
+          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t("open")}</p>
+        </div>
+        {unavailable ? (
+          <img
+            width="1792"
+            height="1120"
+            src={assetUrl("media/bore-edit.webp")}
+            alt={t("recording")}
+          />
+        ) : (
+          <video
+            ref={clip}
+            width="1920"
+            height="1200"
+            aria-label={t("recording")}
+            className="aspect-[8/5] w-full rounded-md border border-white/15"
+            controls
+            muted
+            playsInline
+            preload="none"
+            poster={assetUrl("media/bore-edit.webp")}
+            src={assetUrl("media/bore-edit.mp4")}
+            onError={() => setUnavailable(true)}
+          />
+        )}
+      </section>
+    </div>
   )
 }
 
 function UseCases() {
-  const t = useTranslations("intro")
+  const t = useTranslations()
   return (
-    <section className="relative mx-auto max-w-7xl px-6 py-20 lg:px-12 lg:py-28">
-      <div className="grid gap-8 md:grid-cols-2 md:gap-16">
+    <section className="mx-auto max-w-7xl px-6 py-16 lg:px-12 lg:py-24">
+      <h2>{t("intro.title")}</h2>
+      <div className="mt-10 grid items-start gap-12 md:grid-cols-2 lg:gap-20">
+        <div id="housing" className="hero-scroll-frame">
+          <HeroVisual
+            source={assetUrl("media/hero-intro-return.mp4")}
+            loopSource={assetUrl("media/hero-float.mp4")}
+            poster={assetUrl("media/hero-model.jpg")}
+            description={t("hero.illustration")}
+          />
+          <h3 className="mb-2 mt-6 text-xl font-medium">{t("intro.enclosure")}</h3>
+          <p className="max-w-md leading-relaxed text-muted-foreground">
+            {t("intro.enclosureBody")}
+          </p>
+        </div>
         <div>
-          <Eyebrow>{t("label")}</Eyebrow>
-          <h2 className="whitespace-pre-line text-3xl font-medium leading-tight tracking-tight sm:text-4xl">
-            {t("title")}
-          </h2>
+          <PrintVisual />
+          <h3 className="mb-2 mt-6 text-xl font-medium">{t("intro.spacer")}</h3>
+          <p className="max-w-md leading-relaxed text-muted-foreground">{t("intro.spacerBody")}</p>
         </div>
-        <p className="max-w-lg self-end text-base leading-relaxed text-muted-foreground">
-          {t("description")}
-        </p>
-      </div>
-      <div className="mt-12 grid items-center gap-8 border-t border-border pt-8 md:grid-cols-2 md:gap-16">
-        <div className="grid gap-7">
-          {(["bracket", "enclosure", "replacement"] as const).map((key) => (
-            <div key={key} className="border-l border-primary/30 pl-5">
-              <h3 className="mb-2 text-lg font-medium tracking-tight">{t(key)}</h3>
-              <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-                {t(`${key}Body`)}
-              </p>
-            </div>
-          ))}
-        </div>
-        <PrintVisual />
       </div>
     </section>
   )
@@ -244,21 +284,15 @@ function Features() {
   return (
     <section id="features" className="scroll-mt-24 border-y border-border bg-panel/60">
       <div className="mx-auto max-w-7xl px-6 py-20 lg:px-12 lg:py-28">
-        <Eyebrow>{t("label")}</Eyebrow>
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2
-            tabIndex={-1}
-            className="whitespace-pre-line text-4xl font-medium leading-tight tracking-tight sm:text-5xl"
-          >
-            {t("title")}
-          </h2>
+          <h2 tabIndex={-1}>{t("title")}</h2>
           <p className="max-w-sm text-base leading-relaxed text-muted-foreground">
             {t("description")}
           </p>
         </div>
-        <div className="mt-12 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+        <div className="my-12 grid gap-x-14 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((id) => (
-            <AnimatedScene key={id} className="feature-scene bg-background p-7 lg:p-8">
+            <AnimatedScene key={id} className="feature-scene border-t border-border pt-5">
               <FeatureVisual kind={id} />
               <h3 className="mb-3 text-lg font-medium tracking-tight">{t(id)}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">{t(`${id}Body`)}</p>
@@ -284,49 +318,52 @@ function Workflow() {
   const t = useTranslations("workflow")
   const [stage, setStage] = useState<WorkflowStage>("shape")
   return (
-    <section id="workflow" className="workflow-section relative isolate scroll-mt-24">
-      <ConstructionPlanes />
-      <div className="relative mx-auto max-w-7xl px-6 py-20 lg:px-12 lg:py-28">
-        <Eyebrow>{t("label")}</Eyebrow>
-        <h2 tabIndex={-1} className="text-3xl font-medium tracking-tight sm:text-4xl">
-          {t("title")}
-        </h2>
-        <p className="mt-4 text-muted-foreground">{t("description")}</p>
-        <AnimatedScene className="workflow-scene mt-10 grid overflow-hidden rounded-xl border border-border bg-background md:grid-cols-2">
-          <div className="p-6 sm:p-9">
-            <fieldset aria-label={t("diagram")} className="flex flex-wrap gap-2">
-              {(["sketch", "shape", "export"] as const).map((key) => (
-                <Button
-                  key={key}
-                  variant={stage === key ? "default" : "ghost"}
-                  onClick={() => setStage(key)}
-                  aria-pressed={stage === key}
-                  className="h-11 rounded-lg px-3"
-                >
-                  {t(key)}
-                </Button>
-              ))}
-            </fieldset>
-            <div aria-live="polite" className="mt-10 min-h-52">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-primary">
-                {t(`${stage}Detail`)}
-              </p>
-              <h3 className="mb-4 mt-4 text-2xl font-medium tracking-tight">
-                {t(`${stage}Title`)}
-              </h3>
+    <section
+      id="workflow"
+      className="workflow-section relative isolate border-y border-border bg-panel/60"
+    >
+      <div className="relative mx-auto max-w-7xl px-5 py-10 sm:px-6 lg:px-12 lg:py-20">
+        <h2 tabIndex={-1}>{t("title")}</h2>
+        <AnimatedScene className="workflow-scene mt-6 grid overflow-hidden rounded-2xl border border-border bg-background md:mt-8 md:grid-cols-[2fr_3fr] md:grid-rows-[auto_auto]">
+          <fieldset
+            aria-label={t("diagram")}
+            className="flex flex-wrap justify-center gap-1 self-end p-3 md:justify-start md:px-5 md:pt-6 lg:px-10"
+          >
+            {(["sketch", "shape", "export"] as const).map((key) => (
+              <Button
+                key={key}
+                variant={stage === key ? "default" : "ghost"}
+                onClick={() => setStage(key)}
+                aria-pressed={stage === key}
+                className="h-11 rounded-lg px-3"
+              >
+                {t(key)}
+              </Button>
+            ))}
+          </fieldset>
+          <WorkflowVisual key={stage} stage={stage} />
+          <div className="border-t border-border p-5 md:border-0 md:pt-3 lg:px-10">
+            <div aria-live="polite" className="md:min-h-40">
+              <p className="font-mono text-sm text-primary">{t(`${stage}Detail`)}</p>
+              <h3 className="my-3 text-2xl font-semibold tracking-tight">{t(`${stage}Title`)}</h3>
               <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
                 {t(`${stage}Body`)}
               </p>
             </div>
-            <a
-              href="#docs/getting-started"
-              className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-            >
-              {t("guide")}
-              <ArrowRight size={15} />
-            </a>
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <ActionLink href={editorUrl}>
+                {t("action")}
+                <ArrowUpRight />
+              </ActionLink>
+              <a
+                href="#docs/getting-started"
+                className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+              >
+                {t("guide")}
+                <ArrowRight size={15} />
+              </a>
+            </div>
           </div>
-          <WorkflowVisual key={stage} stage={stage} />
         </AnimatedScene>
       </div>
     </section>
@@ -336,25 +373,14 @@ function Workflow() {
 function AgentSection() {
   const t = useTranslations("ai")
   return (
-    <section className="border-y border-border bg-panel/60">
+    <section className="border-b border-border">
       <div className="mx-auto grid max-w-7xl gap-12 px-6 py-20 md:grid-cols-2 lg:gap-20 lg:px-12 lg:py-24">
         <div>
-          <Eyebrow>{t("label")}</Eyebrow>
-          <h2 className="whitespace-pre-line text-3xl font-medium leading-tight tracking-tight sm:text-4xl">
-            {t("title")}
-          </h2>
+          <h2>{t("title")}</h2>
           <p className="mt-5 text-sm leading-relaxed text-muted-foreground">{t("description")}</p>
-          <ul className="my-6 space-y-3 text-sm">
-            {(["one", "two", "three"] as const).map((key) => (
-              <li key={key} className="flex items-start gap-3">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
-                {t(key)}
-              </li>
-            ))}
-          </ul>
           <a
             href="#docs/mcp"
-            className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
           >
             {t("action")}
             <ArrowRight size={15} />
@@ -367,7 +393,7 @@ function AgentSection() {
           </div>
           <div className="p-6 sm:p-8">
             <p className="border-l-2 border-primary pl-4 text-lg font-medium leading-relaxed tracking-tight">
-              “{t("prompt")}”
+              {t("prompt")}
             </p>
             <ol className="my-7 space-y-5">
               {(["inspect", "draft", "review", "export"] as const).map((key) => (
@@ -387,15 +413,6 @@ function AgentSection() {
   )
 }
 
-const articleIcons = {
-  start: BookOpen,
-  install: Monitor,
-  model: Ruler,
-  agent: Cable,
-  export: Download,
-  privacy: LockKeyhole,
-}
-
 function Documentation() {
   const t = useTranslations()
   return (
@@ -403,46 +420,24 @@ function Documentation() {
       id="documentation"
       className="mx-auto max-w-7xl scroll-mt-24 px-6 py-20 lg:px-12 lg:py-28"
     >
-      <Eyebrow>{t("docs.label")}</Eyebrow>
       <div className="flex flex-wrap items-end justify-between gap-5">
-        <h2
-          tabIndex={-1}
-          className="whitespace-pre-line text-3xl font-medium leading-tight tracking-tight sm:text-4xl"
-        >
-          {t("docs.title")}
-        </h2>
+        <h2 tabIndex={-1}>{t("docs.title")}</h2>
         <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
           {t("docs.description")}
         </p>
       </div>
-      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {articles.map(({ id, icon }) => {
-          const Icon = articleIcons[icon]
-          return (
-            <a
-              key={id}
-              href={`#docs/${id}`}
-              className="group flex flex-col rounded-xl border border-border p-6 transition-colors hover:border-primary/50 hover:bg-primary/5"
-            >
-              <div className="mb-8 flex items-center justify-between">
-                <Icon size={23} strokeWidth={1.5} className="text-primary" />
-                <ArrowUpRight
-                  size={17}
-                  className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                />
-              </div>
-              <p className="font-mono text-[10px] tracking-widest text-muted-foreground">
-                {t(`articles.${id}.category`)}
-              </p>
-              <h3 className="mb-2 mt-2 text-lg font-medium tracking-tight">
-                {t(`articles.${id}.title`)}
-              </h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t(`articles.${id}.summary`)}
-              </p>
-            </a>
-          )
-        })}
+      <div className="mt-10 grid gap-x-16 md:grid-cols-2">
+        {articles.map(({ id }) => (
+          <a key={id} href={`#docs/${id}`} className="group border-t border-border py-5">
+            <h3 className="mb-2 flex items-center justify-between gap-3 text-lg font-medium tracking-tight group-hover:text-primary">
+              {t(`articles.${id}.title`)}
+              <ArrowRight size={18} />
+            </h3>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              {t(`articles.${id}.summary`)}
+            </p>
+          </a>
+        ))}
       </div>
       <a
         href={referenceUrl("docs/README.md")}
@@ -507,13 +502,7 @@ function Downloads() {
   return (
     <section id="downloads" className="scroll-mt-24 border-y border-border bg-panel/60">
       <div className="mx-auto max-w-7xl px-6 py-20 lg:px-12 lg:py-28">
-        <Eyebrow>{t("label")}</Eyebrow>
-        <h2
-          tabIndex={-1}
-          className="whitespace-pre-line text-4xl font-medium leading-tight tracking-tight sm:text-5xl"
-        >
-          {t("title")}
-        </h2>
+        <h2 tabIndex={-1}>{t("title")}</h2>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
           {t("description")}
         </p>
@@ -521,9 +510,7 @@ function Downloads() {
           <div className="flex flex-col rounded-xl border border-primary/40 bg-background p-7">
             <div className="mb-8 flex min-h-6 items-center justify-between">
               <Monitor size={24} strokeWidth={1.5} className="text-primary" />
-              <span className="font-mono text-[9px] tracking-widest text-primary">
-                {t("recommended")}
-              </span>
+              <span className="text-xs text-primary">{t("recommended")}</span>
             </div>
             <h3 className="text-xl font-medium tracking-tight">{t("browser")}</h3>
             <p className="mb-7 mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
@@ -579,7 +566,7 @@ function Faq() {
   const t = useTranslations("faq")
   return (
     <section className="mx-auto grid max-w-7xl gap-8 px-6 py-20 md:grid-cols-3 lg:px-12 lg:py-24">
-      <h2 className="text-3xl font-medium tracking-tight">{t("title")}</h2>
+      <h2>{t("title")}</h2>
       <div className="md:col-span-2">
         {(["price", "offline", "ai", "files"] as const).map((key) => (
           <details key={key} className="group border-b border-border py-5 first:border-t">
@@ -589,6 +576,23 @@ function Faq() {
             </p>
           </details>
         ))}
+      </div>
+    </section>
+  )
+}
+
+function ClosingAction() {
+  const t = useTranslations("closing")
+  return (
+    <section className="studio">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-14 lg:px-12 lg:py-20">
+        <h2>{t("title")}</h2>
+        <Button asChild className="h-12 rounded-md px-5 font-semibold">
+          <a href={editorUrl}>
+            {t("action")}
+            <ArrowUpRight />
+          </a>
+        </Button>
       </div>
     </section>
   )
@@ -743,13 +747,14 @@ export function App() {
         ) : (
           <>
             <Hero />
+            <Workflow />
             <UseCases />
             <Features />
-            <Workflow />
             <AgentSection />
             <Documentation />
             <Downloads />
             <Faq />
+            <ClosingAction />
           </>
         )}
       </main>

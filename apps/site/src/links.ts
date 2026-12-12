@@ -6,10 +6,10 @@ export const releasesApiUrl = `https://api.github.com/repos/${repositorySlug}/re
 export const referenceUrl = (path: string) => `${repository}/blob/main/${path}`
 
 export const articles = [
-  { id: "getting-started", reference: "docs/product/ux-flows.md", icon: "start" },
-  { id: "local-installation", reference: "docs/local-distribution.md", icon: "install" },
-  { id: "parametric-modeling", reference: "docs/product/feature-matrix.md", icon: "model" },
-  { id: "mcp", reference: "docs/mcp-quickstart.md", icon: "agent" },
-  { id: "export-and-print", reference: "docs/3d-printing.md", icon: "export" },
-  { id: "privacy", reference: "docs/security-and-privacy.md", icon: "privacy" },
+  { id: "getting-started", reference: "docs/product/ux-flows.md" },
+  { id: "local-installation", reference: "docs/local-distribution.md" },
+  { id: "parametric-modeling", reference: "docs/product/feature-matrix.md" },
+  { id: "mcp", reference: "docs/mcp-quickstart.md" },
+  { id: "export-and-print", reference: "docs/3d-printing.md" },
+  { id: "privacy", reference: "docs/security-and-privacy.md" },
 ] as const

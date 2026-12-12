@@ -1,3 +1,6 @@
+import { useTranslations } from "@vibeshape/i18n"
+import { Button } from "@vibeshape/ui/components/button"
+import { PauseIcon, PlayIcon } from "@vibeshape/ui/components/icons"
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 const motionQuery = "(prefers-reduced-motion: reduce)"
@@ -30,20 +33,11 @@ function useVideoVisibility(ref: RefObject<HTMLVideoElement | null>) {
   return active
 }
 
-function PlaybackVideo({
-  source,
-  loopSource,
-  poster,
-}: {
-  source: string
-  loopSource: string
-  poster: string
-}) {
+function useHeroPlayback(phase: "intro" | "floating") {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [phase, setPhase] = useState<"intro" | "floating">("intro")
-  const active = useVideoVisibility(videoRef) && !failed
+  const [paused, setPaused] = useState(false)
+  const active = useVideoVisibility(videoRef) && !failed && !paused
 
   useEffect(() => {
     const video = videoRef.current
@@ -62,29 +56,67 @@ function PlaybackVideo({
     }
   }, [active, phase])
 
+  return {
+    videoRef,
+    active,
+    failed,
+    paused,
+    onError: () => setFailed(true),
+    togglePause: () => setPaused(!paused),
+  }
+}
+
+function PlaybackVideo({
+  source,
+  loopSource,
+  poster,
+}: {
+  source: string
+  loopSource: string
+  poster: string
+}) {
+  const t = useTranslations("hero")
+  const [ready, setReady] = useState(false)
+  const [phase, setPhase] = useState<"intro" | "floating">("intro")
+  const { videoRef, active, failed, paused, onError, togglePause } = useHeroPlayback(phase)
+
   if (failed) return null
+  const control = paused
+    ? { label: t("resume"), icon: <PlayIcon /> }
+    : { label: t("pause"), icon: <PauseIcon /> }
   return (
-    <video
-      ref={videoRef}
-      src={phase === "intro" ? source : loopSource}
-      poster={poster}
-      loop={phase === "floating"}
-      muted
-      playsInline
-      preload="auto"
-      aria-hidden="true"
-      tabIndex={-1}
-      data-phase={phase}
-      data-active={active}
-      data-ready={ready}
-      onLoadedData={() => setReady(true)}
-      onEnded={() => {
-        setReady(false)
-        setPhase("floating")
-      }}
-      onError={() => setFailed(true)}
-      className="hero-playback absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 data-[ready=true]:opacity-100"
-    />
+    <>
+      <video
+        ref={videoRef}
+        src={phase === "intro" ? source : loopSource}
+        poster={poster}
+        loop={phase === "floating"}
+        muted
+        playsInline
+        preload="none"
+        aria-hidden="true"
+        tabIndex={-1}
+        data-phase={phase}
+        data-active={active}
+        data-ready={ready}
+        onLoadedData={() => setReady(true)}
+        onEnded={() => {
+          setReady(false)
+          setPhase("floating")
+        }}
+        onError={onError}
+        className="hero-media hero-playback opacity-0 data-[ready=true]:opacity-100"
+      />
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={control.label}
+        onClick={togglePause}
+        className="absolute bottom-1 right-1 z-10 size-11 rounded-full"
+      >
+        {control.icon}
+      </Button>
+    </>
   )
 }
 
@@ -101,14 +133,14 @@ export function HeroVisual({
 }) {
   const reducedMotion = useSyncExternalStore(subscribeToMotion, getReducedMotion, getServerMotion)
   return (
-    <div className="hero-visual relative aspect-square overflow-hidden">
+    <div className="hero-visual relative">
       <img
         src={poster}
         alt={description}
         width="960"
         height="960"
-        fetchPriority="high"
-        className="size-full object-cover"
+        loading="lazy"
+        className="hero-media hero-poster"
       />
       {!reducedMotion && <PlaybackVideo source={source} loopSource={loopSource} poster={poster} />}
     </div>
