@@ -259,6 +259,7 @@ import { resolveSelectedEdgeKeys } from "./selected-edge-resolver"
 import { DocumentFeatureShapeRegistry, OwnedShapeRegistry } from "./shape-registry"
 import { encodeSurfaceTextureStl, SurfaceTextureError, textureSurfaceMesh } from "./surface-texture"
 import {
+  capturePatternTopology,
   captureReplicadTopologyCandidates,
   captureReplicadTopologySnapshot,
   type TopologyCandidateContext,
@@ -4451,6 +4452,7 @@ function evaluateFeatureGeometry(
   shape: Shape3D,
   feature: ParsedFeature,
   validations?: TransformValidations,
+  patternOutputs?: OwnedBodyCombination["outputs"],
 ) {
   const startedAt = performance.now()
   const metrics = measureShape(opencascade, shape, validations)
@@ -4487,7 +4489,8 @@ function evaluateFeatureGeometry(
   if (!featureResultMetricsAreValid(metrics, maximumSolidCount)) {
     throw new Error("Feature evaluation did not produce a valid bounded positive-volume result.")
   }
-  const topologySnapshot = captureFeatureTopology(shape, feature)
+  const pattern = patternOutputs && capturePatternTopology(shape, patternOutputs)
+  const topologySnapshot = pattern?.aggregate ?? captureFeatureTopology(shape, feature)
   const hasSingleBody = featureHasSingleBody(metrics, feature)
   return {
     metrics,
@@ -4495,6 +4498,7 @@ function evaluateFeatureGeometry(
     hasSingleBody,
     topologyCandidates: topologySnapshot.candidates,
     topologySnapshot,
+    bodySnapshots: pattern?.bodies,
     evaluationMs: elapsed(startedAt),
   }
 }
@@ -4577,11 +4581,12 @@ function evaluateOwnedBody(
   output: OwnedBodyCombination["outputs"][number],
   mesh: FeatureEvaluationInput["mesh"],
   pattern?: PatternEvaluation,
+  captured?: TopologyCaptureSnapshot,
 ) {
   const metrics = measureShape(opencascade, output.shape, pattern?.validations)
   if (!featureResultMetricsAreValid(metrics, 1))
     throw new Error("Named output body geometry is invalid.")
-  const snapshot = captureReplicadTopologySnapshot(output.shape)
+  const snapshot = captured ?? captureReplicadTopologySnapshot(output.shape)
   const meshStartedAt = performance.now()
   const bodyMesh = pattern
     ? pattern.meshes.mesh(opencascade, output.shape, snapshot.candidates, mesh)
@@ -4969,6 +4974,7 @@ export interface GeometryKernelEngine {
     input: FeatureEvaluationInput,
     reportProgress: ProgressReporter,
     sourceAsset?: SourceAssetMaterialization,
+    prepareScaleBasis?: boolean,
   ): Promise<FeatureEvaluationResult>
   sectionPlanarFace?(input: PlanarFaceSectionInput): Promise<PlanarFaceSectionResult>
   inspectSourceImport?: (input: InspectSourceImportInput) => Promise<SourceImportInspection>
@@ -5187,6 +5193,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     request: FeatureEvaluationInput,
     reportProgress: ProgressReporter,
     sourceAsset?: SourceAssetMaterialization,
+    prepareScaleBasis?: boolean,
   ): Promise<FeatureEvaluationResult> {
     const parsed = parseFeatureRequest(request)
     if (!parsed.ok) return parsed
@@ -5234,7 +5241,14 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
         featureGeometryFailure,
       )
 
-    return this.#evaluateSingleBodyFeature(input, feature, opencascade, engine, reportProgress)
+    return this.#evaluateSingleBodyFeature(
+      input,
+      feature,
+      opencascade,
+      engine,
+      reportProgress,
+      prepareScaleBasis,
+    )
   }
 
   #evaluateSingleBodyFeature(
@@ -5243,6 +5257,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     opencascade: OpenCascadeInstance,
     engine: GeometryEngineMetadata,
     reportProgress: ProgressReporter,
+    prepareScaleBasis?: boolean,
   ): FeatureEvaluationResult {
     reportProgress("feature-validation", 0.1)
     const totalStartedAt = performance.now()
@@ -5278,6 +5293,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
         evaluatedShape.shape,
         evaluation.topologyCandidates,
         input.mesh,
+        prepareScaleBasis,
       )
       const tessellation = { mesh, tessellationMs: elapsed(meshStartedAt) }
 
@@ -5365,17 +5381,24 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
       reportProgress("feature-evaluation", 0.35)
       const { shape, outputs } = await build(source)
       if (!source.brepHit) temporary = { shape, outputs }
-      const evaluation = evaluateFeatureGeometry(opencascade, shape, feature)
+      const evaluation = evaluateFeatureGeometry(
+        opencascade,
+        shape,
+        feature,
+        undefined,
+        pattern ? outputs : undefined,
+      )
       this.#topologySnapshots.set(shape, evaluation.topologySnapshot)
       reportProgress("feature-tessellation", 0.7)
       const aggregate = pattern ? null : tessellateFeatureGeometry(opencascade, shape, input.mesh)
       let bodyMeshMs = 0
-      const bodies = outputs.map((output) => {
+      const bodies = outputs.map((output, index) => {
         const result = evaluateOwnedBody(
           opencascade,
           output,
           input.mesh,
           source.brepHit ? undefined : pattern,
+          evaluation.bodySnapshots?.[index],
         )
         bodyMeshMs += result.tessellationMs
         this.#topologySnapshots.set(output.shape, result.snapshot)

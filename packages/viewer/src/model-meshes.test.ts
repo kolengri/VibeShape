@@ -159,6 +159,27 @@ describe("current model mesh resource ownership", () => {
     dispose()
   })
 
+  it("draws one tiny preview with its crease edges immediately and queues multi-body work", () => {
+    const { presentation, preparation, dispose } = fixture()
+    const preview = { ...mesh, appearance: "preview" as const }
+    try {
+      const [entry] = presentation.setMeshes([preview])
+      if (!entry) throw new Error("Missing preview")
+      expect(entry.edges.geometry.getAttribute("position").count).toBe(6)
+      expect(entry.surface.geometry.boundsTree).toBeUndefined()
+      expect(preparation.creations).toBe(0)
+      const release = vi.spyOn(entry.edges.geometry, "dispose")
+      presentation.setMeshes([
+        { ...preview, featureId: "first" },
+        { ...preview, featureId: "second" },
+      ])
+      expect(release).toHaveBeenCalledTimes(1)
+      expect(preparation.worker.requests[0]?.preparePicking).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+
   it("prepares edges without unused picking indexes for dense previews and highlight fallbacks", async () => {
     const { presentation, preparation, dispose } = fixture()
     const source = denseMesh()

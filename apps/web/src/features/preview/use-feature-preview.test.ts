@@ -207,12 +207,12 @@ describe("provisional transform meshes", () => {
     record.geometry.shape = { ...body.shape, solidCount: 2 }
     return response
   }
-  function preview(candidate: FeatureRecord, response = committed()) {
+  function preview(candidate: FeatureRecord, response = committed(), source = snapshot) {
     const rebuild = vi.fn().mockRejectedValue(new Error("kernel rejected the draft"))
     createSession.mockReturnValue({ rebuild, terminate: vi.fn() })
     const hook = renderHook(
       ({ value }: { value: FeatureRecord | null }) =>
-        useFeaturePreview(snapshot, value, response.geometry, true, response),
+        useFeaturePreview(source, value, response.geometry, true, response),
       { initialProps: { value: candidate as FeatureRecord | null } },
     )
     return { ...hook, rebuild }
@@ -251,6 +251,32 @@ describe("provisional transform meshes", () => {
     expect(rebuild).toHaveBeenCalledTimes(1)
     expect(result.current.status).toBe("idle")
   })
+  it("coalesces tiny single-body changes before requesting the latest exact scale", async () => {
+    vi.useFakeTimers()
+    const response = committed()
+    const single = { ...snapshot, features: snapshot.features.slice(0, 1) }
+    response.evaluation.records = response.evaluation.records.slice(0, 1)
+    response.evaluation.evaluatedFeatureIds = [baseId]
+    response.geometry = response.geometry.slice(0, 1)
+    const geometry = response.geometry[0]?.geometry
+    const body = geometry?.bodies?.[1]
+    if (!geometry || !body) throw new Error("Expected source body")
+    geometry.bodies = [body]
+    geometry.shape = body.shape
+    const { rebuild, rerender, result } = preview(scale(1.2), response, single)
+    expect(result.current.meshes).toHaveLength(1)
+    await act(() => vi.advanceTimersByTimeAsync(40))
+    rerender({ value: scale(1.5) })
+    await act(() => vi.advanceTimersByTimeAsync(59))
+    expect(rebuild).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(rebuild).toHaveBeenCalledTimes(1)
+    expect(rebuild.mock.calls[0]?.[0].document.features.at(-1)?.parameters.factor).toEqual(
+      createScalarQuantity(1.5),
+    )
+    expect(result.current.status).toBe("error")
+  })
+
   it("rotates normals independently of world translation", () => {
     const draft = transform(placementFeatureType.type, {
       translation: {

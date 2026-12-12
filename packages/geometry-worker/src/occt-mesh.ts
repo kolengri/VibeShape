@@ -31,15 +31,19 @@ function unlinkVirtualFile(opencascade: OpenCascadeInstance, path: string) {
 
 function appendFaceNodes(
   triangulation: ReturnType<Handle_Poly_Triangulation["get"]>,
-  transformation: gp_Trsf,
+  transformation: gp_Trsf | null,
   target: FaceMeshTarget,
 ) {
   const nodeOffset = target.vertices.length / 3
 
-  for (let index = 1; index <= triangulation.NbNodes(); index += 1) {
+  for (let index = 1, count = triangulation.NbNodes(); index <= count; index += 1) {
     const node = triangulation.Node(index)
 
     try {
+      if (!transformation) {
+        target.vertices.push(node.X(), node.Y(), node.Z())
+        continue
+      }
       const transformed = node.Transformed(transformation)
 
       try {
@@ -59,7 +63,7 @@ function appendFaceNormals(
   opencascade: OpenCascadeInstance,
   face: TopoDS_Face,
   triangulationHandle: Handle_Poly_Triangulation,
-  transformation: gp_Trsf,
+  transformation: gp_Trsf | null,
   target: FaceMeshTarget,
 ) {
   const triangulation = triangulationHandle.get()
@@ -69,10 +73,14 @@ function appendFaceNormals(
   try {
     opencascade.StdPrs_ToolTriangulatedShape.Normal(face, connectivity, normals)
 
-    for (let index = normals.Lower(); index <= normals.Upper(); index += 1) {
+    for (let index = normals.Lower(), last = normals.Upper(); index <= last; index += 1) {
       const normal = normals.Value(index)
 
       try {
+        if (!transformation) {
+          target.normals.push(normal.X(), normal.Y(), normal.Z())
+          continue
+        }
         const transformed = normal.Transformed(transformation)
 
         try {
@@ -101,7 +109,7 @@ function appendFaceTriangles(
   const forward = opencascade.TopAbs_Orientation.TopAbs_FORWARD
   const reverseWinding = face.Orientation_1() !== forward
 
-  for (let index = 1; index <= triangulation.NbTriangles(); index += 1) {
+  for (let index = 1, count = triangulation.NbTriangles(); index <= count; index += 1) {
     const triangle = triangulation.Triangle(index)
 
     try {
@@ -128,14 +136,14 @@ function appendFaceMesh(
   target: FaceMeshTarget,
 ) {
   const location = new opencascade.TopLoc_Location_1()
-  const triangulationHandle = opencascade.BRep_Tool.Triangulation(face, location, 0 as never)
-
+  let triangulationHandle: Handle_Poly_Triangulation | undefined
   try {
+    triangulationHandle = opencascade.BRep_Tool.Triangulation(face, location, 0 as never)
     if (triangulationHandle.IsNull()) {
       return false
     }
 
-    const transformation = location.Transformation()
+    const transformation = location.IsIdentity() ? null : location.Transformation()
 
     try {
       const nodeOffset = appendFaceNodes(triangulationHandle.get(), transformation, target)
@@ -143,10 +151,10 @@ function appendFaceMesh(
       appendFaceTriangles(opencascade, face, triangulationHandle, nodeOffset, target)
       return true
     } finally {
-      transformation.delete()
+      transformation?.delete()
     }
   } finally {
-    triangulationHandle.delete()
+    triangulationHandle?.delete()
     location.delete()
   }
 }

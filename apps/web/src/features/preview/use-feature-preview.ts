@@ -66,9 +66,24 @@ function enqueuePreview(queue: PreviewQueue, task: () => Promise<void>) {
   })()
 }
 
-function schedulePreview(queue: PreviewQueue, debounce: boolean, task: () => Promise<void>) {
-  if (debounce) {
-    const timer = window.setTimeout(() => enqueuePreview(queue, task), 180)
+function previewDelay(
+  session: PreviewWorkerSession,
+  pending: FeaturePreviewState,
+  isTransform: boolean,
+) {
+  // Coalesce typing but let small single-body edits reach the exact gate sooner.
+  const shortDelay =
+    isTransform &&
+    !session.queue.running &&
+    pending.meshes.length === 1 &&
+    pending.candidateMesh &&
+    pending.candidateMesh.indices.length <= 64 * 3
+  return shortDelay ? 60 : 180
+}
+
+function schedulePreview(queue: PreviewQueue, delay: number, task: () => Promise<void>) {
+  if (delay) {
+    const timer = window.setTimeout(() => enqueuePreview(queue, task), delay)
     return () => window.clearTimeout(timer)
   }
   enqueuePreview(queue, task)
@@ -111,7 +126,7 @@ function preparePreviewSession(
     featureId: candidate.id,
   }
   session.featureId = candidate.id
-  return { session, debounce }
+  return { session, debounce, isTransform }
 }
 
 export type FeaturePreviewState = Readonly<{
@@ -418,7 +433,7 @@ export function useFeaturePreview(
     }
     // An untouched History edit or a debouncing form needs no extra kernel worker.
     const kind = featurePreviewKind(candidate)
-    const { session, debounce } = preparePreviewSession(
+    const { session, debounce, isTransform } = preparePreviewSession(
       sessionRef.current,
       previewDocumentId,
       candidate,
@@ -435,7 +450,8 @@ export function useFeaturePreview(
     )
     if (!pending.retained) lastReadyRef.current = null
     setState(pending)
-    const cancel = schedulePreview(session.queue, debounce, () =>
+    const delay = debounce ? previewDelay(session, pending, isTransform) : 0
+    const cancel = schedulePreview(session.queue, delay, () =>
       rebuildPreview(
         session.worker,
         snapshot,

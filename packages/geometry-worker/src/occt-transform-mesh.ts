@@ -89,14 +89,11 @@ function project(basis: Basis, copy: Copy) {
   return { positions, normals, indices, triangleFaceIds }
 }
 
-function matchesFaces(copy: Copy, candidates: readonly TopologyCandidate[]) {
+function matchesFaces(faceIds: readonly number[], candidates: readonly TopologyCandidate[]) {
   const ids = candidates.filter((c) => c.kind === "face").map((c) => c.meshFaceId)
-  const unique = new Set(ids)
-  return (
-    ids.length === unique.size &&
-    unique.size === copy.faces.size &&
-    Array.from(copy.faces.values()).every((id) => unique.has(id))
-  )
+  if (!ids.length || faceIds.length !== ids.length) return false
+  const remaining = new Set(ids)
+  return faceIds.every((id) => remaining.delete(id))
 }
 
 // Uniform Scale and the identity seed of a Pattern can provide a finer source mesh.
@@ -168,17 +165,46 @@ export class TransformMeshes {
     return project(basis, copy)
   }
 
+  #meshSource(
+    shape: Shape3D,
+    policy: FeatureMeshPolicy,
+    generate: (policy: FeatureMeshPolicy) => ShapeMesh,
+    candidates: readonly TopologyCandidate[],
+    prepareScaleBasis: boolean,
+  ) {
+    const finish = (raw: ShapeMesh, quality: FeatureMeshPolicy) => {
+      const result = tessellationPayload(raw)
+      this.#remember(shape, raw, quality)
+      return result
+    }
+    if (prepareScaleBasis && policy.chordTolerance >= 0.002) {
+      // The next transform can project this mesh up to 2x at the original tolerance.
+      try {
+        const finer = { ...policy, chordTolerance: policy.chordTolerance / 2 }
+        const raw = generate(finer)
+        // OCCT can omit individual triangulations without throwing.
+        const faces = raw.faceGroups.filter((group) => group.count > 0).map((group) => group.faceId)
+        if (matchesFaces(faces, candidates)) return finish(raw, finer)
+      } catch {
+        // Optional refinement must not prevent ordinary source tessellation.
+      }
+    }
+    return finish(generate(policy), policy)
+  }
+
   mesh(
     occt: OpenCascadeInstance,
     shape: Shape3D,
     candidates: readonly TopologyCandidate[],
     policy: FeatureMeshPolicy,
+    prepareScaleBasis = false,
   ) {
     const generate = ({ chordTolerance, angularTolerance }: FeatureMeshPolicy) =>
       meshOcctShape(occt, shape, { tolerance: chordTolerance, angularTolerance })
     const copy = this.#copies.get(shape)
     this.#copies.delete(shape)
-    if (copy && matchesFaces(copy, candidates)) {
+    if (!copy) return this.#meshSource(shape, policy, generate, candidates, prepareScaleBasis)
+    if (matchesFaces(Array.from(copy.faces.values()), candidates)) {
       const projected = this.#reuse(copy, policy)
       if (projected) return projected
       if (
@@ -198,9 +224,7 @@ export class TransformMeshes {
         return result
       }
     }
-    const raw = generate(policy)
-    if (!copy) this.#remember(shape, raw, policy)
-    return tessellationPayload(raw)
+    return tessellationPayload(generate(policy))
   }
 }
 

@@ -24,6 +24,10 @@ import {
 } from "@vibeshape/domain"
 import type { AssemblyConstraintSolvePort } from "@vibeshape/domain/assembly-mates"
 import { meshImportFeatureType } from "@vibeshape/domain/part-design-mesh-import"
+import {
+  readScaleFeatureParameters,
+  type ScaleFeatureParameters,
+} from "@vibeshape/domain/part-design-scale"
 import { writeThreeMfMeshes } from "@vibeshape/formats/three-mf-meshes"
 import { DrawingBudgetError } from "@vibeshape/geometry-worker/drawing-budget"
 import type {
@@ -391,6 +395,24 @@ function topLevelFailure(result: Extract<DocumentFeatureRebuildResult, { ok: fal
     code: code.success ? code.data : ("internal-error" as const),
     message: result.diagnostic.message,
   }
+}
+
+function isLiteralEnlargement({ value, source }: ScaleFeatureParameters["factor"]) {
+  // The form stores even literal input as an expression. A variable may have changed since save.
+  return (
+    value > 1 && value <= 2 && (source.expression === null || Number(source.expression) === value)
+  )
+}
+
+// Only anticipate the final enlargement. A clean source never needs a rebuild for this hint.
+function scaleBasisSource(document: DocumentSnapshot) {
+  const scale = document.features.at(-1)
+  if (!scale || scale.suppressed) return
+  const parameters = readScaleFeatureParameters(scale)
+  if (parameters?.targetBody.outputRole !== "result") return
+  const { factor, targetBody } = parameters
+  if (!isLiteralEnlargement(factor)) return
+  if (document.features.at(-2)?.id === targetBody.featureId) return targetBody.featureId
 }
 
 export class DocumentWorkerRuntime {
@@ -782,6 +804,7 @@ export class DocumentWorkerRuntime {
   #evaluationPort(
     request: Extract<DocumentWorkerRequest, { type: "rebuildDocument" }>,
     environment: Awaited<ReturnType<GeometryKernelEngine["initialize"]>>,
+    basisSource: string | undefined,
   ): FeatureGeometryEvaluationPort {
     const sources = new Map(request.sourceAssets?.map((source) => [source.asset.id, source]))
     const sourceAssetByFeatureId = new Map(
@@ -819,6 +842,7 @@ export class DocumentWorkerRuntime {
         { ...evaluation, dependencies: [...evaluation.dependencies] },
         (stage, fraction) => evaluation.onProgress?.(stage, fraction),
         source,
+        evaluation.featureId === basisSource,
       )
       return evaluated.ok
         ? { ok: true, geometry: evaluated.result }
@@ -879,7 +903,7 @@ export class DocumentWorkerRuntime {
         modelMaterializationCache,
       ),
       shouldPrepareFeatureContent: shouldPrepareDocumentFeatureContent,
-      evaluateGeometry: this.#evaluationPort(request, engine),
+      evaluateGeometry: this.#evaluationPort(request, engine, scaleBasisSource(document)),
       onProgress: (featureId, stage, fraction) => {
         if (!this.#isStale(request))
           this.#post({ ...requestEnvelope(request), type: "progress", featureId, stage, fraction })

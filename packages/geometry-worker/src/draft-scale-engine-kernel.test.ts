@@ -288,6 +288,45 @@ describe("copy transform display meshes", () => {
     }
   })
 
+  it("uses a prepared curved source for the first enlargement and recovers from refinement failure", async () => {
+    const source = featureInput({
+      id: boxId,
+      typeId: "cylinder",
+      contentHash: boxHash,
+      parameters: { radius: 100, height: 10, centered: false, origin: [0, 0, 0] },
+    })
+    for (const failure of ["none", "throw", "missing-face"]) {
+      const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+      try {
+        if (failure === "missing-face")
+          reads.mockImplementationOnce(() => new (getOC().Handle_Poly_Triangulation_1)())
+        if (failure === "throw")
+          reads.mockImplementationOnce(() => {
+            throw new Error("Cannot refine")
+          })
+        const original = await engine.evaluateFeature(source, vi.fn(), undefined, true)
+        if (!original.ok) throw new Error(original.diagnostic.message)
+        checkMeshFaces(original.result)
+        reads.mockClear()
+        const result = await evaluate(
+          featureInput({
+            id: featureId,
+            typeId: "scale",
+            dependency,
+            parameters: { factor: 2, center: { kind: "origin" } },
+          }),
+        )
+        checkMeshFaces(result)
+        expect(result.shape.volume).toBeCloseTo(original.result.shape.volume * 8, 4)
+        expect(reads.mock.calls.length).toBe(failure === "none" ? 0 : 3)
+      } finally {
+        reads.mockRestore()
+        engine.disposeDocument(documentId)
+        expect(engine.getHealth().ownedShapeCount).toBe(0)
+      }
+    }
+  })
+
   it("refines growing curved bodies, reuses only within tolerance and respects different centers", async () => {
     const source = await evaluate(
       featureInput({

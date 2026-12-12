@@ -7,6 +7,7 @@ import {
   boxFeatureType,
   createAngleQuantity,
   createLengthQuantity,
+  createScalarQuantity,
   cylinderFeatureType,
   datumPlaneFeatureType,
   extrusionFeatureType,
@@ -25,6 +26,7 @@ import {
   loftFeatureParametersV3Schema,
   loftFeatureTypeV3,
 } from "@vibeshape/domain/part-design-loft-v3"
+import { scaleFeatureType } from "@vibeshape/domain/part-design-scale"
 import { DrawingBudgetError } from "@vibeshape/geometry-worker/drawing-budget"
 import type {
   FeatureEvaluationInput,
@@ -809,6 +811,45 @@ describe("DocumentWorkerRuntime", () => {
     ])
     expect(solveSketch).not.toHaveBeenCalled()
     expect(sectionPlanarFace).not.toHaveBeenCalled()
+  })
+
+  it("prepares only the adjacent source of a bounded final enlargement", async () => {
+    for (const [factor, expression, expected] of [
+      [1.5, null, true],
+      [1.5, "1.5", true],
+      [2, "2", true],
+      [1.5, "3 / 2", false],
+      [2.5, "2.5", false],
+      [0.8, "0.8", false],
+    ] as const) {
+      const { engine, messages, runtime } = createHarness()
+      const kernel: GeometryKernelEngine = engine
+      const calls = vi.spyOn(kernel, "evaluateFeature")
+      const scale = {
+        ...box(),
+        id: featureIds.boolean,
+        type: scaleFeatureType.type,
+        dependencies: [featureIds.box],
+        parameters: {
+          targetBody: { schemaVersion: 0, featureId: featureIds.box, outputRole: "result" },
+          factor: createScalarQuantity(factor, expression),
+          center: { kind: "origin" },
+        },
+      }
+      const input = {
+        ...request("scale"),
+        document: { ...document(documentIds.primary), features: [box(), scale] },
+      }
+      await runtime.handle(input)
+      expect(rebuilt(messages, "scale").evaluation.records.map(({ status }) => status)).toEqual([
+        "succeeded",
+        "succeeded",
+      ])
+      expect(calls.mock.calls.map((args) => args[3])).toEqual([expected, false])
+      await runtime.handle({ ...input, requestId: "unchanged" })
+      expect(calls).toHaveBeenCalledTimes(2)
+      calls.mockRestore()
+    }
   })
 
   it("owns incremental rebuild state and transfers cloned mesh buffers", async () => {
