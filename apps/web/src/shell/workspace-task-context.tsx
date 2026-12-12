@@ -7,7 +7,7 @@ import { createContext, type ReactNode, useContext } from "react"
 import { ResponsiveTaskPanel, type ResponsiveTaskPanelProps } from "./responsive-task-panel"
 
 type WorkspaceTaskInteraction = Readonly<{
-  sourceMesh: ViewerMesh
+  sourceMesh?: ViewerMesh
   picking: boolean
   onFacePick: (selection: ViewerSelection | null) => boolean
   overlays: readonly ViewerAnalysisOverlay[]

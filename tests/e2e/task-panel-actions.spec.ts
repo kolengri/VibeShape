@@ -19,6 +19,11 @@ test.describe("Task-panel lifecycle actions", () => {
     await expect(form.getByRole("region", { name: "Delete feature", exact: true })).toHaveCount(0)
     await page.setViewportSize({ width: 512, height: 384 })
     const footer = form.locator("[data-slot=task-panel-footer]")
+    // The short sheet puts the actions after the fields in the same scrollport.
+    const layout = form.locator("[data-slot=task-panel-layout]")
+    await expect(layout).toHaveAttribute("data-footer-layout", "flow")
+    await expect(layout.locator("[data-slot=task-panel-scroll-cue]")).toBeVisible()
+    await footer.scrollIntoViewIfNeeded()
     await expect(footer.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport()
     await expect(footer.getByRole("button", { name: "Update box", exact: true })).toBeInViewport()
     await footer.getByRole("button", { name: "Cancel", exact: true }).click()

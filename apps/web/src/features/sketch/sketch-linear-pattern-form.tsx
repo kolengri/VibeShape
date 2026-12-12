@@ -10,6 +10,7 @@ import {
 import { useTranslations } from "@vibeshape/i18n"
 import { Form } from "@vibeshape/ui/integrations/tanstack-form"
 import { useMemo } from "react"
+import { ApplyLabel } from "../../components/apply-label"
 import {
   defaultAngleExpression,
   defaultLengthExpression,
@@ -218,8 +219,8 @@ export function SketchLinearPatternForm({
       <SketchFormActions
         cancelLabel={t("cancel")}
         submit={
-          <form.SubmitButton requireDirty={false} size="sm">
-            {t("apply")}
+          <form.SubmitButton aria-label={t("apply")} requireDirty={false} size="sm">
+            <ApplyLabel />
           </form.SubmitButton>
         }
         onCancel={onCancel}

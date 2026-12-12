@@ -9,6 +9,7 @@ type SelectFieldProps = ComponentProps<typeof SelectPrimitive.Root> & {
   label: ReactNode
   description?: ReactNode
   error?: ReactNode
+  action?: ReactNode
   menuLabel?: ReactNode
   menuDescription?: ReactNode
   "aria-describedby"?: string
@@ -20,6 +21,7 @@ function SelectField({
   label,
   description,
   error,
+  action,
   menuLabel,
   menuDescription,
   onBlur,
@@ -29,6 +31,53 @@ function SelectField({
 }: SelectFieldProps) {
   const generatedId = useId()
   const id = providedId ?? generatedId
+  const control = (
+    <SelectPrimitive.Root {...props}>
+      <SelectPrimitive.Trigger
+        data-slot="select-trigger"
+        id={id}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={
+          [
+            description ? `${id}-description` : undefined,
+            error ? `${id}-error` : undefined,
+            describedBy,
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        onBlur={onBlur}
+        className={cn(
+          "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-1 text-sm outline-none",
+          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate text-left">
+          <SelectPrimitive.Value />
+        </span>
+        <SelectPrimitive.Icon asChild>
+          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          sideOffset={4}
+          collisionPadding={8}
+          className={cn(
+            "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-overlay",
+          )}
+        >
+          <SelectPrimitive.Viewport>
+            <SelectMenuGroup menuLabel={menuLabel} menuDescription={menuDescription}>
+              {children}
+            </SelectMenuGroup>
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
+  )
   return (
     <Field data-disabled={props.disabled || undefined} data-invalid={Boolean(error) || undefined}>
       <FieldLabel
@@ -39,51 +88,14 @@ function SelectField({
       >
         {label}
       </FieldLabel>
-      <SelectPrimitive.Root {...props}>
-        <SelectPrimitive.Trigger
-          data-slot="select-trigger"
-          id={id}
-          aria-invalid={Boolean(error) || undefined}
-          aria-describedby={
-            [
-              description ? `${id}-description` : undefined,
-              error ? `${id}-error` : undefined,
-              describedBy,
-            ]
-              .filter(Boolean)
-              .join(" ") || undefined
-          }
-          onBlur={onBlur}
-          className={cn(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-1 text-sm outline-none",
-            "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            "disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
-          )}
-        >
-          <span className="min-w-0 flex-1 truncate text-left">
-            <SelectPrimitive.Value />
-          </span>
-          <SelectPrimitive.Icon asChild>
-            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </SelectPrimitive.Icon>
-        </SelectPrimitive.Trigger>
-        <SelectPrimitive.Portal>
-          <SelectPrimitive.Content
-            position="popper"
-            sideOffset={4}
-            collisionPadding={8}
-            className={cn(
-              "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-            )}
-          >
-            <SelectPrimitive.Viewport>
-              <SelectMenuGroup menuLabel={menuLabel} menuDescription={menuDescription}>
-                {children}
-              </SelectMenuGroup>
-            </SelectPrimitive.Viewport>
-          </SelectPrimitive.Content>
-        </SelectPrimitive.Portal>
-      </SelectPrimitive.Root>
+      {action ? (
+        <div data-slot="select-with-action" className="flex min-w-0 items-center gap-1">
+          {control}
+          {action}
+        </div>
+      ) : (
+        control
+      )}
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   )

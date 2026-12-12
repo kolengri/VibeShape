@@ -677,7 +677,7 @@ export function AssistantComposer({
         <section {...drop.handlers} aria-label={t("prompt")} className="isolate min-w-0">
           <div
             className={cn(
-              "relative z-10 min-w-0 overflow-hidden rounded-xl border bg-background transition-colors focus-within:border-ring",
+              "relative z-10 min-w-0 overflow-hidden rounded-lg border bg-background transition-colors focus-within:border-ring",
               drop.active && "border-ring ring-2 ring-ring/50",
             )}
           >

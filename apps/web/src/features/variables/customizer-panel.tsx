@@ -12,9 +12,13 @@ import {
 import { useTranslations } from "@vibeshape/i18n"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
+import { CheckboxField } from "@vibeshape/ui/components/checkbox-field"
 import { DialogBody, DialogFooter } from "@vibeshape/ui/components/dialog"
+import { Field, FieldLabel } from "@vibeshape/ui/components/field"
+import { Input } from "@vibeshape/ui/components/input"
 import { TextField } from "@vibeshape/ui/components/text-field"
 import { type ReactNode, useRef, useState } from "react"
+import { ApplyLabel } from "../../components/apply-label"
 import {
   applyVariableTable,
   type DocumentControllerState,
@@ -138,8 +142,8 @@ export function ReadyCustomizerPanel({
                   if (!range || !value) return null
                   const validRange = variableCustomizerSchema.safeParse(range).success
                   return (
-                    <div key={variable.id} className="grid gap-2">
-                      <label className="text-sm font-medium" htmlFor={`customizer-${variable.id}`}>
+                    <Field key={variable.id}>
+                      <FieldLabel htmlFor={`customizer-${variable.id}`}>
                         {variable.name} (
                         {value.dimension === "length"
                           ? "mm"
@@ -147,42 +151,44 @@ export function ReadyCustomizerPanel({
                             ? "rad"
                             : t("scalar")}
                         )
-                      </label>
-                      <input
-                        id={`customizer-${variable.id}`}
-                        className="w-full accent-primary"
-                        type="range"
-                        min={range.min}
-                        max={range.max}
-                        step={range.step}
-                        value={value.value}
-                        disabled={!validRange}
-                        aria-valuetext={`${value.value}`}
-                        onChange={(event) => {
-                          const value = Number(event.target.value)
-                          setNumericDrafts((previous) => {
-                            const next = { ...previous }
-                            delete next[variable.id]
-                            return next
-                          })
-                          update(() => setCustomizerValue(draft, variable.id, value))
-                        }}
-                      />
-                      <TextField
-                        label={t("value", { name: variable.name })}
-                        type="number"
-                        step="any"
-                        value={numericDrafts[variable.id] ?? value.value}
-                        min={range.min}
-                        max={range.max}
-                        disabled={!validRange}
-                        onChange={(event) => {
-                          const text = event.target.value
-                          setNumericDrafts((previous) => ({ ...previous, [variable.id]: text }))
-                          update(() => setCustomizerValue(draft, variable.id, Number(text)))
-                        }}
-                      />
-                    </div>
+                      </FieldLabel>
+                      <div className="cad-range-row">
+                        <input
+                          id={`customizer-${variable.id}`}
+                          className="w-full accent-primary"
+                          type="range"
+                          min={range.min}
+                          max={range.max}
+                          step={range.step}
+                          value={value.value}
+                          disabled={!validRange}
+                          aria-valuetext={`${value.value}`}
+                          onChange={(event) => {
+                            const value = Number(event.target.value)
+                            setNumericDrafts((previous) => {
+                              const next = { ...previous }
+                              delete next[variable.id]
+                              return next
+                            })
+                            update(() => setCustomizerValue(draft, variable.id, value))
+                          }}
+                        />
+                        <Input
+                          aria-label={t("value", { name: variable.name })}
+                          type="number"
+                          step="any"
+                          value={numericDrafts[variable.id] ?? value.value}
+                          min={range.min}
+                          max={range.max}
+                          disabled={!validRange}
+                          onChange={(event) => {
+                            const text = event.target.value
+                            setNumericDrafts((previous) => ({ ...previous, [variable.id]: text }))
+                            update(() => setCustomizerValue(draft, variable.id, Number(text)))
+                          }}
+                        />
+                      </div>
+                    </Field>
                   )
                 })}
             </fieldset>
@@ -239,41 +245,40 @@ export function ReadyCustomizerPanel({
               className="space-y-3 rounded-md border p-3"
               disabled={unavailable}
             >
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={Boolean(variable.customizer)}
-                  onChange={(event) => {
-                    const checked = event.target.checked
-                    setDraft((previous) =>
-                      previous.map((item) => {
-                        if (item.id !== variable.id) return item
-                        if (!checked) {
-                          const { customizer: _removed, ...rest } = item
-                          return rest
-                        }
-                        const number = evaluation.ok
-                          ? (evaluation.valuesById.get(item.id)?.value.value ?? 1)
-                          : 1
-                        return {
-                          ...item,
-                          customizer: {
-                            dimension: evaluation.ok
-                              ? (evaluation.valuesById.get(item.id)?.value.dimension ?? "scalar")
-                              : "scalar",
-                            group: "",
-                            min: Math.min(0, number * 2),
-                            max: Math.max(1, number * 2),
-                            step: 0.1,
-                            configurations: {},
-                          },
-                        }
-                      }),
-                    )
-                  }}
-                />
-                {t("expose", { name: variable.name })}
-              </label>
+              <CheckboxField
+                presentation="switch"
+                label={t("expose", { name: variable.name })}
+                checked={Boolean(variable.customizer)}
+                onChange={(event) => {
+                  const checked = event.target.checked
+                  setDraft((previous) =>
+                    previous.map((item) => {
+                      if (item.id !== variable.id) return item
+                      if (!checked) {
+                        const { customizer: _removed, ...rest } = item
+                        return rest
+                      }
+                      const number = evaluation.ok
+                        ? (evaluation.valuesById.get(item.id)?.value.value ?? 1)
+                        : 1
+                      return {
+                        ...item,
+                        customizer: {
+                          dimension: evaluation.ok
+                            ? (evaluation.valuesById.get(item.id)?.value.dimension ?? "scalar")
+                            : "scalar",
+                          group: "",
+                          min: Math.min(0, number * 2),
+                          max: Math.max(1, number * 2),
+                          step: 0.1,
+                          configurations: {},
+                        },
+                      }
+                    }),
+                  )
+                }}
+              />
+
               {variable.customizer ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <TextField
@@ -306,11 +311,12 @@ export function ReadyCustomizerPanel({
       <DialogFooter>
         {closeAction}
         <Button
+          aria-label={t("applyChanges")}
           type="button"
           disabled={unavailable || !evaluation.ok || !numericInputsValid}
           onClick={() => commit(() => draft)}
         >
-          {t("applyChanges")}
+          <ApplyLabel />
         </Button>
       </DialogFooter>
     </>

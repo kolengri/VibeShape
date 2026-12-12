@@ -93,6 +93,22 @@ describe("Placement form", () => {
     expect(f.onCancel).not.toHaveBeenCalled()
   })
 
+  it("reactivates the same manipulator after face picking", async () => {
+    const changes = vi.fn((_value: PlacementManipulator | null) => {})
+    setup(save(), changes, { source: [], targets: [] })
+    await userEvent.click(
+      screen.getByText(messages.app.placement.alignmentTitle, { selector: "summary span" }),
+    )
+    await userEvent.click(
+      screen.getByRole("button", { name: messages.app.placement.alignmentPickFaces }),
+    )
+    expect(changes.mock.calls.at(-1)?.[0]).toBeNull()
+    const translate = screen.getByRole<HTMLInputElement>("radio", { name: "Translation" })
+    expect(translate.checked).toBe(false)
+    await userEvent.click(translate)
+    expect(changes.mock.calls.at(-1)?.[0]?.translationGizmo?.position).toEqual([20, 30, 40])
+  })
+
   it("pauses the handle during face picking and resumes after an exact field edit", async () => {
     const changes = vi.fn((_value: PlacementManipulator | null) => {})
     setup(save(), changes, { source: [], targets: [] })
@@ -141,7 +157,7 @@ describe("Placement form", () => {
   it("selects a signed Euler ring and submits its draft as one mutation", async () => {
     const changes = vi.fn((_value: PlacementManipulator | null) => {})
     const f = setup(save(), changes)
-    await userEvent.click(screen.getByRole("button", { name: "Rotate Y" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Rotate Y" }))
     const ring = changes.mock.calls.at(-1)?.[0]?.angularGizmo
     expect(ring?.minAngle).toBe(-2 * Math.PI)
     act(() => ring?.onAngleChange(-Math.PI / 2))

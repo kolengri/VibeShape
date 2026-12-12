@@ -13,6 +13,7 @@ import {
 } from "@vibeshape/ui/components/dialog"
 import { SelectOption } from "@vibeshape/ui/components/select-field"
 import { Form } from "@vibeshape/ui/integrations/tanstack-form"
+import { ApplyLabel } from "../../../components/apply-label"
 import type { SketchTextOutlineError } from "./text-model"
 import { type SketchTextTarget, type SketchTextTask, useSketchTextTask } from "./use-sketch-text"
 
@@ -152,8 +153,12 @@ function TextTask({
         <Button type="button" variant="outline" onClick={onClose}>
           {t("cancel")}
         </Button>
-        <form.SubmitButton requireDirty={false} disabled={state.altered === null}>
-          {t("apply")}
+        <form.SubmitButton
+          aria-label={t("apply")}
+          requireDirty={false}
+          disabled={state.altered === null}
+        >
+          <ApplyLabel />
         </form.SubmitButton>
       </DialogFooter>
     </Form>

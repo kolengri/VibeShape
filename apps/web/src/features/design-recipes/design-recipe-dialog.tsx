@@ -12,6 +12,7 @@ import {
 } from "@vibeshape/ui/components/dialog"
 import { Textarea } from "@vibeshape/ui/components/textarea"
 import { useId } from "react"
+import { ApplyLabel } from "../../components/apply-label"
 import type { DocumentControllerState } from "../../document/document-controller"
 import { useDesignRecipe } from "./use-design-recipe"
 
@@ -98,11 +99,12 @@ function RecipeFooter({ session }: { session: Session }) {
         {t("preview")}
       </Button>
       <Button
+        aria-label={t("apply")}
         disabled={!session.prepared || !session.current || !session.writable || busy}
         aria-busy={session.phase === "apply" || undefined}
         onClick={session.apply}
       >
-        {t("apply")}
+        <ApplyLabel />
       </Button>
     </DialogFooter>
   )

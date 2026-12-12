@@ -10,7 +10,7 @@ import {
   type PrimitiveLengthCopy,
   submitFeatureMutation,
 } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { applyOnCreate, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
 import {
@@ -111,7 +111,7 @@ export function PressPullForm(props: PressPullFormProps) {
             message={state.message ?? (previewStatus === "error" ? copy.previewFailed : null)}
             actions={
               <TaskPanelFormActions
-                acceptLabel={copy.submit}
+                acceptLabel={applyOnCreate(mode.kind, copy.submit)}
                 ariaLabel={copy.title}
                 cancelLabel={copy.cancel}
                 disabled={disabled || !current}

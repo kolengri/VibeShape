@@ -150,7 +150,7 @@ function ReferencePickControls({
         data-active={binding.active || undefined}
         data-invalid={Boolean(field.error) || undefined}
         className={cn(
-          "flex min-h-8 min-w-0 rounded-md border border-input bg-background",
+          "flex min-h-7 min-w-0 rounded-md border border-input bg-background",
           "focus-within:border-ring data-[active=true]:border-ring data-[active=true]:bg-accent data-[active=true]:text-accent-foreground data-[invalid=true]:border-destructive",
         )}
       >
@@ -159,7 +159,7 @@ function ReferencePickControls({
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-8 min-w-0 flex-1 justify-start rounded-r-none border-0 bg-transparent py-1.5 text-left font-normal whitespace-normal shadow-none"
+          className="h-auto min-h-7 min-w-0 flex-1 justify-start rounded-r-none border-0 bg-transparent py-1 text-left font-normal whitespace-normal shadow-none"
           aria-label={t("pick", { field: field.label })}
           aria-pressed={binding.active}
           aria-describedby={describedBy}

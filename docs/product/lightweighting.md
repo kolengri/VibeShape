@@ -304,9 +304,13 @@ See [ADR-0122](../adr/0122-density-topology-and-adaptive-lattices.md).
 
 **Quick lightweighting** is a separate registered toolbar and palette command. It assumes a filled
 exact source solid and previews a periodic lattice without requesting structural supports or loads.
-A switch selects **Keep exterior** or **Open organic**. Choose **Gyroid**, **Schwarz P**, or
+Select the source from the list or use **Pick** to choose a visible solid in the 3D view.
+Press Escape to leave pick mode without changing the source. The panel header opens a guide to
+the settings. **Outer shape** offers **Keep exterior** or **Open organic**. Choose **Gyroid**, **Schwarz P**, or
 **Schwarz D** cells, using trigonometric nodal sheet approximations of TPMS geometry. Sliders and direct numeric inputs control requested removal, physical cell size, sampling detail, and
-(when retaining the exterior) skin thickness. Refining sampling preserves the requested wall thickness in mm. Coarsening can raise the effective thickness to the two-sample minimum. Open organic uses zero skin. Switching to Schwarz D preserves a larger chosen physical period. Generation waits until a slider pointer or keyboard
+(when retaining the exterior) skin thickness. The compact millimeter readout does not round the
+underlying geometry inputs. Expand **Measured geometry result** to compare volumes and settings.
+Refining sampling preserves the requested wall thickness in mm. Coarsening can raise the effective thickness to the two-sample minimum. Open organic uses zero skin. Switching to Schwarz D preserves a larger chosen physical period. Generation waits until a slider pointer or keyboard
 gesture ends, then debounces the final settings for 650 ms. Pauses during a held gesture do not
 start a worker. Starting another adjustment cancels obsolete work and disables Apply immediately.
 Pointer cancellation, capture loss, and blur release the gesture. Generation is cancelable; source

@@ -4,6 +4,84 @@ import { createSolids, openProject, saved, saveProject } from "./authored-parts-
 import { expect, test } from "./fixtures"
 import { invokeModelCommand } from "./model-command-support"
 
+test("keeps the model toolbar stationary while selecting and clearing a Part", async ({ page }) => {
+  await page.goto("/")
+  await createSolids(page)
+  const toolbar = page.getByRole("toolbar", { name: "Model commands", exact: true })
+  const part = page.getByRole("treeitem", { name: "Part Box 1", exact: true })
+  const actions = toolbar.getByRole("group", { name: "Selected part actions" })
+  const viewControls = page
+    .getByRole("button", { name: "Standard views", exact: true })
+    .locator("..")
+  const regularButtons = () =>
+    toolbar
+      .locator("button")
+      .or(viewControls.locator("button"))
+      .evaluateAll((buttons) =>
+        buttons
+          .filter(
+            (button) =>
+              !button.closest('[data-model-group="part"]') &&
+              button.getAttribute("aria-label") !== "Clear selection",
+          )
+          .map((button) => {
+            const { x, y, width, height } = button.getBoundingClientRect()
+            return [button.getAttribute("aria-label"), x, y, width, height]
+          }),
+      )
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page
+      .locator("html")
+      .evaluate((root, dark) => root.classList.toggle("dark", dark), width === 1024)
+    await expect(part).toBeVisible()
+    await expect(actions).toHaveCount(0)
+    const before = await regularButtons()
+    await part.click()
+    await expect(actions).toBeVisible()
+    await expect(actions).toHaveText("")
+    expect(await regularButtons()).toEqual(before)
+    await expect(toolbar).toHaveCSS("border-radius", "8px")
+    await expect(toolbar).toHaveCSS("box-shadow", "none")
+    await expect(viewControls).toHaveCSS("border-radius", "8px")
+    await expect(viewControls).toHaveCSS("box-shadow", "none")
+    await expect(actions.getByRole("button", { name: "Place / align faces" })).toBeInViewport()
+    await page.screenshot({
+      path: test.info().outputPath(`part-${width}.png`),
+      clip: { x: 0, y: 0, width, height: 320 },
+    })
+    if (width === 1440) {
+      await expect(actions.getByRole("button", { name: "Union", exact: true })).toBeInViewport()
+    } else {
+      const menu = actions.getByRole("button", { name: "Selected part actions" })
+      await menu.press("Enter")
+      await expect(page.getByRole("option", { name: "Union", exact: true })).toBeVisible()
+      const picker = page.getByRole("dialog", { name: "Selected part actions" })
+      await expect(picker).toHaveCSS("border-radius", "8px")
+      await expect(picker).not.toHaveCSS("box-shadow", "none")
+      const rightEdge = (item: Locator) =>
+        item.evaluate((node) => node.getBoundingClientRect().right)
+      expect(await rightEdge(picker)).toBeCloseTo(await rightEdge(menu), 0)
+      await page.screenshot({
+        animations: "disabled",
+        path: test.info().outputPath("part-menu.png"),
+        clip: { x: 520, y: 40, width: 504, height: 482 },
+      })
+      await page.keyboard.press("Escape")
+      await expect(menu).toBeFocused()
+    }
+    const canvas = page.getByRole("region", { name: "3D viewport" }).locator("canvas")
+    await canvas.click({ position: { x: width * 0.68, y: 100 } })
+    await expect(actions).toHaveCount(0)
+    expect(await regularButtons()).toEqual(before)
+  }
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await part.click()
+  await actions.getByRole("button", { name: "Union", exact: true }).focus()
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await expect(actions.getByRole("button", { name: "Selected part actions" })).toBeFocused()
+})
+
 test("uses uniform browser rows and keeps full-row selection visible beneath child controls", async ({
   page,
 }) => {

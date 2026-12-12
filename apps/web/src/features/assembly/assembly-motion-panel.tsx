@@ -2,6 +2,7 @@ import type { AssemblyJointRecord } from "@vibeshape/domain/assembly-mates"
 import { useTranslations } from "@vibeshape/i18n"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
+import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { TextField } from "@vibeshape/ui/components/text-field"
 import { Form, useAppForm, useFieldError } from "@vibeshape/ui/integrations/tanstack-form"
 import { useMemo } from "react"
@@ -109,21 +110,18 @@ function MotionCoordinateFields({
   const bounds = { min: unit.display(coordinate.min), max: unit.display(coordinate.max) }
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-2">
-      <fieldset className="flex min-w-0 flex-wrap gap-2">
-        <legend className="mb-1 text-xs font-medium">{t("motionCoordinate")}</legend>
-        {assemblyMotionCoordinates(joint).map((item) => (
-          <Button
-            key={item.kind}
-            type="button"
-            variant={coordinate.kind === item.kind ? "secondary" : "outline"}
-            size="sm"
-            aria-pressed={coordinate.kind === item.kind}
-            onClick={() => onCoordinate(item.kind)}
-          >
-            {t(item.kind === "angle" ? "motionAngle" : "motionTranslation")}
-          </Button>
-        ))}
-      </fieldset>
+      <ChoiceField
+        label={t("motionCoordinate")}
+        value={coordinate.kind}
+        disabled={disabled}
+        onValueChange={(kind) => {
+          if (kind === "angle" || kind === "translation") onCoordinate(kind)
+        }}
+        options={assemblyMotionCoordinates(joint).map(({ kind }) => ({
+          value: kind,
+          label: t(kind === "angle" ? "motionAngle" : "motionTranslation"),
+        }))}
+      />
       <p className="text-xs text-muted-foreground">
         {t("motionLimits", {
           min: display(coordinate.min),

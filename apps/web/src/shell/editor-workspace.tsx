@@ -1389,7 +1389,7 @@ function SketchContextStatus({
     <div
       className={cn(
         "absolute bottom-24 z-30 flex max-h-[calc(100%-10rem)] w-lg -translate-x-1/2 flex-wrap items-center gap-2 overflow-y-auto",
-        "rounded-md border border-border/80 bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur",
+        "rounded-lg border border-border/80 bg-background/90 px-3 py-2 text-xs backdrop-blur",
         SAFE_VIEWPORT_CENTER,
       )}
       data-testid={showFinalContext ? "sketch-final-context-status" : "sketch-rollback-guidance"}

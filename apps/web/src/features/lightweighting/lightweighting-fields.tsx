@@ -187,20 +187,23 @@ function ObjectiveControls({
       />
       {fields.objective === "maximize-stiffness" && (
         <Field>
-          <FieldLabel htmlFor="lightweighting-retained-mass">
-            {t("retainedMassPercent", { value: Number(fields.retainedMassPercent) })}
-          </FieldLabel>
-          <input
-            id="lightweighting-retained-mass"
-            type="range"
-            min={10}
-            max={100}
-            step={5}
-            value={fields.retainedMassPercent}
-            aria-describedby="lightweighting-objective-description"
-            onChange={(event) => onChange({ ...fields, retainedMassPercent: event.target.value })}
-            className="h-8 w-full min-w-0 cursor-pointer accent-primary"
-          />
+          <FieldLabel htmlFor="lightweighting-retained-mass">{t("retainedMass")}</FieldLabel>
+          <div className="flex min-w-0 items-center gap-2">
+            <input
+              id="lightweighting-retained-mass"
+              type="range"
+              min={10}
+              max={100}
+              step={5}
+              value={fields.retainedMassPercent}
+              aria-describedby="lightweighting-objective-description"
+              onChange={(event) => onChange({ ...fields, retainedMassPercent: event.target.value })}
+              className="w-full min-w-0"
+            />
+            <span className="min-w-10 text-xs tabular-nums">
+              {t("retainedValue", { value: Number(fields.retainedMassPercent) })}
+            </span>
+          </div>
         </Field>
       )}
     </fieldset>
@@ -304,7 +307,6 @@ export function LightweightingParameters({
           {numeric("cellSizeMm", 0.01)}
           {numeric("maxIterations", 0, undefined, "1")}
         </div>
-        <p className="text-xs text-muted-foreground">{t("discretizationDescription")}</p>
       </fieldset>
     </>
   )
@@ -329,7 +331,6 @@ export function LightweightingParameters({
         <legend className="mb-1 font-medium text-xs">
           {compact ? g("fixedFaces") : t("support")}
         </legend>
-        <p className="text-xs text-muted-foreground">{t("supportDescription")}</p>
         <FacePicker
           id="lightweighting-support-pick"
           label={t("pickSupport")}
@@ -344,7 +345,6 @@ export function LightweightingParameters({
         <legend className="mb-1 font-medium text-xs">
           {compact ? g("loadedFaces") : t("loadCases")}
         </legend>
-        <p className="text-xs text-muted-foreground">{t("loadDescription")}</p>
         {fields.loadCases.map((load, index) => (
           <fieldset key={load.id} className="grid min-w-0 grid-cols-1 gap-2 rounded-md border p-3">
             <legend className="px-1 text-xs font-medium">

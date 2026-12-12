@@ -2542,7 +2542,7 @@ function SketchAvailableExternalGeometry({
             <div
               ref={chooserRef}
               aria-label={t("overlapChooser")}
-              className="fixed z-50 grid max-h-72 w-72 gap-1 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+              className="fixed z-50 grid max-h-72 w-72 gap-1 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-overlay"
               data-sketch-external-overlap-chooser={chooser.choices.length}
               role="dialog"
               style={externalOverlapChooserPosition(chooser)}
@@ -2578,7 +2578,7 @@ function SketchAvailableExternalGeometry({
       {preselection
         ? createPortal(
             <div
-              className="pointer-events-none fixed z-40 max-w-72 rounded-md border border-amber-500/50 bg-background/95 px-2 py-1 text-xs font-medium shadow-sm"
+              className="pointer-events-none fixed z-40 max-w-72 rounded-lg border border-amber-500/50 bg-background/95 px-2 py-1 text-xs font-medium"
               data-sketch-use-target-label={preselection.candidate.label}
               role="status"
               style={externalUsePreselectionPosition(preselection)}
@@ -3947,7 +3947,7 @@ function constraintGlyphClassName(
       pointerEventsClass,
       glyph.manuallyPositioned ? "z-10" : undefined,
       selected ? "ring-2 ring-selection" : undefined,
-      "absolute h-6 min-w-6 -translate-y-1/2 bg-background/90 px-1.5 py-0 font-mono text-[11px] shadow-xs",
+      "absolute h-6 min-w-6 -translate-y-1/2 bg-background/90 px-1.5 py-0 font-mono text-[11px]",
       glyph.reference
         ? "border border-dashed border-muted-foreground/50 text-muted-foreground"
         : "text-foreground",
@@ -3957,7 +3957,7 @@ function constraintGlyphClassName(
     variant,
     pointerEventsClass,
     selected ? "ring-2 ring-selection" : undefined,
-    "absolute h-6 min-w-6 translate-x-3 -translate-y-1/2 gap-0.5 bg-background/85 px-1.5 py-0 font-mono text-[11px] font-semibold shadow-xs",
+    "absolute h-6 min-w-6 translate-x-3 -translate-y-1/2 gap-0.5 bg-background/85 px-1.5 py-0 font-mono text-[11px] font-semibold",
     glyph.external ? "text-sketch-reference-context" : "text-primary",
   )
 }
@@ -10365,7 +10365,7 @@ function SketchDrawingView({
       )}
       <div
         className={cn(
-          "absolute right-3 top-14 z-20 flex flex-wrap items-center justify-end gap-1 rounded-md border bg-background/90 p-1 shadow-sm",
+          "absolute right-3 top-14 z-20 flex flex-wrap items-center justify-end gap-1 rounded-lg border bg-background/90 p-1",
           SAFE_VIEWPORT_RIGHT,
         )}
       >
@@ -10583,7 +10583,7 @@ function SketchExternalInferenceInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border border-amber-500/50 bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border border-amber-500/50 bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-external-inference-label={candidate.label}
@@ -10600,7 +10600,7 @@ function SketchUseInstruction({ editorTool }: Readonly<{ editorTool: SketchEdito
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-use-instruction
@@ -10650,7 +10650,7 @@ function SketchPlacementInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-spline-instruction={editorTool === "cubic-bezier" ? true : undefined}
@@ -10678,7 +10678,7 @@ function SketchMirrorInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-mirror-instruction
@@ -10703,7 +10703,7 @@ function SketchOffsetInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-offset-instruction
@@ -10726,7 +10726,7 @@ function SketchTransformInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-transform-instruction
@@ -10756,7 +10756,7 @@ function SketchDimensionInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-dimension-instruction
@@ -10781,7 +10781,7 @@ function SketchConstraintInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-constraint-instruction
@@ -10807,7 +10807,7 @@ function SketchLinearPatternInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-linear-pattern-instruction
@@ -10830,7 +10830,7 @@ function SketchCircularPatternInstruction({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs font-medium shadow-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-circular-pattern-instruction
@@ -11685,7 +11685,7 @@ function SketchCreationPrecisionOverlay({
         aria-label={label}
         size="xs"
         variant="outline"
-        className="absolute z-40 max-w-52 -translate-y-1/2 border-border/80 bg-popover/95 text-popover-foreground shadow-sm backdrop-blur-sm hover:border-primary/60"
+        className="absolute z-40 max-w-52 -translate-y-1/2 border-border/80 bg-popover/95 text-popover-foreground backdrop-blur-sm hover:border-primary/60"
         data-sketch-creation-precision-trigger
         style={position}
         onClick={onActivate}
@@ -12823,7 +12823,7 @@ function SketchSolveOverlay({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute left-3 top-3 grid gap-1 rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm",
+        "pointer-events-none absolute left-3 top-3 grid gap-1 rounded-lg border bg-background/90 px-3 py-2 text-xs",
         SAFE_VIEWPORT_LEFT,
       )}
     >
@@ -13052,7 +13052,7 @@ function SketchPrecisionToolbar({
     <div
       aria-label={viewportT("precisionTools")}
       className={cn(
-        "absolute z-20 flex max-w-72 -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-md border bg-background/95 p-1 shadow-md backdrop-blur-sm",
+        "absolute z-20 flex max-w-72 -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-lg border bg-background/95 p-1 shadow-overlay backdrop-blur-sm",
         anchor.placement === "above" && "-translate-y-full",
       )}
       data-sketch-selection-toolbar

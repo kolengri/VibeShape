@@ -84,7 +84,13 @@ export function SurfaceTextureTaskPanel({
       >
         <TaskPanelLayout
           title={t("title")}
-          description={t("description")}
+          description={
+            <div className="grid gap-2">
+              <p>{t("description")}</p>
+              <p>{t("boundaryHint")}</p>
+              <p>{t("exportHint")}</p>
+            </div>
+          }
           actions={
             <TaskPanelLifecycleActions
               ariaLabel={t("title")}
@@ -103,7 +109,7 @@ export function SurfaceTextureTaskPanel({
           {stale && <Alert>{t("stale")}</Alert>}
           <fieldset
             disabled={saving || uploading || stale || report?.mode !== "read-write"}
-            className="grid gap-4"
+            className="grid min-w-0 gap-2"
           >
             <TextureBodyField controller={controller} state={state} />
             {!draft && (
@@ -190,7 +196,6 @@ function TexturePreviewFooter({ visible }: { visible: boolean }) {
         {t(`preview.${preview.status}`)}
       </p>
       <p className="text-xs text-muted-foreground">{t("exportHint")}</p>
-      <p className="text-xs text-muted-foreground">{t("boundaryHint")}</p>
     </>
   )
 }

@@ -21,7 +21,7 @@ export function TaskPanelHeader({
   children?: ReactNode
 }) {
   return (
-    <WindowHeader data-slot="task-panel-header" className={cn("gap-1 px-2 py-1", className)}>
+    <WindowHeader data-slot="task-panel-header" className={cn("gap-1 px-3 py-1", className)}>
       <div className="flex min-w-0 items-start gap-2">
         <WindowTitle aria-label={title} className="flex-auto text-sm leading-5">
           <WindowCollapseTitle>{title}</WindowCollapseTitle>

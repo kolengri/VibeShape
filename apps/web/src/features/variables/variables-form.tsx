@@ -25,6 +25,7 @@ import { Form, validationMessage } from "@vibeshape/ui/integrations/tanstack-for
 import { isInteger, isString } from "is-what"
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { ActionAvailability } from "../../components/action-availability"
+import { ApplyLabel } from "../../components/apply-label"
 import type { ApplyVariableTableResult } from "../../document/document-controller"
 import {
   formatDisplayAngle,
@@ -592,8 +593,11 @@ export function VariablesForm({
   })
 
   const submitAction = (
-    <form.SubmitButton disabled={disabled || rename.rowId !== null || rename.pending}>
-      {copy.apply}
+    <form.SubmitButton
+      aria-label={copy.apply}
+      disabled={disabled || rename.rowId !== null || rename.pending}
+    >
+      <ApplyLabel />
     </form.SubmitButton>
   )
   const layout = variablesFormLayout(dialogCloseAction, submitAction)

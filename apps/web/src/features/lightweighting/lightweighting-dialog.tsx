@@ -369,7 +369,15 @@ export function LightweightingTaskPanel({
     >
       <TaskPanelLayout
         title={panelCopy.title}
-        description={panelCopy.description}
+        description={
+          <div className="grid gap-2">
+            <p>{panelCopy.description}</p>
+            <p>{t("partDescription")}</p>
+            <p>{t("supportDescription")}</p>
+            <p>{t("loadDescription")}</p>
+            <p>{t("discretizationDescription")}</p>
+          </div>
+        }
         actions={
           <LightweightingTaskActions
             state={state}
@@ -475,7 +483,7 @@ function LightweightingLifecycleActions({
     <TaskPanelLifecycleActions
       ariaLabel={title}
       cancelLabel={t("close")}
-      {...(!generative || state.ready ? { acceptLabel: t("apply") } : {})}
+      {...(!generative || state.ready ? { acceptLabel: { apply: t("apply") } } : {})}
       acceptDisabled={!state.canApply}
       acceptLoading={state.activity === "applying"}
       cancelDisabled={state.activity === "applying"}
@@ -485,7 +493,7 @@ function LightweightingLifecycleActions({
         <TaskPanelLifecycleButton
           kind="accept"
           presentation="text"
-          label={t("apply")}
+          label={{ apply: t("apply") }}
           disabled={!state.canApply}
           isLoading={state.activity === "applying"}
           onClick={state.apply}

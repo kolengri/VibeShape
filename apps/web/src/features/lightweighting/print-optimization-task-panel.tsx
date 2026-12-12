@@ -140,11 +140,18 @@ export function PrintOptimizationTaskPanel(
       >
         <TaskPanelLayout
           title={t("title")}
-          description={t("description")}
+          description={
+            <div className="grid gap-2">
+              <p>{t("description")}</p>
+              <p>{t("sourceDescription")}</p>
+              <p>{t("bedHelp")}</p>
+              <p>{t("preserveHelp")}</p>
+            </div>
+          }
           actions={
             <TaskPanelLifecycleActions
               ariaLabel={t("title")}
-              acceptLabel={t("applyExact")}
+              acceptLabel={{ apply: t("applyExact") }}
               cancelLabel={busy && !applying ? l("cancelAnalysis") : l("close")}
               acceptDisabled={!state.canApply}
               cancelDisabled={applying}
@@ -156,8 +163,8 @@ export function PrintOptimizationTaskPanel(
           <LightweightingSourceSelector
             controller={controller}
             state={sourceState}
-            disabled={unavailable || busy}
             description={t("sourceDescription")}
+            disabled={unavailable || busy}
           />
           <PrintOptimizationControls
             fields={fields}

@@ -13,6 +13,7 @@ import { useTranslations } from "@vibeshape/i18n"
 import { Button } from "@vibeshape/ui/components/button"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
 import { cn } from "@vibeshape/ui/lib/cn"
+import { ApplyLabel } from "../../components/apply-label"
 import {
   createBrowserSketchConstraintId,
   createBrowserSketchEntityId,
@@ -217,8 +218,13 @@ export function SketchCornerTreatmentPanel({
                 <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
                   {t("cancel")}
                 </Button>
-                <form.SubmitButton size="sm" requireDirty={false} disabled={!preview}>
-                  {t("apply")}
+                <form.SubmitButton
+                  aria-label={t("apply")}
+                  size="sm"
+                  requireDirty={false}
+                  disabled={!preview}
+                >
+                  <ApplyLabel />
                 </form.SubmitButton>
               </div>
             </>

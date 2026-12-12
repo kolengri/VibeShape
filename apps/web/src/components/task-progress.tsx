@@ -11,7 +11,7 @@ export function TaskProgress({ status, label, compact = false }: TaskProgressPro
       className={
         compact
           ? "grid min-w-6 max-w-[55%] shrink-[6] gap-0.5 self-center text-xs text-muted-foreground"
-          : "grid w-full max-w-xs gap-2 rounded-lg border bg-popover p-4 text-sm font-medium text-popover-foreground shadow-md"
+          : "grid w-full max-w-xs gap-2 rounded-lg border bg-popover p-4 text-sm font-medium text-popover-foreground shadow-overlay"
       }
     >
       <p role="status" className={compact ? "truncate leading-4" : "break-words"} title={status}>

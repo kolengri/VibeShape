@@ -1,6 +1,7 @@
 import type { ReferenceAxis } from "@vibeshape/domain/reference-frame"
 import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { FieldError } from "@vibeshape/ui/components/field"
+import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { LengthExpressionField } from "../part-design/length-expression-field"
 import type { ReferenceFrameOptions } from "../reference-geometry/reference-frame-options"
 import { ReferenceAxisSelection } from "../reference-geometry/reference-support-fields"
@@ -74,16 +75,22 @@ export function HelixFields({
   return (
     <>
       <div className="grid gap-1">
-        <span className="text-xs font-medium">{copy.axis}</span>
-        <p className="text-xs text-muted-foreground">{copy.axisDescription}</p>
-        {axisOptions && (
+        {axisOptions ? (
           <ReferenceAxisSelection
+            heading={
+              <span className="flex items-center gap-1">
+                {copy.axis}
+                <FieldHelp label={copy.axis}>{copy.axisDescription}</FieldHelp>
+              </span>
+            }
             options={axisOptions}
             value={values.axis}
             onChange={(axis: ReferenceAxis | null) => onChange({ axis })}
           >
             {null}
           </ReferenceAxisSelection>
+        ) : (
+          <p className="text-xs text-muted-foreground">{copy.axisDescription}</p>
         )}
         <FieldError id={`${idPrefix}-axis-error`}>{issues.axis}</FieldError>
       </div>

@@ -2492,8 +2492,11 @@ describe("GeometryViewport", () => {
       ]),
     )
     expect(onReady).toHaveBeenLastCalledWith(false)
+    expect(port.setInteractionMode).toHaveBeenLastCalledWith("face-select")
     const selection = { featureId: boxId, faceId: 1, faceOrdinal: 1 }
-    act(() => createViewport.mock.calls[0]?.[1].onSelectionChange?.(selection))
+    const options = createViewport.mock.calls[0]?.[1]
+    expect(options?.isSelectionCandidateEligible?.({ ...selection, outputRole: "left" })).toBe(true)
+    act(() => options?.onSelectionChange?.(selection))
     expect(onFacePick).toHaveBeenCalledWith(selection)
     expect(onSelectionChange).not.toHaveBeenCalled()
     const presentedSource = vi
@@ -2501,6 +2504,8 @@ describe("GeometryViewport", () => {
       .mock.lastCall?.[0].find(({ featureId }) => featureId === boxId)
     expect(presentedSource?.positions).toBe(mesh.positions)
     expect(presentedSource?.positions).not.toBe(taskPreviewMesh.positions)
+    rerenderWorkspaceTask(task)
+    expect(port.setInteractionMode).toHaveBeenLastCalledWith("select")
   })
 
   it.each([

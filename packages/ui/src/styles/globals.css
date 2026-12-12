@@ -65,12 +65,18 @@
   --axis-y: oklch(0.58 0.15 151.5);
   --axis-z: oklch(0.58 0.18 255.5);
   --radius: 0.25rem;
+  --surface-radius: 0.5rem;
+  --overlay-shadow: 0 2px 6px rgb(0 0 0 / 0.07), 0 8px 24px rgb(0 0 0 / 0.09);
+  --switch-thumb: white;
+  --switch-track-active: var(--primary);
   --model-tree-width: 15rem;
   --task-panel-width: 20rem;
 }
 
 .dark {
   color-scheme: dark;
+  --overlay-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.28);
+  --switch-track-active: color-mix(in oklab, var(--primary) 88%, var(--background));
   --icon-material-top-start: #f2f8ff;
   --icon-material-top-end: #cfe2f6;
   --icon-material-front-start: #c4ddf4;
@@ -151,8 +157,9 @@
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --radius-xs: calc(var(--radius) * 0.75);
   --radius-sm: var(--radius);
-  --radius-md: calc(var(--radius) * 1.25);
-  --radius-lg: calc(var(--radius) * 1.5);
+  --radius-md: var(--radius);
+  --radius-lg: var(--surface-radius);
+  --shadow-overlay: var(--overlay-shadow);
 }
 
 @layer base {
@@ -186,9 +193,10 @@
     width: 42px;
     height: 24px;
     padding: 2px;
-    border: 1px solid var(--input);
-    background: var(--muted);
-    border-radius: 8px 2px;
+    border: 1px solid transparent;
+    background: color-mix(in oklab, var(--muted-foreground) 78%, var(--background));
+    border-radius: 999px;
+    transition: background-color 120ms ease-out;
     cursor: pointer;
   }
 
@@ -197,21 +205,18 @@
     content: "";
     width: 18px;
     height: 18px;
-    background: var(--foreground);
-    border-radius: 4px 0 0;
+    background: var(--switch-thumb);
+    border-radius: 50%;
     transition: transform 120ms ease-out;
   }
 
   [data-slot="switch"]:is(:checked, [data-state="checked"]) {
-    background: var(--primary);
-    border-color: var(--primary);
+    background: var(--switch-track-active);
   }
 
   input[data-slot="switch"]:checked::before,
   [data-slot="switch-thumb"][data-state="checked"] {
     transform: translateX(18px);
-    border-radius: 0 0 4px;
-    background: var(--primary-foreground);
   }
 
   [data-slot="switch"]:focus-visible {
@@ -225,6 +230,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    [data-slot="switch"],
     input[data-slot="switch"]::before,
     [data-slot="switch-thumb"] {
       transition: none;

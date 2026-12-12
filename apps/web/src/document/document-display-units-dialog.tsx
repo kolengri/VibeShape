@@ -22,6 +22,7 @@ import { Ruler } from "@vibeshape/ui/components/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@vibeshape/ui/components/tooltip"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
 import { type ReactNode, useState } from "react"
+import { ApplyLabel } from "../components/apply-label"
 import { type DocumentControllerState, setActiveProjectDisplayUnits } from "./document-controller"
 
 type UnitSettingsCopy = Readonly<{
@@ -154,7 +155,9 @@ function UnitSettingsForm({
             </Button>
           </DialogClose>
         )}
-        <form.SubmitButton disabled={pending}>{copy.save}</form.SubmitButton>
+        <form.SubmitButton aria-label={copy.save} disabled={pending}>
+          <ApplyLabel />
+        </form.SubmitButton>
         {closeAction}
       </DialogFooter>
     </Form>

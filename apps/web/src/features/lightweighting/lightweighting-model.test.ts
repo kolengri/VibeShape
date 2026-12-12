@@ -22,6 +22,7 @@ import {
   availableLightweightingParts,
   lightweightingSource,
   sameLightweightingSource,
+  selectedLightweightingPart,
 } from "./lightweighting-model"
 
 function placementFixture(failed = false) {
@@ -180,7 +181,14 @@ describe("Lightweighting insertion source boundary", () => {
     const { authority, controller, at, part, box, placementId } = placementFixture()
     const anchor = requireAuthoredFixture(authority.history[0])
     const scoped = at(anchor)
-    expect(availableLightweightingParts(scoped).map(({ part }) => part.id)).toEqual([part.id])
+    const parts = availableLightweightingParts(scoped)
+    expect(parts.map(({ part }) => part.id)).toEqual([part.id])
+    expect(selectedLightweightingPart(parts, null, { featureId: box.id })?.part.id).toBe(part.id)
+    expect(selectedLightweightingPart(parts, part.id, null)?.body?.featureId).toBe(box.id)
+    expect(selectedLightweightingPart(parts, null, { featureId: placementId })).toBeUndefined()
+    expect(
+      selectedLightweightingPart(parts, null, { featureId: box.id, outputRole: "other" }),
+    ).toBeUndefined()
     expect(lightweightingSource(scoped, part.id)).toMatchObject({
       featureId: box.id,
       context: { historyAfter: anchor },

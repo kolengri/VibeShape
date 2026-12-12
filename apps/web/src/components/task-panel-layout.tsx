@@ -146,7 +146,7 @@ function TaskPanelFields({
         contentClassName,
       )}
     >
-      <div className="grid min-w-0 content-start gap-1.5 p-2">
+      <div className="grid min-w-0 content-start gap-2 p-3 text-xs leading-4">
         {instruction ? (
           <p className="break-words text-xs leading-4 text-muted-foreground">{instruction}</p>
         ) : null}

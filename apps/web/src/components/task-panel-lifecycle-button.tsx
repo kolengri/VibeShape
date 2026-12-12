@@ -7,6 +7,9 @@ import {
   TooltipTrigger,
 } from "@vibeshape/ui/components/tooltip"
 import { cn } from "@vibeshape/ui/lib/cn"
+import { ApplyLabel } from "./apply-label"
+
+export type TaskActionLabel = string | Readonly<{ apply: string }>
 
 export function TaskPanelLifecycleButton({
   kind,
@@ -17,21 +20,24 @@ export function TaskPanelLifecycleButton({
   ...props
 }: Omit<ButtonProps, "children" | "size" | "variant"> & {
   kind: "accept" | "cancel"
-  label: string
+  label: TaskActionLabel
   presentation?: "icon" | "text"
   destructive?: boolean
 }) {
+  const name = typeof label === "string" ? label : label.apply
   const Icon = kind === "accept" ? Check : CancelIcon
   if (presentation === "text")
     return (
       <Button
         {...props}
-        aria-label={label}
+        aria-label={name}
         size="sm"
         variant={kind === "cancel" ? "outline" : destructive ? "destructive" : "default"}
         className={cn("min-w-20 max-w-full", className)}
       >
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 truncate">
+          {typeof label === "string" ? label : <ApplyLabel />}
+        </span>
       </Button>
     )
   return (
@@ -40,7 +46,7 @@ export function TaskPanelLifecycleButton({
         <TooltipTrigger asChild>
           <Button
             {...props}
-            aria-label={label}
+            aria-label={name}
             size="icon-xs"
             variant={kind === "cancel" ? "ghost" : destructive ? "destructive" : "default"}
             className={cn(
@@ -51,7 +57,7 @@ export function TaskPanelLifecycleButton({
             <Icon aria-hidden="true" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
+        <TooltipContent>{name}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   )

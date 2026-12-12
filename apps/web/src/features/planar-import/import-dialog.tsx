@@ -15,6 +15,7 @@ import { Field, FieldLabel } from "@vibeshape/ui/components/field"
 import { Input } from "@vibeshape/ui/components/input"
 import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
 import { useState } from "react"
+import { ApplyLabel } from "../../components/apply-label"
 import { type DialogOpenProps, useDialogOpen } from "../../components/use-dialog-open"
 import type { DocumentControllerState } from "../../document/document-controller"
 import { historyCreationAfter } from "../../document/history-insertion"
@@ -182,12 +183,13 @@ function Task({
           {t("cancel")}
         </Button>
         <Button
+          aria-label={t("apply")}
           type="button"
           isLoading={state.activity === "applying"}
           disabled={!state.canApply}
           onClick={state.apply}
         >
-          {t("apply")}
+          <ApplyLabel />
         </Button>
       </DialogFooter>
     </>

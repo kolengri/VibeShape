@@ -59,9 +59,10 @@ class _SpatialTriangleIndex:
         return candidate
 
 
-def _surface_components(mesh, label):
+def _surface_components(mesh, label, *, source=False):
+    recovery = "Repair the source or choose another solid." if source else "Try a larger sampling cell size."
     _ensure(len(mesh.faces) >= 4 and mesh.is_watertight and mesh.is_winding_consistent,
-            "invalid-mesh", f"{label} must be a closed oriented manifold. Increase the detail cell size for a generated result.")
+            "invalid-mesh", f"{label} must be a closed oriented manifold. {recovery}")
     _ensure(np.all(mesh.area_faces > 1e-12), "invalid-mesh",
             f"{label} contains degenerate triangles.")
     edges, counts = np.unique(np.sort(mesh.edges, axis=1), axis=0, return_counts=True)
@@ -200,7 +201,7 @@ def _prepare(request):
                "cellType": cell_type, "latticeCellSizeMm": period}
     source = trimesh.Trimesh(normalized, np.array(indices).reshape(-1, 3), process=False)
     source.merge_vertices(digits_vertex=10)
-    count, _ = _surface_components(source, "Source mesh")
+    count, _ = _surface_components(source, "Source mesh", source=True)
     _ensure(count == 1 and source.is_volume, "disconnected-mesh",
             "Choose one closed positive-volume solid without separate shells or existing cavities.")
     context["source"] = source
@@ -339,7 +340,7 @@ def _finish(candidate):
     rounded_source = trimesh.Trimesh((rounded_source_vertices - context["origin"]) / context["cell"],
                                     context["source"].faces, process=False)
     rounded_source.merge_vertices(digits_vertex=10)
-    rounded_source_count, _ = _surface_components(rounded_source, "Serialized source mesh")
+    rounded_source_count, _ = _surface_components(rounded_source, "Serialized source mesh", source=True)
     _ensure(rounded_source_count == 1 and rounded_source.is_volume, "serialization-precision",
             "STL rounding invalidated the captured source solid.")
     rounded_source._cache["triangles_tree"] = _SpatialTriangleIndex(rounded_source.triangles)
