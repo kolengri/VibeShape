@@ -2,7 +2,7 @@ import { SCALE_MAX_FACTOR, SCALE_MIN_FACTOR } from "@vibeshape/protocol"
 import type { Shape3D } from "replicad"
 import type { OpenCascadeInstance } from "replicad-opencascadejs"
 import { featureResultMetricsAreValid } from "./feature-result-validation"
-import { inspectOcctBody } from "./occt-body-validation"
+import { inspectOcctBody, type TransformValidations } from "./occt-body-validation"
 import { adoptOcctShape, castOcctShape } from "./occt-cast"
 
 export type ScaleCenter =
@@ -73,13 +73,14 @@ export function scaleOcctShape(
   occt: OpenCascadeInstance,
   source: Shape3D,
   parameters: ScaleGeometryParameters,
+  validations?: TransformValidations,
 ): Shape3D {
   const { factor } = parameters
   if (!Number.isFinite(factor) || factor < SCALE_MIN_FACTOR || factor > SCALE_MAX_FACTOR)
     throw new ScaleError(
       `Scale factor must be between ${SCALE_MIN_FACTOR} and ${SCALE_MAX_FACTOR}.`,
     )
-  if (!featureResultMetricsAreValid(inspectOcctBody(occt, source), 1))
+  if (!featureResultMetricsAreValid(inspectOcctBody(occt, source, validations), 1))
     throw new ScaleError("Scale requires one valid exact solid body. Repair the target body.")
   const owned: OwnedBinding[] = []
   const own = <T extends OwnedBinding>(value: T) => {
@@ -97,7 +98,7 @@ export function scaleOcctShape(
     const result = adoptOcctShape(builder.Shape(), castOcctShape)
     try {
       requireWithinWorkspace(occt, result)
-      if (!featureResultMetricsAreValid(inspectOcctBody(occt, result), 1))
+      if (!featureResultMetricsAreValid(inspectOcctBody(occt, result, validations), 1))
         throw new ScaleError(
           "Scale did not produce one valid solid. Adjust the factor or the center.",
         )

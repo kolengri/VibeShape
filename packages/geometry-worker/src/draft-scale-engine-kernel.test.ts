@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { featureEvaluationInputSchema } from "@vibeshape/protocol"
+import { getOC } from "replicad"
 import { vi } from "../../../tests/unit/support/bun-test"
 import { type FeatureEvaluationInput, ReplicadGeometryEngine } from "./engine"
 
@@ -185,6 +186,47 @@ describe("Draft engine evaluation", () => {
 })
 
 describe("Scale engine evaluation", () => {
+  it("reuses checks across copy transforms and refreshes the source after other features", async () => {
+    const dependency = { featureId: boxId, contentHash: boxHash, outputRole: "result" }
+    const scale = (factor: number) =>
+      evaluate(
+        featureInput({
+          id: featureId,
+          typeId: "scale",
+          contentHash: String(factor).repeat(64),
+          dependency,
+          parameters: { factor, center: { kind: "origin" } },
+        }),
+      )
+    const volumes = vi.spyOn(getOC().BRepGProp, "VolumeProperties_1")
+    try {
+      const source = await box()
+      volumes.mockClear()
+      for (const factor of [2, 3]) {
+        const result = await scale(factor)
+        expect(result.shape.volume).toBeCloseTo(source.shape.volume * factor ** 3, 6)
+      }
+      expect(volumes).toHaveBeenCalledTimes(2)
+
+      await evaluate(
+        featureInput({
+          id: patternId,
+          typeId: "pattern",
+          contentHash: patternHash,
+          dependency,
+          parameters: { kind: "linear", count: 2, axis: "X", spacing: 30 },
+        }),
+      )
+      volumes.mockClear()
+      await scale(4)
+      expect(volumes).toHaveBeenCalledTimes(2)
+    } finally {
+      volumes.mockRestore()
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+
   it("scales one named Pattern output about its bounding-box center", async () => {
     try {
       const source = await box()

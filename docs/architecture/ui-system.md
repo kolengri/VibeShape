@@ -79,8 +79,9 @@ History navigation requested during a manual feature save waits for that submiss
 without starting another save. Only the latest requested destination opens after the task closes;
 validation or persistence failure retains the current editor.
 Disposable feature-preview workers exist only while a preview-capable feature tool is active.
-Debounce invalidation clears the visible candidate without restarting the worker; leaving the tool
-releases it, and stale completion or rejection cannot update a newer preview.
+Draft changes invalidate exact readiness immediately. Eligible body transforms can display a
+provisional mesh from the current revision and named output while the exact rebuild is debounced.
+Leaving the tool releases the worker. Stale completion or rejection cannot update a newer preview.
 
 ## shadcn CLI routing in the monorepo
 

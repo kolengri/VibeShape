@@ -46,6 +46,23 @@ describe("createTopologyCandidates", () => {
     expect(JSON.stringify(candidates)).not.toContain("boundaryKeys")
   })
 
+  it("counts each neighbor once across seams and preserves equal classes on distinct faces", () => {
+    const candidates = createTopologyCandidates([
+      sample("face:0", "face", 100, [10, 10, 11], "CYLINDER"),
+      sample("face:1", "face", 101, [10, 11], "PLANE"),
+      sample("face:2", "face", 102, [10], "PLANE"),
+      sample("edge:0", "edge", 10, [], "LINE"),
+      sample("edge:1", "edge", 20, [], "LINE"),
+    ])
+    expect(candidates.map(({ signature }) => signature.adjacentGeometryClasses)).toEqual([
+      ["PLANE", "PLANE"],
+      ["CYLINDER", "PLANE"],
+      ["CYLINDER", "PLANE"],
+      ["CYLINDER", "PLANE", "PLANE"],
+      [],
+    ])
+  })
+
   it("adds semantic and lineage annotations from reviewed feature output rules", () => {
     const [candidate] = createTopologyCandidates([sample("face:0", "face", 100, [10], "PLANE")], {
       semanticRole: () => "extrude.cap.end",

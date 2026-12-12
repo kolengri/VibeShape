@@ -78,7 +78,7 @@ function PlacementPreview({
   const parsed = parsePlacementForm(values, variables, units, copy)
   useDebouncedFeaturePreview({
     onPreviewChange,
-    retainValidPreview: true,
+    immediate: true,
     preview: featureEditPreview(
       mode,
       values,

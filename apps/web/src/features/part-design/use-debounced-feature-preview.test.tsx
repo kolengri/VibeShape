@@ -7,16 +7,16 @@ import { useDebouncedFeaturePreview } from "./use-debounced-feature-preview"
 function PreviewHarness({
   onPreviewChange,
   value,
-  retainValidPreview = false,
+  immediate = false,
 }: {
   onPreviewChange: (preview: string | null) => void
   value: string | null
-  retainValidPreview?: boolean
+  immediate?: boolean
 }) {
   useDebouncedFeaturePreview({
     onPreviewChange,
     preview: value,
-    retainValidPreview,
+    immediate,
   })
   return null
 }
@@ -27,23 +27,16 @@ afterEach(() => {
 })
 
 describe("useDebouncedFeaturePreview", () => {
-  it("retains a valid Placement preview during debounce but clears invalid input and unmount", async () => {
+  it("publishes transform changes immediately and clears invalid input and unmount", async () => {
     vi.useFakeTimers()
     const onPreviewChange = vi.fn()
     const view = render(
-      <PreviewHarness onPreviewChange={onPreviewChange} value="first" retainValidPreview />,
-    )
-    await act(() => vi.advanceTimersByTimeAsync(180))
-    expect(onPreviewChange).toHaveBeenLastCalledWith("first")
-    view.rerender(
-      <PreviewHarness onPreviewChange={onPreviewChange} value="second" retainValidPreview />,
+      <PreviewHarness onPreviewChange={onPreviewChange} value="first" immediate />,
     )
     expect(onPreviewChange).toHaveBeenLastCalledWith("first")
-    await act(() => vi.advanceTimersByTimeAsync(180))
+    view.rerender(<PreviewHarness onPreviewChange={onPreviewChange} value="second" immediate />)
     expect(onPreviewChange).toHaveBeenLastCalledWith("second")
-    view.rerender(
-      <PreviewHarness onPreviewChange={onPreviewChange} value={null} retainValidPreview />,
-    )
+    view.rerender(<PreviewHarness onPreviewChange={onPreviewChange} value={null} immediate />)
     expect(onPreviewChange).toHaveBeenLastCalledWith(null)
     view.unmount()
     expect(onPreviewChange).toHaveBeenLastCalledWith(null)

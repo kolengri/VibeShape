@@ -179,6 +179,7 @@ import {
   type OwnedBodyCombination,
 } from "./occt-body-combination"
 import { type BodyFaceResolver, takeResolvedBodyFace } from "./occt-body-face"
+import { type TransformValidations, validateOcctShape } from "./occt-body-validation"
 import { ChamferV3Error, chamferOcctShapeV3, type ResolvedChamferTarget } from "./occt-chamfer-v3"
 import { createOcctCompound } from "./occt-compound"
 import { createOcctConnectMounts } from "./occt-connect-mounts"
@@ -891,14 +892,16 @@ function countSubshapes(
   return hashes.size
 }
 
-function measureShape(opencascade: OpenCascadeInstance, shape: Shape3D) {
-  const analyzer = new opencascade.BRepCheck_Analyzer(shape.wrapped, true, false)
-  const volumeProperties = new opencascade.GProp_GProps_1()
+function measureShape(
+  opencascade: OpenCascadeInstance,
+  shape: Shape3D,
+  validations?: TransformValidations,
+) {
+  const validation = validateOcctShape(opencascade, shape, validations)
   const surfaceProperties = new opencascade.GProp_GProps_1()
   const boundingBox = new opencascade.Bnd_Box_1()
 
   try {
-    opencascade.BRepGProp.VolumeProperties_1(shape.wrapped, volumeProperties, false, false, false)
     opencascade.BRepGProp.SurfaceProperties_1(shape.wrapped, surfaceProperties, false, false)
     // Report analytical extents with shape tolerance, independent of display mesh deflection.
     opencascade.BRepBndLib.AddOptimal(shape.wrapped, boundingBox, false, true)
@@ -912,8 +915,7 @@ function measureShape(opencascade: OpenCascadeInstance, shape: Shape3D) {
     Reflect.apply(boundingBox.Get, boundingBox, [xMin, yMin, zMin, xMax, yMax, zMax])
 
     return {
-      valid: analyzer.IsValid_2(),
-      volume: volumeProperties.Mass(),
+      ...validation,
       surfaceArea: surfaceProperties.Mass(),
       bounds: {
         min: [xMin.current, yMin.current, zMin.current] as [number, number, number],
@@ -924,8 +926,6 @@ function measureShape(opencascade: OpenCascadeInstance, shape: Shape3D) {
       solidCount: countSubshapes(opencascade, shape, "TopAbs_SOLID"),
     }
   } finally {
-    analyzer.delete()
-    volumeProperties.delete()
     surfaceProperties.delete()
     boundingBox.delete()
   }
@@ -3115,7 +3115,7 @@ function createEdgeTreatmentShape(
   target: Shape3D | undefined,
 ) {
   if (!target) throw new Error("Edge treatment target dependency shape is unavailable.")
-  if (measureShape(opencascade, target).solidCount !== 1) {
+  if (countSubshapes(opencascade, target, "TopAbs_SOLID") !== 1) {
     throw new Error("Edge treatment requires a single-solid target dependency.")
   }
   const size = feature.kind === "fillet" ? feature.parameters.radius : feature.parameters.distance
@@ -3182,7 +3182,7 @@ function createSelectedEdgeTreatmentShape(
   resolveReferences: GeometryTopologyResolver | undefined,
 ) {
   if (!target) throw new Error("Selected edge treatment target dependency shape is unavailable.")
-  if (measureShape(opencascade, target).solidCount !== 1) {
+  if (countSubshapes(opencascade, target, "TopAbs_SOLID") !== 1) {
     throw new Error("Edge treatment requires a single-solid target dependency.")
   }
   if (!resolveReferences) throw new Error("Selected-edge topology resolution is unavailable.")
@@ -3391,14 +3391,28 @@ function createThreadFeatureShape(
   return threadOcctShape(occt, target, parameters)
 }
 
+function isValidSingleSolid(
+  opencascade: OpenCascadeInstance,
+  source: Shape3D,
+  validations?: TransformValidations,
+) {
+  return featureResultMetricsAreValid(
+    {
+      ...validateOcctShape(opencascade, source, validations),
+      solidCount: countSubshapes(opencascade, source, "TopAbs_SOLID"),
+    },
+    1,
+  )
+}
+
 function createPlacementFeatureShape(
   opencascade: OpenCascadeInstance,
   parameters: PlacementFeatureContentParameters,
   source: Shape3D | undefined,
+  validations: TransformValidations,
 ) {
   if (!source) throw new Error("Placement target body is unavailable.")
-  const metrics = measureShape(opencascade, source)
-  if (!featureResultMetricsAreValid(metrics, 1))
+  if (!isValidSingleSolid(opencascade, source, validations))
     throw new Error("Placement requires one valid positive-volume solid.")
   return placeOcctShape(opencascade, source, parameters)
 }
@@ -3407,9 +3421,10 @@ function createScaleFeatureShape(
   opencascade: OpenCascadeInstance,
   feature: Extract<ParsedFeature, { kind: "scale" }>,
   source: Shape3D | undefined,
+  validations: TransformValidations,
 ) {
   if (!source) throw new ScaleError("The Scale target body is unavailable. Reselect the body.")
-  return scaleOcctShape(opencascade, source, feature.parameters)
+  return scaleOcctShape(opencascade, source, feature.parameters, validations)
 }
 
 function createMirrorFeatureShape(
@@ -3419,15 +3434,20 @@ function createMirrorFeatureShape(
     | MirrorFeatureContentParametersV2
     | MirrorFeatureContentParametersV3,
   source: Shape3D | undefined,
+  validations: TransformValidations,
 ) {
   if (!source) throw new Error("Mirror target body is unavailable.")
-  validateCombinationSources(opencascade, [source])
+  validateCombinationSources(opencascade, [source], validations)
   return mirrorOcctShape(opencascade, source, parameters)
 }
 
-function validateCombinationSources(opencascade: OpenCascadeInstance, sources: readonly Shape3D[]) {
+function validateCombinationSources(
+  opencascade: OpenCascadeInstance,
+  sources: readonly Shape3D[],
+  validations?: TransformValidations,
+) {
   for (const source of sources) {
-    if (!featureResultMetricsAreValid(measureShape(opencascade, source), 1))
+    if (!isValidSingleSolid(opencascade, source, validations))
       throw new Error("Each selected body must be a valid positive-volume single solid.")
   }
 }
@@ -4436,9 +4456,10 @@ function evaluateFeatureGeometry(
   opencascade: OpenCascadeInstance,
   shape: Shape3D,
   feature: ParsedFeature,
+  validations?: TransformValidations,
 ) {
   const startedAt = performance.now()
-  const metrics = measureShape(opencascade, shape)
+  const metrics = measureShape(opencascade, shape, validations)
   if (
     [
       "placement",
@@ -5060,6 +5081,7 @@ export type GeometryTopologyResolver = (
 ) => readonly string[]
 
 export class ReplicadGeometryEngine implements GeometryKernelEngine {
+  #transformValidations: TransformValidations = new WeakMap()
   readonly #ownedShapes = new OwnedShapeRegistry()
   readonly #topologySnapshots = new WeakMap<Shape3D, TopologyCaptureSnapshot>()
   readonly #modifierExtrusionShapes = new WeakSet<Shape3D>()
@@ -5163,6 +5185,9 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     }
 
     const feature = parsed.feature
+    // Boolean operations can change shared subshape tolerances without replacing the wrapper.
+    if (feature.kind !== "scale" && feature.kind !== "placement" && feature.kind !== "mirror")
+      this.#transformValidations = new WeakMap()
     if (isBodyBundleFeature(feature))
       return this.#evaluateBodyBundle(
         input,
@@ -5223,7 +5248,12 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           this.#createUncachedFeature(module, feature, dependencies, featureInput),
       )
       temporaryShape = evaluatedShape.temporaryShape
-      const evaluation = evaluateFeatureGeometry(opencascade, evaluatedShape.shape, feature)
+      const evaluation = evaluateFeatureGeometry(
+        opencascade,
+        evaluatedShape.shape,
+        feature,
+        this.#transformValidations,
+      )
       this.#topologySnapshots.set(evaluatedShape.shape, evaluation.topologySnapshot)
       if (modifierExtrusionHasHeuristicFaces(feature))
         this.#modifierExtrusionShapes.add(evaluatedShape.shape)
@@ -5365,7 +5395,12 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     if (feature.kind === "thicken")
       return this.#createThickenFeature(opencascade, feature.parameters, dependencies[0], input)
     if (feature.kind === "scale")
-      return createScaleFeatureShape(opencascade, feature, dependencies[0])
+      return createScaleFeatureShape(
+        opencascade,
+        feature,
+        dependencies[0],
+        this.#transformValidations,
+      )
     if (feature.kind === "revolve-extent")
       return this.#createRevolveExtent(opencascade, feature.parameters, dependencies, input)
     return this.#createUncachedStandardFeature(opencascade, feature, dependencies, input)
@@ -5401,9 +5436,19 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
         validateCombinationSources(opencascade, dependencies)
         return createOcctBodyUnion(opencascade, dependencies)
       case "placement":
-        return createPlacementFeatureShape(opencascade, feature.parameters, dependencies[0])
+        return createPlacementFeatureShape(
+          opencascade,
+          feature.parameters,
+          dependencies[0],
+          this.#transformValidations,
+        )
       case "mirror":
-        return createMirrorFeatureShape(opencascade, feature.parameters, dependencies[0])
+        return createMirrorFeatureShape(
+          opencascade,
+          feature.parameters,
+          dependencies[0],
+          this.#transformValidations,
+        )
       case "thread":
         return createThreadFeatureShape(opencascade, feature.parameters, dependencies[0])
       case "shell":
@@ -5733,7 +5778,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     const snapshot = target ? this.#topologySnapshots.get(target) : undefined
     if (!target || !snapshot || !dependency)
       throw fail(`Exact ${label} source topology is unavailable.`)
-    if (measureShape(occt, target).solidCount !== 1)
+    if (countSubshapes(occt, target, "TopAbs_SOLID") !== 1)
       throw fail(`${label} requires one exact solid body.`)
     /** Any resolver failure asks for reselection; resolver exceptions are not user advice. */
     const edgeKey = (
@@ -5924,11 +5969,17 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     )
   }
 
+  // Sectioning, export and inspection borrow native shapes outside copy-only transforms.
+  #borrowFeatureShapes() {
+    this.#transformValidations = new WeakMap()
+    return this.#featureShapes
+  }
+
   async sectionPlanarFace(input: PlanarFaceSectionInput): Promise<PlanarFaceSectionResult> {
     await this.initialize()
     const opencascade = this.#opencascade
     if (!opencascade) return sectionFailure("invalid-plane", "OpenCascade did not initialize.")
-    const shape = this.#featureShapes.get(
+    const shape = this.#borrowFeatureShapes().get(
       input.documentId,
       input.sourceFeatureId,
       input.sourceContentHash,
@@ -5985,7 +6036,12 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     const occt = this.#opencascade
     if (!occt) throw new Error("The active exact geometry session is unavailable.")
     const { documentId, featureId, contentHash, outputRole } = parsed.source
-    const source = this.#featureShapes.getOutput(documentId, featureId, contentHash, outputRole)
+    const source = this.#borrowFeatureShapes().getOutput(
+      documentId,
+      featureId,
+      contentHash,
+      outputRole,
+    )
     if (!source) throw new Error("The active exact print source is stale or unavailable.")
     return reconstructOcctPrintOptimization(occt, source, parsed)
   }
@@ -6006,8 +6062,9 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
   }
 
   #assemblySources(sources: readonly AssemblyNativeBody[]) {
+    const registry = this.#borrowFeatureShapes()
     return sources.map((source) => {
-      const shape = this.#featureShapes.getOutput(
+      const shape = registry.getOutput(
         source.documentId,
         source.featureId,
         source.contentHash,
@@ -6042,7 +6099,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
       return { file, bodyCount: result.meshes.length }
     }
 
-    const sourceShapes = this.#featureShapes.resolve(input.documentId, input.features)
+    const sourceShapes = this.#borrowFeatureShapes().resolve(input.documentId, input.features)
     if (!sourceShapes) {
       throw new Error("One or more exact feature bodies are unavailable for export.")
     }
@@ -6073,7 +6130,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     const opencascade = this.#opencascade
     if (!opencascade) throw new Error("OpenCascade did not initialize.")
     if (input.features.length === 0) throw new Error("No drawable feature bodies were provided.")
-    const sourceShapes = this.#featureShapes.resolve(input.documentId, input.features)
+    const sourceShapes = this.#borrowFeatureShapes().resolve(input.documentId, input.features)
     if (!sourceShapes) throw new Error("One or more exact feature bodies are unavailable.")
     const compound = sourceShapes.length > 1 ? createOcctCompound(opencascade, sourceShapes) : null
     const shape = compound ?? sourceShapes[0]
@@ -6096,7 +6153,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     if (!opencascade) throw new Error("OpenCascade did not initialize.")
     if (input.features.length === 0) throw new Error("No exportable feature bodies were provided.")
     validateTextureExportBodies(input)
-    const sourceShapes = this.#featureShapes.resolve(input.documentId, input.features)
+    const sourceShapes = this.#borrowFeatureShapes().resolve(input.documentId, input.features)
     if (!sourceShapes)
       throw new Error("One or more exact feature bodies are unavailable for export.")
     const budget = createTextureExportBudget(input)

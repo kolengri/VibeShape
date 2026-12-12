@@ -63,7 +63,14 @@ The evaluator returns:
 - typed diagnostics;
 - content hash.
 
-A feature never mutates its committed input shape. If the OCCT API uses mutable objects, the adapter establishes explicit copy and ownership boundaries.
+Scale, Placement, and Mirror transform copies and preserve the source geometry. The worker
+reuses validity and volume across consecutive calls to these operations. Other features and
+native consumers such as sectioning invalidate this evidence before accessing the registry
+because OCCT may change shared subshape tolerances in place. Standalone inspections always
+measure fresh values. The adapter owns copy and lifetime boundaries for mutable OCCT objects.
+
+Solid occurrences and unique subshape counts remain separate checks. Edge-to-face adjacency
+is indexed within each topology snapshot and never reused as persistent identity.
 
 ### Named body outputs
 

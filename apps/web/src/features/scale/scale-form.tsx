@@ -49,7 +49,11 @@ function ScalePreview(props: {
   feature: FeatureRecord | null
   onPreviewChange: (feature: FeatureRecord | null) => void
 }) {
-  useDebouncedFeaturePreview({ onPreviewChange: props.onPreviewChange, preview: props.feature })
+  useDebouncedFeaturePreview({
+    immediate: true,
+    onPreviewChange: props.onPreviewChange,
+    preview: props.feature,
+  })
   return null
 }
 

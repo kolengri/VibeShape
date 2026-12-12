@@ -485,6 +485,12 @@ test("keeps symmetric History spacing and fades only the edges with hidden opera
         ),
       ).toBe(true)
     }
+    const details = history.getByRole("button", { name: "Details", exact: true })
+    await details.hover()
+    await page.mouse.wheel(0, 10)
+    await expect(track).toHaveAttribute("data-more-left", "")
+    await page.mouse.wheel(0, -120)
+    await expect(track).not.toHaveAttribute("data-more-left")
     await track.hover()
     await page.mouse.wheel(0, 10)
     await expect(track).toHaveAttribute("data-more-left", "")

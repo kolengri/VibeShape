@@ -369,6 +369,10 @@ function isMirrorFeature(feature: FeatureRecord) {
   )
 }
 
+export function isBodyTransformFeature(feature: FeatureRecord) {
+  return isPlacementFeature(feature) || isMirrorFeature(feature) || isScaleFeature(feature)
+}
+
 function isUnionFeature(feature: FeatureRecord) {
   return (
     hasFeatureType(feature, unionFeatureType.type) ||

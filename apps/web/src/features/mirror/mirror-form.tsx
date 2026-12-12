@@ -71,6 +71,7 @@ function MirrorPreview({
 }) {
   const parsed = parseMirrorForm(values, variables, units, copy)
   useDebouncedFeaturePreview({
+    immediate: true,
     onPreviewChange,
     preview:
       parsed.ok && referencePlane !== null

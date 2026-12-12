@@ -412,35 +412,43 @@ function vertexSamples(edgeSamples: readonly ReturnType<typeof readEdgeSample>[]
   return [...positions.values()].map(readVertexSample)
 }
 
-function adjacentClasses(sample: TopologySample, samples: TopologySample[]) {
-  if (sample.kind === "face") {
-    const boundaries = new Set(sample.boundaryKeys)
-    return samples
-      .filter(
-        (candidate) =>
-          candidate.kind === "face" &&
-          candidate.candidateId !== sample.candidateId &&
-          candidate.boundaryKeys.some((key) => boundaries.has(key)),
-      )
-      .map((candidate) => candidate.signature.geometryClass)
-      .sort()
+function indexBoundaryFaces(samples: TopologySample[]) {
+  const faces = new Map<number, TopologySample[]>()
+  for (const sample of samples) {
+    if (sample.kind !== "face") continue
+    for (const key of new Set(sample.boundaryKeys)) {
+      const owners = faces.get(key)
+      if (owners) owners.push(sample)
+      else faces.set(key, [sample])
+    }
   }
-  if (sample.ownKey === undefined) return []
-  const ownKey = sample.ownKey
-  return samples
-    .filter((candidate) => candidate.kind === "face" && candidate.boundaryKeys.includes(ownKey))
-    .map((candidate) => candidate.signature.geometryClass)
-    .sort()
+  return faces
+}
+
+function adjacentClasses(sample: TopologySample, faces: Map<number, TopologySample[]>) {
+  if (sample.kind !== "face") {
+    const owners = sample.ownKey === undefined ? [] : (faces.get(sample.ownKey) ?? [])
+    return owners.map((face) => face.signature.geometryClass).sort()
+  }
+  // Two faces can share multiple edges. Preserve distinct faces of the same class.
+  const neighbors = new Set<TopologySample>()
+  for (const key of sample.boundaryKeys) {
+    for (const face of faces.get(key) ?? []) {
+      if (face.candidateId !== sample.candidateId) neighbors.add(face)
+    }
+  }
+  return Array.from(neighbors, (face) => face.signature.geometryClass).sort()
 }
 
 export function createTopologyCandidates(
   samples: TopologySample[],
   annotations: TopologyCandidateAnnotations = {},
 ): TopologyCandidate[] {
+  const faces = indexBoundaryFaces(samples)
   return samples.map((sample) => {
     const signature: TopologySignature = {
       ...sample.signature,
-      adjacentGeometryClasses: adjacentClasses(sample, samples),
+      adjacentGeometryClasses: adjacentClasses(sample, faces),
     }
     const context: TopologyCandidateContext = {
       candidateId: sample.candidateId,
