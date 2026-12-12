@@ -111,8 +111,8 @@
   z-index: 20;
 }
 
-/* The rail is exactly one control tall, so an outer focus ring would be clipped. */
-[data-sketch-track] button:focus-visible {
+/* Firefox can omit :focus-visible after roving focus. Keep the ring inside the one-row rail. */
+[data-sketch-track] button:focus {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
