@@ -1,13 +1,90 @@
 # Local CAD and MCP development plan
 
-Audit date: **2026-09-04**. Status: **execution approved; delivery in progress**.
+**2026-12-12 review.** Core part editing and browser-owned automation are implemented.
+The [roadmap](../roadmap.md) tracks the outstanding release work. Use the stage table for
+scope, the reference models for acceptance, and the [dated records](#delivery-records)
+for the original test runs. A stage can have working code while its release tests remain open.
 
-This plan describes the current working tree, including the uncommitted modeling and workflow
-changes. It sets the next delivery priorities; it does not approve a new architecture or certify a
-release. The broader [roadmap](../roadmap.md) remains background context. Accepted ADRs remain
-authoritative; [ADR-0013](../adr/0013-microkernel-modules-and-mcp-automation.md) is still proposed.
+## Delivery sequence
 
-## Gap review: 2026-09-13
+| Stage | Current evidence | Acceptance to preserve or finish |
+| --- | --- | --- |
+| M0 · Editor baseline | The [original baseline](#m0-workflow-baseline-delivery-2026-09-07) recorded 93 browser cases. | Preserve selection, preselection, preview, Apply, Cancel, failed input, edit, reload and compact layouts. Use the [current baseline command](../testing-strategy.md#cad-workflow-baseline-gate) when changing those paths. |
+| M1 · Saved changes | [Document Undo/Redo](../../tests/e2e/document-undo.spec.ts) and [reviewed MCP navigation](../../tests/e2e/local-mcp-history.spec.ts) exercise persisted changes. [ADR-0125](../adr/0125-durable-saved-change-navigation.md) supersedes session-only navigation. | One transaction per successful draft, atomic restore, redo truncation after a new edit, separate sketch history and no change on failed persistence. Respect older project and import baselines. |
+| M2 · Selection and repair | [Sibling selection](../../tests/e2e/body-selection.spec.ts), [body inspection](../../tests/e2e/local-mcp-body-topology.spec.ts), [edge treatments](../../tests/e2e/selected-edge-treatment.spec.ts) and [Shell repair](../../tests/e2e/local-mcp-draft-shell.spec.ts) cover named outputs. | Retain authored roles through edits and reopen. A missing or ambiguous target must stop the operation until repaired. Test coincident siblings and stale references for each consumer. |
+| M3 · Exact automation | [Real draft geometry](../../tests/e2e/automation-draft-geometry.spec.ts), [commit cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) and [ordinary persistence](../adr/0042-exact-automation-draft-application-path.md) share browser authority. | Ensure failed, cancelled, expired or stale work cannot publish. Revalidate the expected revision, actor, lease and allowed action at commit. |
+| M4 · Paired MCP | [Real stdio journey](../../tests/e2e/local-mcp.spec.ts), [solved profiles](../../tests/e2e/local-mcp-sketch-solution.spec.ts), [reload and revocation](../../tests/e2e/local-mcp-reload.spec.ts) and [binary exports](../../tests/e2e/local-mcp-binary-export.spec.ts) cover the first useful loop. | Match the advertised schemas to actual permissions, inspection, approval and failure paths. A working stdio loop does not establish parity across all tools and transports. |
+| M5 · Everyday parts | [Hole](../../tests/e2e/hole.spec.ts), [pattern outputs](../adr/0063-pattern-fan-out-and-captured-count-growth.md), [exact-body operations](../../tests/e2e/local-mcp-exact-bodies.spec.ts), [Revolve extents](../adr/0157-revolve-end-conditions-and-per-profile-outputs.md), [Scale](../adr/0152-draft-and-uniform-scale-features.md) and [expanded CAD](expanded-cad-delivery-plan.md) have bounded implementations. | For each advertised workflow validate creation, parameter edits, variables, dependencies, preview, Undo, persistence, export and named automation where supported. Verify memory limits on large patterns. |
+| M6 · Local release | [Native backup](../../tests/e2e/project-backup.spec.ts), [portable reopen](../../tests/e2e/project-file.spec.ts) and [desktop release automation](../desktop-release.md) cover individual steps. **Open.** | Complete [installed recovery](../roadmap.md#installed-recovery) and [production measurements](../roadmap.md#production-measurements). Record packaging, kernel, license and source evidence for the candidate. |
+
+## What complete MCP means for the first release
+
+The target is parity with **supported product capabilities**. Publish a versioned capability
+matrix with limits and stable IDs. Check each declared action against a real client.
+Transport must delegate to ordinary registered queries and command/draft handling.
+
+| Surface | Required behavior |
+| --- | --- |
+| Discover | List available operations, schema versions, units, limits, and current session permissions |
+| Inspect | Read document revision, variables, sketches/profiles, feature history, selectable bodies/topology, measurements, and structured failures through bounded queries |
+| Model | Create and modify supported sketches, constraints, variables, and features; resolve references from stable query results |
+| Draft | Create, apply commands, run exact preview, inspect failure, correct, cancel/discard, and atomically commit against an expected revision |
+| History | Use the same undo boundary as UI work. Require manual review for saved-change navigation and destructive actions |
+| Export | Produce revision-specific STEP/STL/3MF through the ordinary export path with explicit output handling |
+| Observe | Report execution identity, progress, terminal status, and cancellation; reject late results after cancellation or a newer revision |
+
+The implemented first transport is a Bun stdio bridge serving the static application at a stable
+loopback origin, with an explicitly paired browser session retaining document authority.
+[ADR-0043](../adr/0043-local-stdio-mcp-browser-session.md) accepts this reduced subset of ADR-0013;
+the broader module/extension proposal remains open. A closed
+browser produces a clear unavailable-session result. Headless geometry is a separate later
+architecture decision. Do not expose arbitrary script execution, raw kernel handles, or direct
+IndexedDB mutation as modeling tools.
+
+Consult the [operator guide](../agent-skills.md), [local quickstart](../mcp-quickstart.md)
+and [transport contracts](../architecture/automation-and-mcp.md) alongside live discovery.
+Only eligible CAD drafts may use a browser-granted [auto-apply policy](../adr/0052-session-cad-auto-apply.md).
+Manual review continues to govern operations outside the grant.
+
+## Acceptance models
+
+1. **Mounting bracket.** Build a variable-driven sketch, Extrude, Remove, and selected-edge treatments.
+   Change an upstream dimension, inspect volume/bounds, undo/redo, reopen, and export. Include the
+   dedicated Hole and Pattern variants.
+2. **Turned bushing.** Use a constrained profile, Revolve, bore/cut, and Chamfer. Verify axis selection,
+   regeneration after dimension changes, and export geometry.
+3. **Multiple bodies.** Create two independent bodies, target only the intended one, preserve the
+   other through edits and reload, and export the intended set.
+4. **Automation recovery.** Create a bracket draft, reject invalid geometry, retain the last good
+   model, correct and commit once, reject a stale revision, and cancel without late application.
+5. **Release recovery.** Reopen an existing project after an application upgrade and worker crash.
+   Restore an exported native backup into a fresh project without changing the original.
+6. **Shell and STEP.** Select face openings, change wall thickness and repair a missing opening.
+   Import a STEP part, retain exact source ownership through reopen and export the selected body.
+
+Tests must check geometry invariants and durable state as well as visible buttons. Use the
+appropriate browser matrix for interaction changes and independent format interoperability for
+export changes. A successful screenshot, build, or isolated retry is not sufficient alone.
+
+### Evidence for the next qualification run
+
+| Model | Start with | What still needs end-to-end evidence on the candidate |
+| --- | --- | --- |
+| Bracket | [Editable mounting plate](../../tests/e2e/local-mcp-printing-journey.spec.ts), [selected treatments](../../tests/e2e/selected-edge-treatment.spec.ts) | Run all bracket variants through the same dimension changes and independently check the final exports. |
+| Bushing | [Revolve](../../tests/e2e/revolve.spec.ts), [Chamfer](../../tests/e2e/directional-chamfer.spec.ts) | Confirm axis, bore diameter, wall and volume after regeneration and file exchange. |
+| Multiple bodies | [Sibling combination](../../tests/e2e/body-combination-sibling-ui.spec.ts), [pattern export](../../tests/e2e/body-pattern-ui.spec.ts) | Compare untouched siblings and exported membership across each upstream edit. |
+| Automation recovery | [Correction and commit](../../tests/e2e/local-mcp.spec.ts), [cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) | Record revisions around rejection, correction, one approved commit, stale retry and cancellation. |
+| Release recovery | [History recovery](../../tests/e2e/document-history-recovery.spec.ts), [fresh Open](../../tests/e2e/project-file.spec.ts) | Combine upgrade, worker crash, offline reopen and independent restore on the installed build. |
+| Shell and STEP | [Draft openings](../../tests/e2e/local-mcp-draft-shell.spec.ts), [import and export](../../tests/e2e/exact-source-import-ui.spec.ts) | Compare wall thickness, ownership and selected solid geometry in an independent reader. |
+
+## Delivery records
+
+The entries below preserve dated observations and commands. Tool counts, protocol versions,
+gaps and suggested next steps apply to their original runs. Use the stage table above for
+current priorities. In particular, the September audit predates solid patterns, body-bound
+consumers, captured STEP sources and solved-profile inspection.
+
+### Gap review: 2026-09-13
 
 This review checks the current working tree rather than assuming that domain or worker support is
 already reachable from the product. Prior dated evidence below remains historical.
@@ -26,7 +103,7 @@ This also corrects an audit omission: body-aware measurement and rendering did n
 make the existing Hole v2 authorable. The local MCP surface currently contains 33 tools; accepting
 a body selector in existing Hole tools does not increase that count.
 
-## Hole body-target delivery: 2026-09-13
+### Hole body-target delivery: 2026-09-13
 
 Item 1 of the gap review is implemented. The form recognizes both Hole versions, creates named
 body targets as v2, preserves legacy v1 edits, and requires an explicit replacement for a missing
@@ -54,7 +131,7 @@ Validation passed:
 The next implementation from this delivery was item 2; its inspection increment is recorded below.
 Persistent body-bound authoring/repair, MCP parity, and local-release gaps remain open.
 
-## Body topology inspection: 2026-09-13
+### Body topology inspection: 2026-09-13
 
 The first part of item 2 is implemented under [ADR-0051](../adr/0051-body-bound-topology-inspection.md).
 The new committed `model_body_topology` MCP tool reads exact named-body edges or faces through a
@@ -87,7 +164,7 @@ consumers, including canonical body/reference input identity, persistence/replay
 and explicit repair. Sketch support requires its own versioned adoption. These are prerequisites to
 claiming Stage 2 complete; linear/circular pattern authoring remains subsequent work.
 
-## Delivery update: 2026-09-05
+### Delivery update: 2026-09-05
 
 Committed Undo/Redo now covers saved transactions through the versioned application/persistence
 path, with revision-safe navigation, dependent-feature restoration, replayable native export/copy,
@@ -107,7 +184,7 @@ requires a valid stored head snapshot even if journal replay can reconstruct tha
 recovery-to-backup without requiring an unrelated new edit in M6. Installed-build update,
 performance, and the larger workflow matrix remain release gates.
 
-## Selected-edge delivery: 2026-09-05
+### Selected-edge delivery: 2026-09-05
 
 The selected-edge portion of M2 now uses Fillet/Chamfer schema version 2, stable edge references,
 graphical and keyboard selection, exact preview, and explicit repair when a target or topology
@@ -131,7 +208,7 @@ This does not close M2: measurement queries/panel and constituent-body identity 
 M3/M4 still require the exact browser automation adapter, bounded inspection, pairing policy, and a
 real MCP client round trip. The broader M0 baseline and M6 local-release gates remain open.
 
-## Measurement delivery: 2026-09-07
+### Measurement delivery: 2026-09-07
 
 The measurement portion of M2 now has a product task and the shared registered query
 `org.vibeshape.model.measurements`. It reports exact committed volume, surface area, bounding dimensions,
@@ -156,7 +233,7 @@ revision-safe persistence/undo path. Then M4 must prove a real paired local MCP 
 correcting, committing, and exporting a part. Constituent-body identity, the broader M0 workflow matrix,
 M5 CAD operations, and M6 installation, recovery-to-backup, and performance gates remain open.
 
-## Exact automation prerequisites: 2026-09-07
+### Exact automation prerequisites: 2026-09-07
 
 The host now requires a geometry port and returns preview schema version 2: semantic summary,
 bounded exact measurements, and whole-draft validity. Commit recalculates and rejects failed or
@@ -182,7 +259,7 @@ transaction plus native reopen. Connect session cancellation/close and host-owne
 M4 transport exposure. [ADR-0042](../adr/0042-exact-automation-draft-application-path.md) remains proposed
 until these application gates pass.
 
-## Browser automation persistence: 2026-09-07
+### Browser automation persistence: 2026-09-07
 
 The trusted browser adapter now binds a host to the open project and commits its retained original
 commands through `PersistentDocumentSession.commitDraft`. Redispatch must produce the exact expected
@@ -216,7 +293,7 @@ The next M3 slice must demonstrate:
 M0's broader CAD matrix, constituent-body identity, M5 CAD expansion, and M6 installation,
 recovery-to-backup, and performance gates remain open.
 
-## Browser review delivery: 2026-09-07
+### Browser review delivery: 2026-09-07
 
 The host now requires an explicit trusted review port after exact geometry validation. The browser
 presents proposed changes, common authored dimensions, bounded measurements, and client identity in
@@ -240,7 +317,7 @@ matrix, full typechecks, Biome, Fallow, and the production build. The browser ma
 review buttons before ordinary commits and covers closing the session just after Apply. Detailed
 commands, initial fixture correction, and remaining gates are recorded in ADR-0042.
 
-## Local MCP vertical slice: 2026-09-07
+### Local MCP vertical slice: 2026-09-07
 
 The first M4 slice now connects an actual stdio MCP client to the production editor served from a
 stable loopback origin. Explicit browser pairing opens one document; nine named tools support model
@@ -267,7 +344,7 @@ transitive advisories; compatible overrides now resolve 6.16.0 and 3.1.6. The re
 audit reports no known vulnerabilities. Fallow identifies those overrides as unused because its
 check expects pnpm metadata; the Bun lockfile confirms both resolved transitive dependencies.
 
-## CAD authoring and inspection expansion: 2026-09-07
+### CAD authoring and inspection expansion: 2026-09-07
 
 The local MCP adapter now exposes seventeen tools. Six additions create and update sketches,
 Extrude, and Revolve through existing registered handlers; two additions read bounded model-tree
@@ -286,7 +363,7 @@ The next exposed workflows are Chamfer, selected-edge repair, variables, and rem
 primitive/boolean/reference commands. More detailed topology/profile and draft inspection,
 large-record paging, durable tool provenance, M5 part features, and M6 release work remain open.
 
-## Variable and Chamfer expansion: 2026-09-07
+### Variable and Chamfer expansion: 2026-09-07
 
 The local MCP adapter now exposes twenty-five tools. Five additions create, edit, rename, remove,
 and atomically replace variables; one reads bounded committed definitions and evaluated values at
@@ -304,7 +381,7 @@ draft inspection, durable tool provenance, constituent-body identity, broader CA
 release gates remain open. This delivery does not complete the approved development plan.
 
 
-## Selected-edge MCP expansion: 2026-09-07
+### Selected-edge MCP expansion: 2026-09-07
 
 The local adapter now has twenty-six tools. `model_edges` reads a bounded edge page at the exact
 committed revision and rebuild, while existing Fillet/Chamfer commands accept selected references.
@@ -323,7 +400,7 @@ removes that restriction for draft edges; remaining primitive/boolean/reference 
 constituent-body identity, tool provenance, M5 part features and M6 release gates remain open.
 
 
-## Draft inspection expansion: 2026-09-07
+### Draft inspection expansion: 2026-09-07
 
 The local adapter exposes thirty tools. `draft_tree`, `draft_entity`, `draft_variables` and
 `draft_edges` inspect owned unsaved intent at an exact draft revision. A client can create source
@@ -348,7 +425,7 @@ Next, close the remaining M0 sketch/Extrude/Revolve/face-selection/compact-layou
 expanding everyday CAD coverage. Profile/face inspection, remaining named CAD commands, constituent
 bodies, tool provenance and local release gates remain open; this delivery does not complete the plan.
 
-## M0 workflow baseline delivery: 2026-09-07
+### M0 workflow baseline delivery: 2026-09-07
 
 The baseline investigation reproduced and repaired three runtime boundaries:
 
@@ -396,7 +473,7 @@ foundation is registered. Graphical/keyboard authoring, editing, named MCP tools
 undo/native/export workflow gates remain open. The remaining inspection/command parity and local
 release gates also remain open. This delivery does not complete the overall CAD/MCP plan.
 
-## Hole foundation update: 2026-09-07
+### Hole foundation update: 2026-09-07
 
 The first M5 increment registers stable sketch-point Hole intent, variable-aware diameter/depth,
 target/support dependency rules, solved-center preparation, UUID-independent content identity,
@@ -422,7 +499,7 @@ add named `create_hole` / `update_hole` tools over ordinary drafts and prove ske
 commit/undo, native reopen, and export. These gates are required before moving the product Hole
 capability to delivered or proceeding to solid patterns.
 
-## Hole delivery update: 2026-09-07
+### Hole delivery update: 2026-09-07
 
 The Hole UI and named MCP tools now use the production feature, preview, persistence, and export
 paths. Graphical/keyboard point selection, edit and explicit missing-point repair, support-reference
@@ -449,7 +526,7 @@ identity, and drive constituent-level consumption. Never derive it from OCCT sol
 The remaining inspection parity and M6 recovery/install/offline/performance gates remain in the
 approved scope.
 
-## Constituent-body foundation: 2026-09-07
+### Constituent-body foundation: 2026-09-07
 
 [ADR-0049](../adr/0049-constituent-body-identity-and-solid-patterns.md) defines the staged body and
 pattern contract. Geometry protocol 14 and canonical identity version 1 now bind a named body role
@@ -498,172 +575,12 @@ lint, Fallow, and the production build. A 30-case three-browser workflow run and
 startup-race fixes, fixture corrections, visual evidence, and remaining gates are recorded in
 [ADR-0049](../adr/0049-constituent-body-identity-and-solid-patterns.md).
 
-## Recommendation
-
 The 2026-09-08 body measurement increment passes 1,938 unit tests in 240 files and all 24 cases in
 one uninterrupted Chromium/Firefox/WebKit run of measurement, paired MCP, native body ownership,
 selection, and export workflows. Full types, formatting/lint, Fallow, and the production build pass
 with the focused final corrections described in [ADR-0050](../adr/0050-constituent-body-measurements.md).
 Per-copy topology and explicit repair remain the next Stage 2 work before independent patterns.
 
-Deliver a dependable parametric part editor, then expose its supported workflows through MCP.
-Prioritize committed undo/redo, stable geometry selection, selected-edge treatments, and exact
-automation feedback. Build the first MCP vertical slice before attempting complete CAD parity.
-Assemblies, drawings, collaboration, and a public extension SDK are separate later milestones.
-
-The user's selected capability priority remains CAD expansion. Selected-edge Fillet and Chamfer
-and the measurement panel are now delivered. Revolve already exists and needs continued workflow
-coverage. Preserve the implemented shared automation application path and continue M5's ordered
-CAD expansion through constituent topology/repair, then independent linear and circular patterns.
-
-## Evidence and limitations
-
-The original audit was based on source and existing evidence. Subsequent focused delivery runs are
-recorded above; they do not constitute a complete browser, performance, or release certification.
-Earlier focused browser checks covered the finished-sketch and compact-panel fixes. The earlier
-full extrusion run passed 14 of 15 cases; its face-picking failure passed in isolation. That retry
-does not establish uninterrupted suite stability. Previously fixed test labels and helpers are not
-counted as unresolved product defects.
-
-| Area | Current evidence | Remaining bottleneck |
-| --- | --- | --- |
-| Modeling | Registered Box, Cylinder, Boolean/Subtract, Extrude, Revolve, Datum Plane, Fillet, Chamfer, and sketch-point Hole; sketch-driven New/Add/Remove/Intersect workflows | No production solid pattern, mirror, shell, sweep, or loft |
-| Edge treatments | Exact all-edge and selected-edge preview, edit, persistence, native reopen, and explicit repair | Broader topology and constituent-body selection remain incomplete |
-| Undo | Sketch draft navigation and durable committed transaction Undo/Redo, including atomic automation drafts and reviewed MCP range restore | Browser-local navigation now survives reopen without a fixed step cap; legacy/import baselines and browser quota remain explicit boundaries. See [ADR-0125](../adr/0125-durable-saved-change-navigation.md). |
-| Selection | Stable references and conservative resolution for supported geometry; exact constituent roles in viewport/tree selection and dependent body selectors | Per-copy topology and explicit constituent reference repair remain incomplete |
-| Automation | Validated commands, owner-bound drafts, exact disposable geometry, trusted browser persistence integration, and local stdio pairing with thirty-three tools | Full CAD command/resource coverage and release conformance remain open |
-| Inspection | Revision-bound exact feature/body measurements, shared bounded queries, and an editor measurement panel; exact body measurements exposed through local MCP | Broader model/topology/diagnostic inspection remains incomplete |
-| Local storage | Transactional semantic commits, recovery, project library, and native backup/import exist | Draft recovery policy, backup reminders, restore UX, ownership communication, and installed-build update validation remain |
-| Import and printing | STEP/STL/3MF export and slicer handoff exist; STEP import is exercised below the product workflow | Product STEP import is absent; `print-analysis` is a scaffold, not a printability report |
-| Verification | PR CI runs formatting, lint, types, unit tests, dependency audit, Fallow, and production build | Full browser workflow and installed-build release gates remain open |
-
-Primary source anchors:
-
-- [Feature registry](../../packages/domain/src/modules.ts),
-  [all-edge treatment decision](../adr/0038-all-edge-fillet-and-chamfer.md), and
-  [topology contracts](../../packages/domain/src/topology.ts).
-- [Editor action wiring](../../apps/web/src/app.tsx),
-  [automation host](../../packages/automation-host/src/host.ts), and
-  [automation queries](../../packages/automation-api/src/queries.ts).
-- [Geometry engine](../../packages/geometry-worker/src/engine.ts),
-  [print-analysis scaffold](../../packages/print-analysis/src/index.ts), and
-  [PR workflow](../../.github/workflows/ci.yml).
-- [Storage architecture](../architecture/local-first-storage.md) and
-  [automation architecture](../architecture/automation-and-mcp.md).
-
-The large viewport/task files and recorded build sizes are maintenance and performance risks,
-not proof of runtime failure. The previous build reported approximately 2.26 MB of minified
-JavaScript and 10.9 MB of WASM. Measure cold start, memory, and rebuild latency on the ordinary
-production build before setting optimization priorities. Controlled OCCT spike timings do not
-certify that build: the controlled package currently requires a separate Vite mode.
-
-## Delivery sequence
-
-Effort is intentionally not expressed as calendar dates. Each stage ends in observable behavior
-and regression evidence. Start with M0 and M1; investigate M2 references and M3 query contracts in
-parallel where ownership is disjoint. M4 does not depend on completing M5.
-
-| Stage | Priority and dependencies | Scope and owner | Exit criteria |
-| --- | --- | --- | --- |
-| M0: dependable workflow baseline | Completed 2026-09-07 | Web command eligibility, task lifecycle, browser fixtures, release checks | One uninterrupted target-browser run covers sketch creation/finish, Extrude/Revolve with and without preselection, preview, Apply/Cancel, invalid input, edit, reload, and compact layouts. Capture face-picking failure evidence and resolve its cause. Add a production build gate and either a short browser CI gate or explicit required local browser evidence. Keep native interoperability spikes local. |
-| M1: committed undo/redo | P0; M0 baseline | Domain transaction/history semantics, application actions, persistence | Create/edit/delete and variable changes each have the intended undo boundary. A multi-command automation commit is one undo step. Redo truncates after a new edit. Rebuild and persistence remain atomic; tests cover dependent features, failure, reload, and project switching. Define and document whether undo stacks survive restart. |
-| M2: geometry selection and useful CAD editing | P1; M0, shared transaction contract from M1 | Domain topology/body contracts, worker resolution, existing web selection and part-design owners | Select specific edges for Fillet/Chamfer, preview only that selection, save/reopen it, and change upstream dimensions. Missing or ambiguous references are visible and repairable without silent retargeting. Add a minimal durable body identity only where constituent-body targeting requires it; migrate existing files and retain all-edge feature behavior. Add a measurement panel backed by the same bounded queries used by automation. |
-| M3: exact automation application path | P1; M1; use existing stable selectors first | Existing automation API/host plus browser application adapter and geometry coordinator | A validated draft rebuilds with the real worker, returns exact measurements and structured diagnostics, and commits through the active document's ordinary persistence/revision path. The trusted browser adapter now binds the host to the open persistent session and requires host-owned review before writing. Preserve the current history authority. Invalid, stale, cancelled, or expired work cannot overwrite a newer model. |
-| M4: first useful local MCP | P1; M3 and explicit ADR-0013 decision | Thin local transport plus existing browser host | A real MCP client discovers supported tools, reads a model, creates a draft, previews it, corrects a geometry error, commits, observes the viewport update, and exports a part. Pairing, revocation, disconnected-browser behavior, request limits, and permitted actions are covered. One launch path serves the app at a stable loopback origin and connects the client. |
-| M5: everyday part coverage | P2; M1/M2; ship individual slices | Existing domain feature registry, worker evaluation, cohesive web feature modules | Parameterized holes, linear/circular solid patterns, mirror/transform, and richer extrusion extents each ship with edit, preview, variables, dependencies, undo, persistence, export, and MCP exposure. Add shell, then sweep/loft after reference and profile contracts support them. Product STEP import follows a durable imported-asset/body ownership decision. |
-| M6: reliable local release | P1 before a release claim; can begin alongside M2-M4 | Application lifecycle, storage, build/distribution, performance | Install/start/reopen works without development tooling assumptions. Test two-build upgrades, offline reopen, worker crash recovery, lease loss/takeover, backup/restore, and unavailable OPFS. Measure ordinary-build startup, preview/rebuild latency, and memory on named devices and fixtures. Promote the controlled OCCT artifact only through its remaining review and release gates. |
-
-M2 should not grow into an assembly system. Begin with explicit identities and selectors required
-by current part operations. Split oversized web components along task lifecycle, selection,
-sketch interaction, and presentation ownership as those workflows change; avoid a repository-wide
-rewrite or a package for every toolbar button.
-
-Committed edits already use durable transactions. M6's recovery work concerns interrupted
-drafts, ownership, backups outside browser-origin storage, and application updates; it must not
-be presented as fixing an absence of document saving.
-
-## What complete MCP means for the first release
-
-Coverage means parity with **supported product capabilities**, not a promise that unimplemented
-CAD operations can be invoked. Publish a versioned capability matrix with limits and stable IDs.
-Transport must delegate to ordinary registered queries and command/draft handling.
-
-| Surface | Required behavior |
-| --- | --- |
-| Discover | List available operations, schema versions, units, limits, and current session permissions |
-| Inspect | Read document revision, variables, sketches/profiles, feature history, selectable bodies/topology, measurements, and structured failures through bounded queries |
-| Model | Create and modify supported sketches, constraints, variables, and features; resolve references from query results rather than transient OCCT indices |
-| Draft | Create, apply commands, run exact preview, inspect failure, correct, cancel/discard, and atomically commit against an expected revision |
-| History | Use the same undo boundary as UI work; apply the decided session policy to undo/redo and destructive actions |
-| Export | Produce revision-specific STEP/STL/3MF through the ordinary export path with explicit output handling |
-| Observe | Report execution identity, progress, terminal status, and cancellation; reject late results after cancellation or a newer revision |
-
-The implemented first transport is a Bun stdio bridge serving the static application at a stable
-loopback origin, with an explicitly paired browser session retaining document authority.
-[ADR-0043](../adr/0043-local-stdio-mcp-browser-session.md) accepts this reduced subset of ADR-0013;
-the broader module/extension proposal remains open. A closed
-browser produces a clear unavailable-session result. Headless geometry is a separate later
-architecture decision. Do not expose arbitrary script execution, raw kernel handles, or direct
-IndexedDB mutation as modeling tools.
-
-Start with supported primitives and sketch/extrude workflows; add selected-edge treatment tools
-after M2. Print-analysis resources are not a dependency of this first useful automation loop.
-
-## Acceptance models
-
-1. **Mounting bracket:** variable-driven sketch, Extrude, Remove, and selected-edge treatments;
-   change an upstream dimension, inspect volume/bounds, undo/redo, reopen, and export. Add the
-   dedicated Hole and Pattern variants when M5 delivers them.
-2. **Turned bushing:** constrained profile, Revolve, bore/cut, and Chamfer; verify axis selection,
-   regeneration after dimension changes, and export geometry.
-3. **Multiple bodies:** create two independent bodies, target only the intended one, preserve the
-   other through edits and reload, and export the intended set.
-4. **Automation recovery:** create a bracket draft, reject invalid geometry, retain the last good
-   model, correct and commit once, reject a stale revision, and cancel without late application.
-5. **Release recovery:** reopen an existing project after an application upgrade and worker crash;
-   restore an exported native backup into a fresh project without changing the original.
-6. **Later coverage:** a shelled enclosure and a STEP reference part validate M5's additional
-   operations and import ownership once those capabilities exist.
-
-Tests must check geometry invariants and durable state as well as visible buttons. Use the
-appropriate browser matrix for interaction changes and independent format interoperability for
-export changes. A successful screenshot, build, or isolated retry is not sufficient alone.
-
-## Immediate implementation backlog
-
-1. Completed: the M0 baseline passed all 93 cases in one three-browser run. Preserve its required
-   local gate and the recorded support, completion-ownership, preview-lifetime and picking evidence.
-2. Completed: committed session undo semantics, create/edit/delete/variable navigation, and
-   replay-validated persistence/recovery evidence under ADR-0039.
-3. Completed: versioned selected-edge intent, Fillet/Chamfer picking and explicit repair under
-   ADR-0040. Feature and constituent-body measurement queries and the inspection panel are
-   implemented. Preserve exact body identity as additional consumers adopt it.
-4. Exact draft preview, bounded measurements, browser review, and ordinary persistence/undo are
-   implemented. Preserve their original-command replay, revision, lease, cancellation, and private
-   worker invariants when extending MCP. Match each advertised command to the inspection and
-   confirmation details the browser can actually present.
-5. Draft tree/entity/variable/edge inspection is implemented. Extend it with profile/face
-   inspection and remaining existing CAD commands. Add matching inspection, browser review,
-   and real-client recovery cases for each exposed workflow.
-6. Completed: sketch-point Hole with preview, edit, variables, Undo, reopen, export, and named MCP
-   create/update tools under ADR-0048. Preserve its exact role selector and existing version behavior.
-7. Complete ADR-0049 Stage 2 with body-bound topology and explicit reference repair. Measurements,
-   rendering, selection, and export now share exact body identity. Then deliver independently
-   selectable linear patterns with bounded native mesh memory and complete UI/MCP workflows;
-   reuse that contract for circular patterns. Continue the remaining M5 and M6 gates afterward.
-
-Keep the feature matrix and architecture status synchronized as each stage lands. Existing
-overview and roadmap passages mix spike-era work with newer production features; reconcile their
-history/protocol and multi-profile status during the relevant stage, without rewriting accepted
-ADRs retroactively. Do not interpret the older roadmap's week ranges as current estimates.
-
-## Deferred scope
-
-Assemblies and mates, engineering drawings, advanced surfacing, simulation, cloud collaboration,
-public third-party execution, and independent headless modeling are outside the first local
-part-modeling/MCP release. They need separate scope and acceptance plans. Completing this plan
-would establish a useful local parametric CAD application with automation, not full Onshape parity.
-
-## MCP SDK maintenance: 2026-10-19
+### MCP SDK maintenance: 2026-10-19
 
 The shared catalog now pins MCP SDK 1.31.0 for local, remote and desktop workspaces. This supersedes the initial server-only 1.30.0 pin above and removes the version range flagged by GHSA-6qxp-vccf-f47h. Existing query, draft, confirmation and transport authority is unchanged. See the current [licensing and advisory record](../licensing.md#mcp-sdk-security-update).

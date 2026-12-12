@@ -183,6 +183,5 @@ volume, and coverage limitations have explicit diagnostics and regression fixtur
 to claim physical detachability until calibrated prints and material/process-specific evidence exist.
 
 The broader print-check pipeline and printer profile model remain specified in
-[3D-printing workflow](../3d-printing.md). The current Phase 4 roadmap also calls for adaptive
-tessellation, validation profiles, build-volume checks, overhang overlays, reports, and slicer
-compatibility evidence: [roadmap](../roadmap.md#phase-4--3d-printing-workflow-4--7-weeks).
+[3D-printing workflow](../3d-printing.md). See [print acceptance](../roadmap.md#print-acceptance) for
+independent exchange checks, slicer compatibility and physical validation.

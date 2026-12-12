@@ -34,7 +34,7 @@ See [ADR-0040](docs/adr/0040-selected-edge-treatments.md) for the selected-edge 
 The Measure task now reads exact per-output volume, surface area, bounding dimensions, and solid count
 through a bounded query shared with the automation API. Measurements follow the current document
 revision and project units. [ADR-0041](docs/adr/0041-revision-bound-model-measurements.md) defines the
-read contract. Exact automation drafts connect to ordinary browser persistence and session Undo/Redo through a trusted application adapter; commits require a host-owned browser review. Local stdio and paired remote MCP expose named CAD, assembly/library and bounded inspection tools. Source geometry and selected treatments can be created and repaired in one draft before one browser approval.
+read contract. Exact automation drafts use ordinary browser persistence and Undo/Redo. The browser enforces manual review or an explicit grant for eligible CAD drafts. Local stdio and paired remote MCP expose named CAD, assembly/library and bounded inspection tools. Source geometry and selected treatments can be created and repaired in one draft before one browser approval.
 
 Native STEP/STP/BREP/STL/3MF sources use bounded owned uploads, native inspection and manual browser Apply;
 see [the native import workflow](.agents/skills/vibeshape-modeling/references/native-import.md).
@@ -45,7 +45,7 @@ lossless packed grayscale maps up to 256 by 256, exact face targets and ordered 
 Texture mutations require manual native relief preview and Apply even when CAD auto-apply is enabled.
 Native backups preserve editable layers; STL/3MF bake relief while STEP retains untextured exact geometry.
 
-Committed document Undo/Redo now saves revisioned changes through the ordinary history and rebuild path. Navigation stacks last for the current project session; see [ADR-0039](docs/adr/0039-committed-document-undo.md). Full CAD/MCP command coverage remains unfinished.
+Committed document Undo/Redo now saves revisioned changes through the ordinary history and rebuild path. Saved navigation survives local reopen within the [durable history limits](docs/adr/0125-durable-saved-change-navigation.md). Full CAD/MCP command coverage remains unfinished.
 
 Sketch Transform supports preselection and post-selection with a canvas manipulator for free or
 axis-constrained translation, rotation, and positive uniform scale. Its live SVG overlay stays local
@@ -185,29 +185,10 @@ Run `bun ci` to verify a frozen installation from `bun.lock`. `bun run solvespac
 
 ## Next practical step
 
-Follow the [local CAD and MCP development plan](docs/product/local-cad-and-mcp-development-plan.md).
-Revolve, Fillet/Chamfer, sketch-point Hole, selected-edge repair, committed Undo/Redo, bounded measurements, and the first
-paired local MCP workflow now have implementation evidence. The next boundaries are:
-
-1. Extend the implemented CAD and variable MCP path with profile/face inspection
-   and the remaining existing CAD workflows, each with matching inspection and review.
-2. Complete the broader CAD workflow baseline and introduce constituent-body identity when an
-   operation requires it.
-3. Add everyday part features in bounded slices: solid patterns, mirror/transform, richer extrusion
-   extents, then shell and more complex profile-based operations.
-4. Complete recovery-to-backup, installation, offline updates, and performance release gates.
-
-Executable third-party extensions remain subject to their separate production and release gates.
-
-## Scale estimate
-
-This is harder than a typical web application. Geometry robustness, the sketch solver, and stable topology addressing are independent engineering problems.
-
-- One experienced developer: approximately **6–9 months** to a useful alpha and **12–18+ months** to a robust v1.
-- A 3–5 person team with CAD/WebAssembly experience: approximately **4–7 months** to alpha.
-- A full Onshape equivalent with assemblies, drawings, PDM, and real-time collaboration is a multi-year product and is outside the current scope.
-
-These are estimates, not commitments. Phase 0 measurements must replace them with evidence-based projections.
+Follow the [release roadmap](docs/roadmap.md) and the [CAD and MCP reference models](docs/product/local-cad-and-mcp-development-plan.md#acceptance-models).
+The next release work covers installed upgrades and recovery, end-to-end model validation,
+independent export checks, accessibility and performance on named devices. Record evidence
+against the exact build before claiming support for a configuration.
 
 ## Repository language
 
