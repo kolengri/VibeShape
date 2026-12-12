@@ -593,6 +593,8 @@ export function createApiChatController(options: ApiChatOptions) {
     flushHistory: () => history.flush(),
     dispose() {
       if (disposed) return
+      // pagehide can release the project before React has unmounted its subscribers.
+      listeners.clear()
       active?.abort.abort(new DOMException("Closed", "AbortError"))
       releaseTools()
       configuration = null
