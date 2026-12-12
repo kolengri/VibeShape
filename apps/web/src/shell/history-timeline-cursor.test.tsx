@@ -413,6 +413,26 @@ describe("History rollback divider", () => {
     await waitFor(() => expect(ports.insert).toHaveBeenCalledTimes(1))
     expect(ports.insert.mock.calls[0]).toEqual([items[1], "below"])
   })
+  it("maps vertical wheel units to horizontal motion without swallowing zoom, trackpad or edge events", () => {
+    render(<Harness width={200} />)
+    const track = cursor().parentElement
+    if (!track) throw new Error("The cursor requires its track.")
+    track.scrollLeft = 0
+    const wheel = (options: WheelEventInit) =>
+      fireEvent.wheel(track, { bubbles: true, cancelable: true, deltaY: 1, ...options })
+    expect(wheel({ deltaY: -1 })).toBe(true)
+    expect(wheel({ ctrlKey: true })).toBe(true)
+    expect(wheel({ shiftKey: true })).toBe(true)
+    expect(wheel({ deltaX: 20 })).toBe(true)
+    expect(track.scrollLeft).toBe(0)
+    expect(wheel({ deltaMode: 1 })).toBe(false)
+    expect(track.scrollLeft).toBe(32)
+    expect(wheel({ deltaMode: 2 })).toBe(false)
+    expect(track.scrollLeft).toBe(232)
+    expect(wheel({ deltaY: 120 })).toBe(false)
+    expect(track.scrollLeft).toBe(240)
+    expect(wheel({ deltaY: 120 })).toBe(true)
+  })
   it("accounts for horizontal scroll offsets and stops edge autoscroll when the drag ends", async () => {
     render(<Harness width={200} />)
     const track = cursor().parentElement

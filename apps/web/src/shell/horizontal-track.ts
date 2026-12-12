@@ -1,19 +1,26 @@
-function scrollHorizontally(event: WheelEvent) {
-  const track = event.currentTarget
-  if (!(track instanceof HTMLElement) || event.ctrlKey || event.shiftKey || event.deltaX) return
-  const unit =
-    event.deltaMode === WheelEvent.DOM_DELTA_LINE
-      ? 32
-      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-        ? track.clientWidth
-        : 1
+function scrollHorizontally(track: HTMLElement, event: WheelEvent) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.deltaX)
+    return
+  if (
+    event.target instanceof Element &&
+    event.target.closest("input, textarea, select, [contenteditable=true]")
+  )
+    return
   const before = track.scrollLeft
-  track.scrollLeft += event.deltaY * unit
+  track.scrollLeft += event.deltaY * wheelUnit(track, event)
   if (track.scrollLeft !== before) event.preventDefault()
 }
 
+function wheelUnit(track: HTMLElement, event: WheelEvent) {
+  return event.deltaMode === WheelEvent.DOM_DELTA_LINE
+    ? 32
+    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+      ? track.clientWidth
+      : 1
+}
+
 /** Preserve horizontal gestures and zoom. Consume vertical wheel input only when the track moves. */
-export function bindHorizontalTrack(track: HTMLElement) {
+export function bindHorizontalTrack(track: HTMLElement, surface = track) {
   const updateEdges = () => {
     track.toggleAttribute("data-more-left", track.scrollLeft > 0.5)
     track.toggleAttribute(
@@ -22,13 +29,23 @@ export function bindHorizontalTrack(track: HTMLElement) {
     )
   }
 
+  const wheel = (event: WheelEvent) => {
+    // Preserve native vertical scrolling over a tall header outside the track.
+    if (
+      surface.scrollHeight > surface.clientHeight &&
+      event.target instanceof Node &&
+      !track.contains(event.target)
+    )
+      return
+    scrollHorizontally(track, event)
+  }
   track.addEventListener("scroll", updateEdges)
-  track.addEventListener("wheel", scrollHorizontally, { passive: false })
+  surface.addEventListener("wheel", wheel, { passive: false })
   return {
     updateEdges,
     disconnect() {
       track.removeEventListener("scroll", updateEdges)
-      track.removeEventListener("wheel", scrollHorizontally)
+      surface.removeEventListener("wheel", wheel)
     },
   }
 }

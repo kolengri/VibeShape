@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "bun:test"
 import { type Face, type Shape3D, setOC } from "replicad"
 import initializeOpenCascade, { type OpenCascadeInstance } from "replicad-opencascadejs"
+import { vi } from "../../../tests/unit/support/bun-test"
 import { inspectOcctBody } from "./occt-body-validation"
+import { createOcctCompound } from "./occt-compound"
 import { DraftError, draftOcctShape } from "./occt-draft"
 import { occtBoundingBoxCenter, ScaleError, scaleOcctShape } from "./occt-scale"
 import { createOcctBox, createOcctCylinder } from "./occt-shapes"
@@ -179,6 +181,33 @@ describe("OCCT Draft", () => {
 })
 
 describe("OCCT Scale", () => {
+  it("checks the native shape afresh for standalone inspections", () => {
+    const source = box()
+    const volumes = vi.spyOn(occt.BRepGProp, "VolumeProperties_1")
+    try {
+      inspectOcctBody(occt, source)
+      inspectOcctBody(occt, source)
+      expect(volumes).toHaveBeenCalledTimes(2)
+    } finally {
+      volumes.mockRestore()
+      source.delete()
+    }
+  })
+
+  it("rejects repeated occurrences of one solid even after validation", () => {
+    const source = box()
+    const compound = createOcctCompound(occt, [source, source])
+    try {
+      expect(inspectOcctBody(occt, compound).solidCount).toBe(2)
+      expect(() =>
+        scaleOcctShape(occt, compound, { factor: 2, center: { kind: "origin" } }),
+      ).toThrow("one valid exact solid")
+    } finally {
+      compound.delete()
+      source.delete()
+    }
+  })
+
   it("multiplies volume by eight for factor two and keeps one valid solid", () => {
     const source = box()
     try {

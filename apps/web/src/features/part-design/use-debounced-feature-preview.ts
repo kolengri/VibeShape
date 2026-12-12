@@ -1,26 +1,28 @@
-import { useEffect, useLayoutEffect, useRef } from "react"
+import { useLayoutEffect } from "react"
 
 export function useDebouncedFeaturePreview<Preview>({
   onPreviewChange,
   preview,
-  retainValidPreview = false,
+  immediate = false,
 }: Readonly<{
   onPreviewChange: (preview: Preview | null) => void
   preview: Preview | null
-  retainValidPreview?: boolean
+  immediate?: boolean
 }>) {
-  const currentPreview = useRef(preview)
-  currentPreview.current = preview
   // Schema-parsed preview records are plain data, so this key tracks semantic candidate identity.
   const previewKey = JSON.stringify(preview)
 
   useLayoutEffect(() => {
-    if (!retainValidPreview || currentPreview.current === null) onPreviewChange(null)
+    if (immediate) {
+      onPreviewChange(preview)
+      return
+    }
+    onPreviewChange(null)
     const timeout = window.setTimeout(() => {
-      onPreviewChange(currentPreview.current)
+      onPreviewChange(preview)
     }, 180)
     return () => window.clearTimeout(timeout)
-  }, [onPreviewChange, previewKey, retainValidPreview])
+  }, [onPreviewChange, previewKey, immediate])
 
-  useEffect(() => () => onPreviewChange(null), [onPreviewChange])
+  useLayoutEffect(() => () => onPreviewChange(null), [onPreviewChange])
 }

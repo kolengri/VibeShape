@@ -6,11 +6,32 @@ const native = (() => ({
   first: 0,
   last: Math.PI * 2,
   points: 0,
+  evaluations: 0,
   deletedPoints: 0,
   deletedAdaptors: 0,
+  failRelease: false,
 }))()
 mock.module("replicad", () => ({
   getOC: () => ({
+    gp_Pnt_1: class {
+      coordinates: number[] = []
+      constructor() {
+        native.points++
+      }
+      X() {
+        return this.coordinates[0]
+      }
+      Y() {
+        return this.coordinates[1]
+      }
+      Z() {
+        return this.coordinates[2]
+      }
+      delete() {
+        native.deletedPoints++
+        if (native.failRelease) throw new Error("Point release failed")
+      }
+    },
     BRepAdaptor_Curve_2: class {
       FirstParameter() {
         return native.first
@@ -18,17 +39,9 @@ mock.module("replicad", () => ({
       LastParameter() {
         return native.last
       }
-      Value(t: number) {
-        const [x, y, z] = native.point(t)
-        native.points += 1
-        return {
-          X: () => x,
-          Y: () => y,
-          Z: () => z,
-          delete: () => {
-            native.deletedPoints += 1
-          },
-        }
+      D0(t: number, point: { coordinates: number[] }) {
+        native.evaluations++
+        point.coordinates = native.point(t)
       }
       delete() {
         native.deletedAdaptors += 1
@@ -41,11 +54,14 @@ const { edgeDisplayPolyline } = await import("./edge-display-polyline")
 const edge = { wrapped: {} } as Edge
 
 afterEach(() => {
+  expect(native.points).toBe(1)
   expect(native.deletedPoints).toBe(native.points)
   expect(native.deletedAdaptors).toBe(1)
   native.point = (t) => [Math.cos(t), Math.sin(t), 0]
   native.first = 0
   native.last = Math.PI * 2
+  native.failRelease = false
+  native.evaluations = 0
   native.points = 0
   native.deletedPoints = 0
   native.deletedAdaptors = 0
@@ -80,13 +96,19 @@ it("stops sampling at the caller's remaining aggregate budget", () => {
   native.last = 1
   native.point = (t) => [t * 20, t * t * 12, t * t * t * 8]
   expect(edgeDisplayPolyline(edge, 2)).toBeUndefined()
-  expect(native.points).toBeLessThanOrEqual(50)
+  expect(native.evaluations).toBeLessThanOrEqual(50)
 })
 
 it("omits display geometry when the bounded approximation cannot represent the curve", () => {
   native.point = (t) => [Math.cos(t) * 1e9, Math.sin(t) * 1e9, 0]
   expect(edgeDisplayPolyline(edge)).toBeUndefined()
-  expect(native.points).toBeLessThan(3100)
+  expect(native.evaluations).toBeLessThan(3100)
+})
+
+it("still releases the curve adaptor if the scratch point fails to release", () => {
+  native.failRelease = true
+  expect(edgeDisplayPolyline(edge)).toBeUndefined()
+  expect(native.deletedAdaptors).toBe(1)
 })
 
 it("omits non-finite display coordinates without retaining native resources", () => {

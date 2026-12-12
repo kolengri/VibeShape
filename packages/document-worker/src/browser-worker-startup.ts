@@ -214,7 +214,9 @@ class BrowserWorkerStartup implements DocumentWorkerLike {
 }
 
 /** Browser factories share one startup budget; core/custom worker ports remain unchanged. */
-export function createBrowserWorkerStartupFactory(construct: () => DocumentWorkerLike) {
+export function createBrowserWorkerStartupFactory<Options extends unknown[]>(
+  construct: (...options: Options) => DocumentWorkerLike,
+) {
   const queue = new BrowserWorkerStartupQueue()
-  return () => new BrowserWorkerStartup(queue, construct)
+  return (...options: Options) => new BrowserWorkerStartup(queue, () => construct(...options))
 }

@@ -122,7 +122,7 @@ function TreatmentPreview({
   feature: FeatureRecord | null
   onChange: (feature: FeatureRecord | null) => void
 }) {
-  useDebouncedFeaturePreview({ preview: feature, onPreviewChange: onChange })
+  useDebouncedFeaturePreview({ preview: feature, onPreviewChange: onChange, immediate: true })
   return null
 }
 

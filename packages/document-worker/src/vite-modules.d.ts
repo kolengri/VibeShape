@@ -1,5 +1,5 @@
 declare module "*?worker" {
-  const WorkerConstructor: new () => Worker
+  const WorkerConstructor: new (options?: Pick<WorkerOptions, "name">) => Worker
   export default WorkerConstructor
 }
 

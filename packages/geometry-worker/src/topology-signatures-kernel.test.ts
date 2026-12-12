@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "bun:test"
-import { makeCylinder, setOC } from "replicad"
+import { Edge, Face, getOC, makeCylinder, setOC } from "replicad"
 import initializeOpenCascade from "replicad-opencascadejs"
-import { captureReplicadTopologySnapshot } from "./topology-signatures"
+import { vi } from "../../../tests/unit/support/bun-test"
+import { createOcctCompound } from "./occt-compound"
+import { capturePatternTopology, captureReplicadTopologySnapshot } from "./topology-signatures"
 
 beforeAll(async () => {
   const wasmBinary = await Bun.file(
@@ -11,6 +13,36 @@ beforeAll(async () => {
 })
 
 describe("exact topology signatures", () => {
+  it("shares only identical Pattern subshapes while preserving local IDs and adjacency", () => {
+    const first = makeCylinder(2, 4)
+    const second = makeCylinder(2, 4, [10, 0, 0])
+    const compound = createOcctCompound(getOC(), [first, second])
+    const outputs = [{ shape: first }, { shape: second }]
+    const bounds = vi.spyOn(getOC().BRepBndLib, "AddOptimal")
+    const faces = vi.spyOn(Face.prototype, "isEqual")
+    const edges = vi.spyOn(Edge.prototype, "isEqual")
+    try {
+      const aggregate = captureReplicadTopologySnapshot(compound)
+      const reads = bounds.mock.calls.length
+      const bodies = outputs.map(({ shape }) => captureReplicadTopologySnapshot(shape))
+      bounds.mockClear()
+      expect(capturePatternTopology(compound, outputs)).toEqual({ aggregate, bodies })
+      expect(bounds).toHaveBeenCalledTimes(reads)
+      bounds.mockClear()
+      faces.mockReturnValue(false)
+      edges.mockReturnValue(false)
+      expect(capturePatternTopology(compound, outputs)).toEqual({ aggregate, bodies })
+      expect(bounds).toHaveBeenCalledTimes(2 * reads)
+    } finally {
+      bounds.mockRestore()
+      faces.mockRestore()
+      edges.mockRestore()
+      compound.delete()
+      first.delete()
+      second.delete()
+    }
+  })
+
   it("keeps curved edge and face signatures independent of display tessellation", () => {
     const outer = makeCylinder(34, 147)
     const bore = makeCylinder(31.6, 147)

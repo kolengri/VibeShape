@@ -18,7 +18,12 @@ export type PlacementManipulator = Readonly<{
     }>
 }>
 
-function rotate(point: ViewerVector3, x: number, y: number, z: number): ViewerVector3 {
+export function rotatePlacementPoint(
+  point: ViewerVector3,
+  x: number,
+  y: number,
+  z: number,
+): ViewerVector3 {
   const rxY = Math.cos(x) * point[1] - Math.sin(x) * point[2]
   const rxZ = Math.sin(x) * point[1] + Math.cos(x) * point[2]
   const ryX = Math.cos(y) * point[0] + Math.sin(y) * rxZ
@@ -35,7 +40,7 @@ export function placementManipulatorFrame(parsed: ParsedPlacement, bounds: Place
   ]
   if (![...bounds.min, ...bounds.max].every(Number.isFinite)) return null
   const { rotation: r, translation: t } = parsed
-  const rotatedCenter = rotate(center, r.x.value, r.y.value, r.z.value)
+  const rotatedCenter = rotatePlacementPoint(center, r.x.value, r.y.value, r.z.value)
   const translation: ViewerVector3 = [t.x.value, t.y.value, t.z.value]
   const position: ViewerVector3 = [
     rotatedCenter[0] + translation[0],
@@ -59,15 +64,15 @@ export function placementManipulatorFrame(parsed: ParsedPlacement, bounds: Place
       // Each Euler field has a different effective world axis and zero-angle radial direction.
       const direction =
         axis === "x"
-          ? rotate([1, 0, 0], 0, r.y.value, r.z.value)
+          ? rotatePlacementPoint([1, 0, 0], 0, r.y.value, r.z.value)
           : axis === "y"
-            ? rotate([0, 1, 0], 0, 0, r.z.value)
+            ? rotatePlacementPoint([0, 1, 0], 0, 0, r.z.value)
             : ([0, 0, 1] as const)
       const radial =
         axis === "x"
-          ? rotate([0, radius, 0], 0, r.y.value, r.z.value)
+          ? rotatePlacementPoint([0, radius, 0], 0, r.y.value, r.z.value)
           : axis === "y"
-            ? rotate([radius, 0, 0], 0, 0, r.z.value)
+            ? rotatePlacementPoint([radius, 0, 0], 0, 0, r.z.value)
             : ([radius, 0, 0] as const)
       return {
         angle: r[axis].value,

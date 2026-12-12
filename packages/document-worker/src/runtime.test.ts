@@ -7,6 +7,7 @@ import {
   boxFeatureType,
   createAngleQuantity,
   createLengthQuantity,
+  createScalarQuantity,
   cylinderFeatureType,
   datumPlaneFeatureType,
   extrusionFeatureType,
@@ -25,6 +26,7 @@ import {
   loftFeatureParametersV3Schema,
   loftFeatureTypeV3,
 } from "@vibeshape/domain/part-design-loft-v3"
+import { scaleFeatureType } from "@vibeshape/domain/part-design-scale"
 import { DrawingBudgetError } from "@vibeshape/geometry-worker/drawing-budget"
 import type {
   FeatureEvaluationInput,
@@ -811,6 +813,45 @@ describe("DocumentWorkerRuntime", () => {
     expect(sectionPlanarFace).not.toHaveBeenCalled()
   })
 
+  it("prepares only the adjacent source of a bounded final enlargement", async () => {
+    for (const [factor, expression, expected] of [
+      [1.5, null, true],
+      [1.5, "1.5", true],
+      [2, "2", true],
+      [1.5, "3 / 2", false],
+      [2.5, "2.5", false],
+      [0.8, "0.8", false],
+    ] as const) {
+      const { engine, messages, runtime } = createHarness()
+      const kernel: GeometryKernelEngine = engine
+      const calls = vi.spyOn(kernel, "evaluateFeature")
+      const scale = {
+        ...box(),
+        id: featureIds.boolean,
+        type: scaleFeatureType.type,
+        dependencies: [featureIds.box],
+        parameters: {
+          targetBody: { schemaVersion: 0, featureId: featureIds.box, outputRole: "result" },
+          factor: createScalarQuantity(factor, expression),
+          center: { kind: "origin" },
+        },
+      }
+      const input = {
+        ...request("scale"),
+        document: { ...document(documentIds.primary), features: [box(), scale] },
+      }
+      await runtime.handle(input)
+      expect(rebuilt(messages, "scale").evaluation.records.map(({ status }) => status)).toEqual([
+        "succeeded",
+        "succeeded",
+      ])
+      expect(calls.mock.calls.map((args) => args[3])).toEqual([expected, false])
+      await runtime.handle({ ...input, requestId: "unchanged" })
+      expect(calls).toHaveBeenCalledTimes(2)
+      calls.mockRestore()
+    }
+  })
+
   it("owns incremental rebuild state and transfers cloned mesh buffers", async () => {
     const { engine, messages, runtime, transfers } = createHarness()
 
@@ -859,6 +900,75 @@ describe("DocumentWorkerRuntime", () => {
         expect.objectContaining({ featureId: featureIds.boolean }),
       ]),
     })
+  })
+
+  it("transfers shared body mesh buffers without detaching or changing the cached mesh", async () => {
+    const { engine, messages, runtime, transfers } = createHarness(null, true)
+    engine.bodyRoles = ["result"]
+    engine.precisePositions = new Float64Array([0.125, 1.5, -2.25])
+
+    await runtime.handle(request("shared-mesh"))
+    const initial = rebuilt(messages, "shared-mesh")
+    const first = initial.geometry[0]?.geometry
+    const precise = first?.mesh.precisePositions
+    if (!first || !precise) throw new Error("Expected transferred geometry with precise positions.")
+    expect(first.bodies?.[0]?.mesh.precisePositions?.buffer).toBe(precise.buffer)
+    expect([...precise]).toEqual([0.125, 1.5, -2.25])
+    expect(transfers.at(-1)).toHaveLength(15)
+    expect(
+      transfers.at(-1)?.every((buffer) => buffer instanceof ArrayBuffer && buffer.byteLength === 0),
+    ).toBe(true)
+    precise[0] = 100
+    first.mesh.positions[0] = 100
+
+    await runtime.handle(request("cached-shared-mesh", { revision: 2 }))
+    const cached = rebuilt(messages, "cached-shared-mesh")
+    expect(cached.evaluation.evaluatedFeatureIds).toEqual([])
+    expect(cached.geometry[0]?.geometry.mesh.precisePositions).toEqual(
+      new Float64Array([0.125, 1.5, -2.25]),
+    )
+    expect(cached.geometry[0]?.geometry.mesh.positions).toEqual(
+      new Float32Array([0.125, 1.5, -2.25]),
+    )
+  })
+
+  it("stops scheduling kernel evaluations when an in-flight rebuild is superseded", async () => {
+    const { engine, messages, runtime } = createHarness()
+    await runtime.handle(request("original"))
+    engine.evaluatedFeatureIds.length = 0
+    const started = Promise.withResolvers<void>()
+    const released = Promise.withResolvers<void>()
+    const evaluate = engine.evaluateFeature.bind(engine)
+    vi.spyOn(engine, "evaluateFeature").mockImplementation(async (input, progress) => {
+      if (engine.evaluatedFeatureIds.length === 0) {
+        started.resolve()
+        await released.promise
+      }
+      return evaluate(input, progress)
+    })
+
+    const stale = runtime.handle(
+      request("stale-kernel", { revision: 2, generation: 2, height: 75 }),
+    )
+    await started.promise
+    const fresh = runtime.handle(request("fresh-kernel", { revision: 3, generation: 3 }))
+    released.resolve()
+    await Promise.all([stale, fresh])
+
+    // The superseded native call replaced the cylinder. Undo needs the original shape again.
+    expect(engine.evaluatedFeatureIds).toEqual([
+      featureIds.cylinder,
+      featureIds.cylinder,
+      featureIds.box,
+      featureIds.boolean,
+    ])
+    expect(messages.filter(({ requestId }) => requestId === "stale-kernel")).toEqual([
+      expect.objectContaining({
+        type: "failure",
+        diagnostic: expect.objectContaining({ code: "stale-generation", retryable: false }),
+      }),
+    ])
+    expect(rebuilt(messages, "fresh-kernel").geometry).toHaveLength(3)
   })
 
   it("releases native feature content removed from the rebuilt document", async () => {
