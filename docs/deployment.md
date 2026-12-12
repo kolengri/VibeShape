@@ -119,6 +119,12 @@ origin, then reopen. Reloading one tab can leave the old build active. To roll b
 previous compatible build at the same origin and repeat the sequence. Restoring application
 files cannot reverse a schema migration. Test compatibility and preserve backups before upgrades.
 
+When rolling back to a build that predates offline support, the older server cannot install
+a replacement service worker. After saving a backup, restart the older editor at the same
+origin. In browser developer tools, unregister only that origin's VibeShape `/offline.js`
+registration, then close all its tabs and installed windows. Reopen online and verify the
+project and saved revision. Do not clear site data. That also removes local projects.
+
 ## Future local distribution
 
 A release MAY include:

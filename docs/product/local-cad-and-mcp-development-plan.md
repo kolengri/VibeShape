@@ -16,7 +16,7 @@ for the original test runs. A stage can have working code while its release test
 | M3 · Exact automation | [Real draft geometry](../../tests/e2e/automation-draft-geometry.spec.ts), [commit cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) and [ordinary persistence](../adr/0042-exact-automation-draft-application-path.md) share browser authority. | Ensure failed, cancelled, expired or stale work cannot publish. Revalidate the expected revision, actor, lease and allowed action at commit. |
 | M4 · Paired MCP | [Real stdio journey](../../tests/e2e/local-mcp.spec.ts), [solved profiles](../../tests/e2e/local-mcp-sketch-solution.spec.ts), [reload and revocation](../../tests/e2e/local-mcp-reload.spec.ts) and [binary exports](../../tests/e2e/local-mcp-binary-export.spec.ts) cover the first useful loop. | Match the advertised schemas to actual permissions, inspection, approval and failure paths. A working stdio loop does not establish parity across all tools and transports. |
 | M5 · Everyday parts | [Hole](../../tests/e2e/hole.spec.ts), [pattern outputs](../adr/0063-pattern-fan-out-and-captured-count-growth.md), [exact-body operations](../../tests/e2e/local-mcp-exact-bodies.spec.ts), [Revolve extents](../adr/0157-revolve-end-conditions-and-per-profile-outputs.md), [Scale](../adr/0152-draft-and-uniform-scale-features.md) and [expanded CAD](expanded-cad-delivery-plan.md) have bounded implementations. | For each advertised workflow validate creation, parameter edits, variables, dependencies, preview, Undo, persistence, export and named automation where supported. Verify memory limits on large patterns. |
-| M6 · Local release | [Native backup](../../tests/e2e/project-backup.spec.ts), [portable reopen](../../tests/e2e/project-file.spec.ts) and [desktop release automation](../desktop-release.md) cover individual steps. **Open.** | Complete [installed recovery](../roadmap.md#installed-recovery) and [production measurements](../roadmap.md#production-measurements). Record packaging, kernel, license and source evidence for the candidate. |
+| M6 · Local release | The [portable candidate](../local-release-candidate.md) passed installation, offline reopen, worker interruption with reload, independent restoration and same-schema rollback on macOS. **Open.** | Test interrupted writes, schema changes, [native installers](../desktop-release.md), device accessibility and [production measurements](../roadmap.md#production-measurements). |
 
 ## What complete MCP means for the first release
 
@@ -66,19 +66,21 @@ Tests must check geometry invariants and durable state as well as visible button
 appropriate browser matrix for interaction changes and independent format interoperability for
 export changes. A successful screenshot, build, or isolated retry is not sufficient alone.
 
-### Evidence for the next qualification run
+### Packaged reference journeys
 
-The [December qualification run](../local-cad-qualification.md) covers the turned bushing,
-mounting plate, patterned bracket and repaired enclosure through real MCP. Recheck these against the packaged candidate.
+The [portable candidate record](../local-release-candidate.md) identifies the package, kernel,
+reproduction steps and remaining limits. The [earlier run](../local-cad-qualification.md)
+documents the reference dimensions. Repeat these checks when changing the editor, kernel or
+MCP transport. Carry the remaining device and release work in the [roadmap](../roadmap.md).
 
-| Model | Start with | What still needs end-to-end evidence on the candidate |
+| Model | Fixtures | Verified behavior |
 | --- | --- | --- |
-| Bracket | [Drilled and chamfered bracket](../../tests/e2e/local-mcp-bracket.spec.ts), [editable mounting plate](../../tests/e2e/local-mcp-printing-journey.spec.ts), [selected treatments](../../tests/e2e/selected-edge-treatment.spec.ts) | Repeat the rejected draft, repair, width edit and selected-instance export with the packaged client. |
-| Bushing | [Bored and chamfered solid](../../tests/e2e/local-mcp-cad.spec.ts), [Revolve](../../tests/e2e/revolve.spec.ts), [Chamfer](../../tests/e2e/directional-chamfer.spec.ts) | Confirm axis, bore diameter, wall and volume after regeneration and file exchange. |
-| Multiple bodies | [Sibling combination](../../tests/e2e/body-combination-sibling-ui.spec.ts), [pattern export](../../tests/e2e/body-pattern-ui.spec.ts) | Compare untouched siblings and exported membership across each upstream edit. |
-| Automation recovery | [Correction and commit](../../tests/e2e/local-mcp.spec.ts), [cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) | Record revisions around rejection, correction, one approved commit, stale retry and cancellation. |
-| Release recovery | [History recovery](../../tests/e2e/document-history-recovery.spec.ts), [fresh Open](../../tests/e2e/project-file.spec.ts) | Combine upgrade, worker crash, offline reopen and independent restore on the installed build. |
-| Shell and STEP | [Draft openings](../../tests/e2e/local-mcp-draft-shell.spec.ts), [import and export](../../tests/e2e/exact-source-import-ui.spec.ts) | Compare wall thickness, ownership and selected solid geometry in an independent reader. |
+| Bracket | [Bracket](../../tests/e2e/local-mcp-bracket.spec.ts), [plate](../../tests/e2e/local-mcp-printing-journey.spec.ts) | Repair the chamfer, reject a stale revision, widen the plate, undo and redo. Export just the second patterned bracket. |
+| Bushing | [Radial section](../../tests/e2e/local-mcp-cad.spec.ts) | Preserve the 10 mm bore and four chamfers after changing the wall from 5 to 7 mm. Check the reopened solid and STEP volume. |
+| Multiple bodies | [Sibling combination](../../tests/e2e/body-combination-sibling-ui.spec.ts), [body targets](../../tests/e2e/local-mcp-exact-bodies.spec.ts) | Keep ordered sibling references through Undo and portable reopen. Repair exact targets and restore the selectors in the editor. |
+| Automation recovery | [Correction and commit](../../tests/e2e/local-mcp.spec.ts), [cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) | Review a repaired draft, commit once and reject stale reads. Cancel by client abort, browser disable and client close. |
+| Release recovery | [Backup](../../tests/e2e/project-backup.spec.ts), [fresh Open](../../tests/e2e/project-file.spec.ts) | Reopen offline after upgrade and worker termination. Edit a restored copy and retain the original width after rollback. |
+| Shell and STEP | [Draft openings](../../tests/e2e/local-mcp-draft-shell.spec.ts), [import and export](../../tests/e2e/exact-source-import-ui.spec.ts) | Repair the opening and change the wall to 2 mm. Independently validate the enclosure and the selected, translated solid from a two-body STEP import. |
 
 ## Delivery records
 

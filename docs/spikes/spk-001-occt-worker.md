@@ -4,6 +4,10 @@
 - Reviewed: 2026-08-08
 - Adapter builds: published `spike-2`; controlled evidence `spike-controlled-1`
 
+For the later `spike-controlled-2` build and the topology and fillet ownership regression,
+see the [local candidate measurements](../local-release-candidate.md#worker-and-allocator).
+The M1 results below describe the original feasibility run.
+
 ## Decision
 
 The controlled OCCT path is viable for browser-based exact modeling, transient operation-history capture, tessellation, STEP round-trip, binary STL export, deterministic native ownership, bounded repeated execution, and the declared local performance budget inside a Web Worker.

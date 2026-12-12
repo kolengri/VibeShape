@@ -3,7 +3,8 @@
 The TypeScript/OCCT editor passed the model and exchange checks below on macOS 27.2.1
 (arm64, Apple M5, Bun 1.4.3, Playwright 1.62.1). The [roadmap](roadmap.md#release-decision)
 tracks outstanding platform and release checks. These are engineering results for an unpackaged
-build. The earlier [MVP report](local-mvp-evidence.md) describes a separate build.
+build. See the [packaged candidate](local-release-candidate.md) for the subsequent run with
+a rebuilt kernel. The earlier [MVP report](local-mvp-evidence.md) describes a separate build.
 
 ## Runtime and reproduction
 
