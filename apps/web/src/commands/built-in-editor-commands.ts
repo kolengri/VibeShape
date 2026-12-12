@@ -233,7 +233,7 @@ const descriptors: readonly EditorCommandDescriptor[] = [
   },
   {
     group: "modeling",
-    icon: "union",
+    icon: "connect-mounts",
     id: editorCommandIds.createConnectMounts,
     labelKey: "createConnectMounts",
     ownerModuleId: partDesignOwner,

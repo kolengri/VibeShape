@@ -13,7 +13,7 @@ import {
   BoxSelectIcon,
   Check,
   ChevronDown,
-  MeasureIcon,
+  InspectIcon,
   ModelIcon,
   ModifyIcon,
 } from "@vibeshape/ui/components/icons"
@@ -857,7 +857,7 @@ export function CommandToolbar({
                 {
                   id: "inspect",
                   label: t("modelInspectLabel"),
-                  icon: MeasureIcon,
+                  icon: InspectIcon,
                   commands: modelInspectionCommands,
                 },
                 {

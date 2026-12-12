@@ -20,7 +20,7 @@ import {
 } from "../commands/editor-command-presentation"
 
 export const toolbarMenuTriggerClassName =
-  "data-[has-indicator=true]:w-10 data-[has-indicator=true]:justify-start data-[has-indicator=true]:px-1"
+  "data-[has-indicator=true]:w-10 data-[has-indicator=true]:gap-0.5 data-[has-indicator=true]:px-1 [&>svg[data-slot=button-dropdown-indicator]]:static"
 
 export function toolbarMenuPlacement(focusId: string | undefined) {
   return { align: focusId === "part" ? "end" : "start", collisionPadding: 8 } as const

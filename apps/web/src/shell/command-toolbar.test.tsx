@@ -211,6 +211,10 @@ describe("CommandToolbar", () => {
       })),
     )
     expect(screen.getByRole("button", { name: "Fillet" })).toBeTruthy()
+    const measure = screen.getByRole("button", { name: "Measure" })
+    const inspect = screen.getByRole("button", { name: "Inspect" })
+    expect(measure.querySelector("svg")?.dataset.icon).toBe("measure")
+    expect(inspect.querySelector("svg")?.dataset.icon).toBe("inspect")
     await user.click(screen.getByRole("button", { name: "Box" }))
     expect(actions.createBox).toHaveBeenCalledTimes(1)
     const sweep = screen.getByRole("button", { name: "Sweep" })
