@@ -208,6 +208,8 @@ import {
   exportMeshedOcctStl,
   joinPatternMeshes,
   meshOcctShape,
+  PatternMeshBudget,
+  PatternMeshLimitError,
   tessellationPayload,
 } from "./occt-mesh"
 import { mirrorOcctShape } from "./occt-mirror"
@@ -5330,7 +5332,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
   ): Promise<FeatureEvaluationResult> {
     const pattern: PatternEvaluation | undefined =
       feature.kind === "pattern"
-        ? { meshes: new TransformMeshes(), validations: new WeakMap() }
+        ? { meshes: new TransformMeshes(new PatternMeshBudget()), validations: new WeakMap() }
         : undefined
     return this.#evaluateOwnedBundle(
       input,
@@ -5348,13 +5350,16 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           sourceAsset,
           pattern,
         ),
-      (error, cleanupSucceeded) =>
-        featureFailure(
+      (error, cleanupSucceeded) => {
+        if (cleanupSucceeded && error instanceof PatternMeshLimitError)
+          return actionableFeatureFailure("invalid-feature-geometry", error.message)
+        return featureFailure(
           "invalid-feature-geometry",
           cleanupSucceeded
             ? bodyBundleFailureMessage(feature, error)
             : "Named body evaluation failed and temporary shape cleanup did not complete.",
-        ),
+        )
+      },
       pattern,
     )
   }
@@ -5397,7 +5402,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           opencascade,
           output,
           input.mesh,
-          source.brepHit ? undefined : pattern,
+          pattern,
           evaluation.bodySnapshots?.[index],
         )
         bodyMeshMs += result.tessellationMs

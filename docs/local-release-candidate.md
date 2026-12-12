@@ -168,8 +168,25 @@ worker memory and can miss transient peaks. It cannot establish how much was ret
 cleanup. A separate four-cycle check repeated Apply, reload and Undo for 256 boxes. After
 requesting page garbage collection and waiting three seconds each time, the renderer samples
 were 931, 1,017, 977 and 1,020 MiB, compared with 638 MiB before the first cycle. These
-process samples include history and caches. Keep the whole-pattern memory budget open,
-especially for curved source geometry.
+process samples include history and caches.
+
+### Source follow-up after the packaged runs
+
+The [display budget](architecture/geometry-and-parametrics.md#pattern-display-budget)
+postdates both builds in this report. At 0.05 mm chord tolerance and 0.1 rad angular
+tolerance, a two-instance linear pattern in the Bun kernel fixture gave the following
+per-body sizes. The last column projects four copies of the buffers across 256 instances.
+It is an estimate, not a process memory measurement.
+
+| Sphere radius | Vertices | Triangles | Bytes per body | Estimated MiB at 256 |
+| --- | ---: | ---: | ---: | ---: |
+| 20 mm | 4,066 | 8,002 | 225,616 | 220.33 |
+| 100 mm | 10,049 | 19,952 | 560,408 | 547.27 |
+
+A 256 MiB ceiling accommodates the first estimate and rejects the second. The
+[kernel regression](../packages/geometry-worker/src/pattern-path-engine-kernel.test.ts)
+checks that rejection preserves an earlier two-instance pattern. Repeat the device
+measurements on a new package, including rebuilds of projects authored before this limit.
 
 ## CAD, automation and exchange
 
@@ -342,7 +359,15 @@ cross-build on macOS. Launch, update, persistence and input on Windows remain op
 
 The DMG passed `hdiutil verify`. Mount it read-only and use `ditto` to copy the app to
 a fresh directory. The extracted app passed `codesign --verify --deep --strict` and
-`lipo -verify_arch arm64`. Its bundled icon matched the generated ICNS file. An existing
-VibeShape instance occupied port 43115, so the [packaged tests](desktop-macos.md#verification)
-did not run. Startup, full-screen transitions and project recovery from the extracted app
-remain unverified.
+`lipo -verify_arch arm64`. Its bundled icon matched the generated ICNS file.
+
+After the installed app quit, the [packaged tests](desktop-macos.md#verification)
+used the extracted app on port 43115 with a disposable profile. The initial run stalled
+in a native modal dialog. On retry a process-local proxy denied the connection to
+`api.github.com` while allowing loopback traffic. The CAD and backup test passed in
+4.9 seconds, including window closure, reopening and a full app restart. This run
+does not verify online updates or migration of an existing profile.
+
+With the display locked, the extracted app reported the initial window state but
+`data-full-screen` stayed false after the entry request. Repeat this test on an unlocked
+desktop. The successful development-host run above covers a different executable.

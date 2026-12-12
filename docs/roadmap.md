@@ -35,7 +35,7 @@ requires a run against the candidate and a record of what passed, failed or was 
 | 0 · Feasibility | The [six investigations](implementation-blueprint.md) cover the kernel, solver, stable references, 3MF, recovery and sandbox. | Preserve the fixtures. The reduced [extension decision](spikes/spk-006-extension-sandbox.md) does not authorize public third-party execution. |
 | 1 · Local foundation | Revisioned commands, worker rebuilds, a project library, [native backup and fresh Open](../tests/e2e/project-file.spec.ts), [durable Undo/Redo](adr/0125-durable-saved-change-navigation.md) and [interrupted migration](local-release-candidate.md#interrupted-writes-and-schema-upgrade). | Preserve recovery through native updates. Keep imported history and quota limits explicit. |
 | 2 · Sketch to solid | Constrained profiles, variables, [splines](adr/0158-interpolating-splines-and-model-spline-references.md), multi-profile [Extrude](../tests/e2e/extrusion.spec.ts) and [Revolve](../tests/e2e/revolve.spec.ts) with selectable axes and end conditions. | Exercise upstream edits, ambiguous references, failed solves and reopen on the bracket and bushing. Track additional curve and constraint work in the [sketch plan](product/sketch-first-modeling-plan.md). |
-| 3 · Part modeling | Named body outputs, [selected edges](../tests/e2e/selected-edge-treatment.spec.ts), [measurement](../tests/e2e/model-measurements.spec.ts), [patterns](../tests/e2e/body-pattern-ui.spec.ts), [Path Pattern](../tests/e2e/path-pattern-ui.spec.ts), Mirror, Shell, Sweep, Loft and [exact source import](../tests/e2e/exact-source-import-ui.spec.ts). | Check sibling isolation, explicit repair, model corpus invariants and large-pattern memory. See [expanded CAD delivery](product/expanded-cad-delivery-plan.md) for per-tool limits. |
+| 3 · Part modeling | Named body outputs, [selected edges](../tests/e2e/selected-edge-treatment.spec.ts), [measurement](../tests/e2e/model-measurements.spec.ts), [patterns](../tests/e2e/body-pattern-ui.spec.ts) with a [256 MiB display budget](architecture/geometry-and-parametrics.md#pattern-display-budget), [Path Pattern](../tests/e2e/path-pattern-ui.spec.ts), Mirror, Shell, Sweep, Loft and [exact source import](../tests/e2e/exact-source-import-ui.spec.ts). | Check sibling isolation, explicit repair, model corpus invariants and large-pattern memory. See [expanded CAD delivery](product/expanded-cad-delivery-plan.md) for per-tool limits. |
 | 4 · Print preparation | [Readiness and fit](../tests/e2e/print-readiness-and-fit.spec.ts), printer envelope, [prepared copies](../tests/e2e/print-preparation.spec.ts), mesh quality, [download and desktop handoff](../tests/e2e/document-export.spec.ts). | Qualify independent consumers, report unknown coverage and retain original CAD geometry. Physical claims need calibration prints. |
 | 5 · Alpha hardening | [PR checks](../.github/workflows/ci.yml), [portable candidate](local-release-candidate.md) and [desktop packaging and acceptance](desktop-release.md). | Finish device and user testing and record a decision for each advertised configuration. |
 
@@ -48,8 +48,9 @@ are distinct from retesting existing features on a release candidate.
   constraints. Track guided repair, wider reference support, variable completion and dedicated
   Pocket interaction against existing Remove behavior. Preserve legacy files when extending
   selectors or expressions.
-- **Large models.** Establish a whole-pattern mesh budget, including transient copies, and test
-  rejection and cleanup under memory pressure. Verify that property-based and golden models
+- **Large models.** Measure temporary arrays, native geometry and rendering memory beyond the
+  [pattern display budget](architecture/geometry-and-parametrics.md#pattern-display-budget).
+  Test cancellation and cleanup under device memory pressure. Verify that property-based and golden models
   expose missing and ambiguous references instead of selecting a different sibling.
 - **Print workflow.** Evaluate adaptive tessellation, validation profiles, progress, cancellation
   and durable reports on representative parts. Keep printer envelope, overhang, unsupported area
@@ -82,7 +83,8 @@ The [packaged regression](../tests/distribution/write-recovery.spec.ts) covers i
 writes, retry, Undo and rejection of the former writer after lease expiry. Investigate
 the [Firefox last-tab stall and intermittent project creation timeout](local-release-candidate.md#keyboard-focus-and-startup).
 The [local desktop packages](local-release-candidate.md#local-desktop-packages) passed
-archive checks. Repeat the [update flow](deployment.md#offline-and-update-flow) through
+archive checks. The extracted Mac app preserved a project through window closure and
+restart with the update check offline. Repeat the [update flow](deployment.md#offline-and-update-flow) through
 the native macOS and Windows installers. Keep browser caches separate from
 [semantic storage](architecture/local-first-storage.md#service-worker-and-updates).
 

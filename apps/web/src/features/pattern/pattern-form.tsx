@@ -22,7 +22,6 @@ import {
 import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
-import type { FeaturePreviewState } from "../preview/use-feature-preview"
 import type { ReferenceFrameOptions } from "../reference-geometry/reference-frame-options"
 import { ReferenceAxisSelection } from "../reference-geometry/reference-support-fields"
 import { type PathSketchOption, togglePathCurve } from "../sweep-loft/sweep-loft-form-model"
@@ -87,6 +86,7 @@ export type PatternFormCopy = ParameterPanelCopy &
   }
 type Props = FeatureParameterFormProps<PatternFormMode, PatternFormCopy> & {
   sourceAvailable: boolean
+  previewDiagnostic?: string | undefined
   referenceOptions?: ReferenceFrameOptions | undefined
   selectedFace?: ViewerSelection | null | undefined
   onPreviewChange?: ((feature: FeatureRecord | null) => void) | undefined
@@ -181,17 +181,12 @@ function patternExpressionFields(
     ? ([...commonExpressionFields, ...circularFields] as const)
     : (["count", "angle"] as const)
 }
-function panelMessage(
-  message: string | null,
-  sourceAvailable: boolean,
-  status: FeaturePreviewState["status"] | undefined,
-  copy: PatternFormCopy,
-  isPath: boolean,
-) {
+function panelMessage(message: string | null, props: Props, isPath: boolean) {
+  const { copy, sourceAvailable, previewStatus, previewDiagnostic } = props
   if (message) return message
   if (!sourceAvailable) return copy.unavailable
-  if (status !== "error") return null
-  return isPath ? copy.pathPreviewFailed : copy.previewFailed
+  if (previewStatus !== "error") return null
+  return previewDiagnostic ?? (isPath ? copy.pathPreviewFailed : copy.previewFailed)
 }
 type FormContext = Readonly<{
   props: Props
@@ -444,13 +439,7 @@ function PatternFormBody({
         copy={copy}
         legend={copy.parameters}
         disabled={view.busy}
-        message={panelMessage(
-          state.message,
-          props.sourceAvailable,
-          props.previewStatus,
-          copy,
-          view.isPath,
-        )}
+        message={panelMessage(state.message, props, view.isPath)}
         actions={
           <TaskPanelFormActions
             acceptLabel={featureActionLabel(props.mode.kind, copy.submit, "apply")}

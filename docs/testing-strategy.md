@@ -430,6 +430,12 @@ two-point split preview, while the Chromium, Firefox, and WebKit product flow ex
 Undo, exact solver status, and non-tangent Extend. Round and ellipse boundaries remain outside this
 slice until their exact intersection and persistent endpoint-constraint contracts are implemented.
 
+The [pattern kernel tests](../packages/geometry-worker/src/pattern-path-engine-kernel.test.ts)
+check the inclusive 256 MiB display limit, oversized projected copies, cached native
+tessellation, retention of the previous result and ownership after disposal. The
+[browser test](../tests/e2e/body-pattern-ui.spec.ts) requires actionable preview feedback,
+disabled Apply, recovery after reducing the count and unchanged history after Cancel and reload.
+
 The Linear Pattern slice adds pure domain coverage for bounded one/two-direction transform grids,
 shared-point cloning, internal-constraint identity remapping, rotation-compatible orientation intent,
 and fixed-constraint omission. Component coverage proves variable-aware TanStack Form parsing,

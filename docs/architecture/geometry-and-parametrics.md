@@ -102,7 +102,7 @@ trapezoid meridian; a zero top radius keeps the version-1 triangle. See
 Successful geometry carries a derived body catalog. A single-solid producer publishes one `result`
 entry sharing its root mesh buffers; Datum Planes, Datum Points and legacy multi-solid aggregates
 publish an empty catalog. Nonempty catalogs contain at most 256 unique roles, each a valid positive-volume single
-solid, and cover every root solid. This is not yet a total mesh-memory budget for patterns.
+solid, and cover every root solid.
 
 Document protocol 20 carries these catalogs. The document worker clones complete geometry before
 transferring deduplicated root/body mesh buffers, retaining reusable state. The application terminal
@@ -127,10 +127,25 @@ terminal-body consumption with rendering and export, retain legacy aggregate ide
 historical outputs only when explicitly requested. Whole-feature measurement clients remain
 compatible; see [ADR-0050](../adr/0050-constituent-body-measurements.md).
 
-These contracts implement part of Stage 2 of
-[ADR-0049](../adr/0049-constituent-body-identity-and-solid-patterns.md). Per-copy topology,
-explicit repair, and the complete linear/circular pattern UI and MCP workflows remain delivery
-gates. No pattern producer or named pattern command is delivered yet.
+### Pattern display budget
+
+Linear, circular and path patterns use the independent outputs described in
+[ADR-0049](../adr/0049-constituent-body-identity-and-solid-patterns.md). Each evaluation
+allows up to 256 MiB of display buffers across all instances, including the seed.
+[The worker](../../packages/geometry-worker/src/occt-mesh.ts) charges 24 bytes per vertex
+(position and normal) and 16 bytes per triangle (indices and face ID). It reserves four
+copies for the named outputs, their combined mesh and the document transfer of both.
+This leaves 64 MiB for the sum of the individual meshes.
+
+Projected copies reserve space before allocating their arrays. Native tessellation,
+including cache hits and projection fallback, reserves each face before reading its data
+into JavaScript. An overrun fails the evaluation before replacing the previous exact result.
+A saved pattern above the limit can fail to rebuild even when its count is valid. Reduce
+the count or simplify the source body. The worker does not lower mesh quality to fit.
+
+This accounting excludes temporary arrays, transform bases, native geometry, topology,
+GPU resources, other features and history. Measure those separately when qualifying a device.
+See the [calibration and recovery checks](../local-release-candidate.md#pattern-limit).
 
 ## Sketch representation
 
