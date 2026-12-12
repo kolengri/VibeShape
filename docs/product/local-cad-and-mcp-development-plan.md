@@ -1,6 +1,6 @@
 # Local CAD and MCP development plan
 
-**2026-12-12 review.** The TypeScript/OCCT edition implements core part editing and browser-owned automation.
+**2026-12-13 review.** The TypeScript/OCCT edition implements core part editing and browser-owned automation.
 For native pairing and standalone terminal review, see [Rune MCP](../../apps/rune/automation/README.md).
 The [roadmap](../roadmap.md) tracks the outstanding release work. Use the stage table for
 scope, the reference models for acceptance, and the [dated records](#delivery-records)
@@ -16,7 +16,7 @@ for the original test runs. A stage can have working code while its release test
 | M3 · Exact automation | [Real draft geometry](../../tests/e2e/automation-draft-geometry.spec.ts), [commit cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) and [ordinary persistence](../adr/0042-exact-automation-draft-application-path.md) share browser authority. | Ensure failed, cancelled, expired or stale work cannot publish. Revalidate the expected revision, actor, lease and allowed action at commit. |
 | M4 · Paired MCP | [Real stdio journey](../../tests/e2e/local-mcp.spec.ts), [solved profiles](../../tests/e2e/local-mcp-sketch-solution.spec.ts), [reload and revocation](../../tests/e2e/local-mcp-reload.spec.ts) and [binary exports](../../tests/e2e/local-mcp-binary-export.spec.ts) cover the first useful loop. | Match the advertised schemas to actual permissions, inspection, approval and failure paths. A working stdio loop does not establish parity across all tools and transports. |
 | M5 · Everyday parts | [Hole](../../tests/e2e/hole.spec.ts), [pattern outputs](../adr/0063-pattern-fan-out-and-captured-count-growth.md), [exact-body operations](../../tests/e2e/local-mcp-exact-bodies.spec.ts), [Revolve extents](../adr/0157-revolve-end-conditions-and-per-profile-outputs.md), [Scale](../adr/0152-draft-and-uniform-scale-features.md) and [expanded CAD](expanded-cad-delivery-plan.md) have bounded implementations. | For each advertised workflow validate creation, parameter edits, variables, dependencies, preview, Undo, persistence, export and named automation where supported. Verify memory limits on large patterns. |
-| M6 · Local release | The [portable candidate](../local-release-candidate.md) passed installation, offline reopen, worker interruption with reload, independent restoration and same-schema rollback on macOS. **Open.** | Test interrupted writes, schema changes, [native installers](../desktop-release.md), device accessibility and [production measurements](../roadmap.md#production-measurements). |
+| M6 · Local release | The [portable candidate](../local-release-candidate.md) passed installation, offline reopen, worker restart with reload, independent restoration, same-schema rollback, [interrupted writes and a schema 3 to 4 upgrade](../local-release-candidate.md#interrupted-writes-and-schema-upgrade) on macOS. **Open.** | Test [native installers](../desktop-release.md), device accessibility and [production measurements](../roadmap.md#production-measurements). Repeat recovery for each supported upgrade. |
 
 ## What complete MCP means for the first release
 

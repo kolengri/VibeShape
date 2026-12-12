@@ -1,9 +1,10 @@
 # Implementation roadmap
 
-Reviewed against the repository on **2026-12-12**. The first local release targets one complete
+Reviewed against the repository on **2026-12-13**. The first local release targets one complete
 journey from a parametric sketch to a checked part and a portable export. The
 [portable macOS test run](local-release-candidate.md) covers installed recovery, paired
-MCP and independent file reads on one build. **Public release remains on hold.**
+MCP, independent file reads and offline slicing. A [follow-up build](local-release-candidate.md#keyboard-focus-and-startup)
+corrects keyboard focus in Firefox. **Public release remains on hold.**
 
 This page sets priorities and release criteria for the TypeScript/OCCT edition.
 The [Rune edition](../apps/rune/README.md) has its own [Rust architecture](adr/0161-rune-rust-edition.md)
@@ -18,7 +19,7 @@ dated delivery notes describe the work at the time they were written.
 
 | Order | Work | Evidence needed to close it |
 | --- | --- | --- |
-| 1 | Protect saved work through installation and upgrades | Extend [installed recovery](#installed-recovery) to interrupted writes, schema changes and native installers. Preserve the last confirmed revision and a usable backup on every failure path. |
+| 1 | Protect saved work through installation and upgrades | Repeat [installed recovery](#installed-recovery) through native installers and each supported migration path. Preserve the last confirmed revision and a usable backup on every failure path. |
 | 2 | Extend CAD and MCP coverage | Repeat the [reference models](product/local-cad-and-mcp-development-plan.md#acceptance-models) on remaining devices. Compare declared capabilities with real-client coverage and exercise large patterns under memory pressure. |
 | 3 | Verify print and exchange results | Retain the independent reads. Check prepared output, slicing, handoff and calibration for each claimed configuration under [print acceptance](#print-acceptance). |
 | 4 | Set release budgets and check accessibility | Run [production measurements](#production-measurements) on named devices and complete keyboard, compact-layout and assistive-technology checks on the same core flows. |
@@ -32,7 +33,7 @@ requires a run against the candidate and a record of what passed, failed or was 
 | Original phase | Implemented scope and evidence | Remaining boundary |
 | --- | --- | --- |
 | 0 · Feasibility | The [six investigations](implementation-blueprint.md) cover the kernel, solver, stable references, 3MF, recovery and sandbox. | Preserve the fixtures. The reduced [extension decision](spikes/spk-006-extension-sandbox.md) does not authorize public third-party execution. |
-| 1 · Local foundation | Revisioned commands, worker rebuilds, a project library, [native backup and fresh Open](../tests/e2e/project-file.spec.ts) and [durable Undo/Redo](adr/0125-durable-saved-change-navigation.md). | Extend the same-schema rehearsal to migration failures. Keep imported history and quota limits explicit. |
+| 1 · Local foundation | Revisioned commands, worker rebuilds, a project library, [native backup and fresh Open](../tests/e2e/project-file.spec.ts), [durable Undo/Redo](adr/0125-durable-saved-change-navigation.md) and [interrupted migration](local-release-candidate.md#interrupted-writes-and-schema-upgrade). | Preserve recovery through native updates. Keep imported history and quota limits explicit. |
 | 2 · Sketch to solid | Constrained profiles, variables, [splines](adr/0158-interpolating-splines-and-model-spline-references.md), multi-profile [Extrude](../tests/e2e/extrusion.spec.ts) and [Revolve](../tests/e2e/revolve.spec.ts) with selectable axes and end conditions. | Exercise upstream edits, ambiguous references, failed solves and reopen on the bracket and bushing. Track additional curve and constraint work in the [sketch plan](product/sketch-first-modeling-plan.md). |
 | 3 · Part modeling | Named body outputs, [selected edges](../tests/e2e/selected-edge-treatment.spec.ts), [measurement](../tests/e2e/model-measurements.spec.ts), [patterns](../tests/e2e/body-pattern-ui.spec.ts), [Path Pattern](../tests/e2e/path-pattern-ui.spec.ts), Mirror, Shell, Sweep, Loft and [exact source import](../tests/e2e/exact-source-import-ui.spec.ts). | Check sibling isolation, explicit repair, model corpus invariants and large-pattern memory. See [expanded CAD delivery](product/expanded-cad-delivery-plan.md) for per-tool limits. |
 | 4 · Print preparation | [Readiness and fit](../tests/e2e/print-readiness-and-fit.spec.ts), printer envelope, [prepared copies](../tests/e2e/print-preparation.spec.ts), mesh quality, [download and desktop handoff](../tests/e2e/document-export.spec.ts). | Qualify independent consumers, report unknown coverage and retain original CAD geometry. Physical claims need calibration prints. |
@@ -75,9 +76,14 @@ project identity, committed revision and expected geometry at each transition.
 The [production browser test](../apps/web/offline-editor.spec.ts) covers a variable-driven box,
 offline reopen, failed integrity checks, a waiting update, copy isolation and same-schema rollback
 in Chromium, Firefox and WebKit. The [installed rehearsal](local-release-candidate.md#installed-recovery)
-also passed with two portable packages. Repeat the [update flow](deployment.md#offline-and-update-flow)
-through schema changes and interrupted writes. Test native macOS
-and Windows applications through their own update paths. Keep browser caches separate from
+also passed with two portable packages. The [schema 3 to 4 rehearsal](local-release-candidate.md#interrupted-writes-and-schema-upgrade)
+preserved the journal after an aborted upgrade and accepted an intact older backup.
+The [packaged regression](../tests/distribution/write-recovery.spec.ts) covers interrupted
+writes, retry, Undo and rejection of the former writer after lease expiry. Investigate
+the [Firefox last-tab stall and intermittent project creation timeout](local-release-candidate.md#keyboard-focus-and-startup).
+The [local desktop packages](local-release-candidate.md#local-desktop-packages) passed
+archive checks. Repeat the [update flow](deployment.md#offline-and-update-flow) through
+the native macOS and Windows installers. Keep browser caches separate from
 [semantic storage](architecture/local-first-storage.md#service-worker-and-updates).
 
 ## Print acceptance
@@ -85,7 +91,9 @@ and Windows applications through their own update paths. Keep browser caches sep
 The [packaged candidate](local-release-candidate.md#cad-automation-and-exchange) repeated the
 [December reference run](local-cad-qualification.md) and added an imported cube selected from
 two solids with identical bounds. FreeCAD validated five STEP exports. Two slicer families
-read STL and 3MF for the plate, bracket and enclosure. Slicing and physical checks remain open.
+read STL and 3MF for the plate, bracket and enclosure. [Bambu Studio](local-release-candidate.md#offline-slicing)
+sliced all six and produced outer-wall extrusion on every layer. Snapmaker Orca failed during
+profile loading. Other configurations and physical checks remain open.
 
 Export a bracket and a shelled enclosure as 3MF, STEP and STL. Record units, bounds, tolerances,
 solid or mesh validity and selected-body membership. Check STEP in an independent CAD reader.
@@ -103,7 +111,9 @@ supersedes that path for the product slicer workflow.
 
 The [controlled worker run](local-release-candidate.md#worker-and-allocator) passed both
 500 ms p95 limits and the 64 KiB retained allocator limit after the topology and fillet fix.
-These limits apply to the kernel fixture. End-to-end interaction budgets remain open.
+These limits apply to the kernel fixture. The [navigation timings](local-release-candidate.md#navigation-timings)
+cover a fresh browser context, one box and saved-project reload with software rendering.
+End-to-end interaction budgets remain open.
 
 Record the build, operating system, CPU, GPU, browser, model size, cold or warm state and sample
 count. Establish explicit budgets on representative hardware before using them to accept a build.

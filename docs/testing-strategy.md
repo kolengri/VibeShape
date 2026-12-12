@@ -523,8 +523,14 @@ loopback server and service worker. The test stops the server for offline naviga
 wrong WASM payload during installation, then verifies activation only after both tabs close.
 It checks native backup and copy isolation, original dimensions after rollback, source notices,
 cache ownership and automation route exclusion. Results go to `artifacts/offline/results`.
-These builds share a storage schema and use the development kernel. Installed platform updates,
-cross-version migrations and source-matched release builds need separate evidence.
+These builds share a storage schema and use the development kernel. For a built package, run
+`bun run test:distribution` with `VIBESHAPE_DISTRIBUTION_ROOT` pointing to the verified package.
+The [recovery test](../tests/distribution/write-recovery.spec.ts) aborts a pending commit, checks
+the backup after reload, retries once and verifies Undo. It advances the clock past the writer
+lease and checks that the previous owner cannot overwrite a second tab's revision.
+The [two-package migration rehearsal](local-release-candidate.md#interrupted-writes-and-schema-upgrade)
+separately covers schema 3 to 4, aborted upgrade and old backup import. Repeat it with the
+source-matched release build. Native platform updates require their own installation checks.
 
 ## Extension sandbox evidence
 

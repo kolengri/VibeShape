@@ -6,6 +6,9 @@ installation, offline recovery and independent file checks on one Mac. The
 performance budgets and observed user workflows. This record covers the TypeScript/OCCT
 editor and local stdio MCP. Desktop installers and Rune have separate delivery paths.
 
+The [December 13 follow-up](#keyboard-focus-and-startup) identifies a second build with a
+sketch focus fix. Unless stated otherwise, the measurements below apply to `51a1103f`.
+
 ## Build identity
 
 The host ran macOS 27.2.1 on an Apple M5 with 10 logical CPUs and 32 GiB of RAM, Bun 1.4.3
@@ -19,6 +22,8 @@ with its manifest. Another build of the same commit may have a different digest.
 | Candidate manifest | `704a5ac33aac4c54fff63a416f475d304bfd9f6f976bf2aabffad87365abffec` |
 | Previous release ID | `v1-2e5696558c7e-030395f862ec0557ba041c53` |
 | Previous manifest | `bafd7e2449e23eeb17f56305d4652867f62b20715583e32bf3675af9c55e5229` |
+| Schema 3 release ID | `v1-6b0ef5741b24-b23c89cfe3aee852a6d68bd3` |
+| Schema 3 manifest | `6df86df25df6fb42802259da2fd62017cd8c22e5bc8d8ec63d4f035dabc6f315` |
 | Candidate offline worker | `aada3f5b720b3cf04a39c6d4c2025f81cf55d856c8ecef8d08ec446e8abb4d95` |
 | OCCT WASM | `eb24a2724fffc11dfb492291947042cd948f139727243490151c06a3267430b6` |
 | OCCT corresponding source archive | `f7d35809206a62cc175a08bb782239b6e67afe8e4293a549c7def8aa105fecc1` |
@@ -70,10 +75,36 @@ installations on one loopback origin per profile. To repeat it, use the
    and verify the original again with no controlling service worker.
 
 All three engines passed. This exercises recovery **after reload** and a same-schema rollback.
-It does not demonstrate uninterrupted recovery during a write or reversal of schema changes.
 The [two-build test](../apps/web/offline-editor.spec.ts) separately exercises a rejected asset,
 a waiting update and offline reopen. Run it with
 `bun run --bun playwright test --config scripts/offline.config.ts --workers=1`.
+
+### Interrupted writes and schema upgrade
+
+On December 13 the [packaged recovery test](../tests/distribution/write-recovery.spec.ts)
+passed in Chromium, Firefox and WebKit. It aborts a visibility change after IndexedDB accepts
+both the journal and snapshot requests. After reload the backup contained the original
+snapshot and events. Retrying advanced exactly one revision. Undo after another reload restored
+both parts. A second tab initially had read-only access. After simulated lease expiry it
+committed a change, the old tab rejected an edit and the new owner's snapshot and events
+survived reload. This exercises transaction abort and lease expiry, without simulating power loss.
+
+A separate two-package rehearsal passed in the same three engines. Use disposable profiles
+and keep the same loopback origin across both installations.
+
+1. Install the schema 3 package from `6b0ef5741b246302fc79060188cafdde4ebc9c09` with
+   Bun 1.3.14. Save a box driven by `#width` at 24 mm and download its native backup.
+2. Switch to the candidate. Abort the IndexedDB upgrade transaction when it creates
+   `assetBlobs`. The editor reported a load failure. The database stayed at native version
+   30 without the new store. All four events, four snapshots and head revision 4 survived.
+3. Reopen without the abort. Native version 40 included the new store. The journal and
+   revision were unchanged, the box rendered and its width still referenced `#width`.
+4. Change one byte of `journal/versioned-suffix.jsonl` in a copy of the old backup and
+   repackage it. Import failed without changing project, event, snapshot or recovery records.
+   The intact backup opened under a new ID with matching features. The original snapshot
+   was unchanged.
+
+The abort preceded the schema commit. Downgrading a migrated database remains unsupported.
 
 ## Worker and allocator
 
@@ -190,7 +221,93 @@ PrusaSlicer 2.9.6 and Snapmaker Orca 2.4.1 repeated the [six mesh imports](local
 with the same dimensions, facet counts and volumes. Both reported manifold geometry.
 Orca also logged `calc_exclude_triangles` errors during import. The stable PrusaSlicer
 result does not qualify 3.0.0-alpha15, which reported 1607 instead of 1608 mm³ on the
-small SPK-004 fixture. No printer profile, toolpath or physical part was qualified.
+small SPK-004 fixture. Snapmaker Orca exited with signal 11 while loading settings for both
+bracket files. Its import result does not establish successful slicing.
+
+### Offline slicing
+
+On December 13 Bambu Studio 02.09.01.70 sliced the same six files in an isolated data
+directory. Resolve the bundled BBL preset inheritance and template includes before passing
+the machine and process to `--load-settings` and the filament to `--load-filaments`.
+Use `Bambu Lab X1 Carbon 0.4 nozzle`, `0.20mm Standard @BBL X1C` and
+`Bambu PLA Basic @BBL X1C` with `--arrange 1 --slice 0`. Check the effective settings
+with `--export-settings`. Passing only the leaf files produced zero filament density.
+
+| Model | Layers in both files | Final Z (mm) | Estimated filament (mm), STL / 3MF |
+| --- | ---: | ---: | ---: |
+| Plate | 20 | 4 | 3267.87 / 3267.77 |
+| Bracket | 20 | 4 | 2121.54 / 2121.54 |
+| Enclosure | 70 | 14 | 754.30 / 754.33 |
+
+Each slice produced one plate. Every layer advanced 0.2 mm and contained an outer-wall
+XY move with positive relative extrusion. Paths differed between formats. These checks
+establish file compatibility for this preset combination only. No job was sent to a printer.
+Support removal, calibration and physical dimensions remain unverified.
+
+## Keyboard focus and startup
+
+On December 13 Firefox failed two of 54 additional layout and keyboard cases on `51a1103f`.
+After using the pointer and then Home and ArrowRight, focus moved to Extrude and Revolve,
+but neither button matched `:focus-visible`. The [sketch toolbar](../tests/e2e/sketch-toolbar.spec.ts)
+now checks the focused command and its actual inset outline. The rail also shows the outline
+when a pointer click leaves a button focused. Both dark and light Firefox captures showed the ring.
+
+| Follow-up build | Identifier or SHA-256 |
+| --- | --- |
+| Source commit | `5734dcc54feb17c2100955af18426f31c274d07f` |
+| Release ID | `v1-5734dcc54feb-4b7ee4713b77108d0296a244` |
+| Manifest | `036f31d6c75562a5bf4adf531ec58ec3369be8aac3979c66f242778ddc7ddd25` |
+| Offline worker | `355b65f9b4a938af889758ab29f8d05ac6dd100757b8c6f4393d983b71ac6fb4` |
+
+The launcher verified all 81 files. The only runtime source change was the focus selector
+in `apps/web/src/styles.css`. Browser JavaScript chunks matched the first build after
+normalizing asset filenames. The offline worker inventory changed. The 102 extended checks
+and independent export measurements remain results for the first package.
+
+The distribution suite passed seven cases and skipped two redundant filesystem checks.
+All three engines repeated the installed upgrade, offline recovery, independent restore and
+same-schema rollback from `2e569655`. The two-package schema 3 to 4 rehearsal passed with
+a blank tab reserved for reopening after the abort. In Firefox, closing the last tab and
+then asking Playwright for a new one stalled before the next navigation. The diagnostic
+run timed out in `newPage` and logged a script timeout in the older package's Dexie
+`pagehide` handler. The log does not establish a cause. Restarting Firefox with the same
+on-disk profile after backup and again after the aborted upgrade preserved revision 4,
+rejected the damaged backup and restored the intact one. Keep last-tab recovery open.
+
+The layout run covered [compact forms](../tests/e2e/compact-forms.spec.ts),
+[Extrude](../tests/e2e/extrusion-compact.spec.ts), [Undo](../tests/e2e/document-undo.spec.ts),
+[modal focus](../tests/e2e/editor-shell-interactions.spec.ts), [History](../tests/e2e/history-profile-sources.spec.ts)
+and the sketch toolbar. All toolbar cases passed. Of 54 cases, 53 passed on the first run.
+One Firefox run at 1024 px stayed in the project library after clicking New project.
+The same case passed three isolated repeats and all 18 Firefox cases passed together
+on rerun. The cause remains unconfirmed.
+
+In a separate check, create eight boxes at 1024 × 720 and expand History as in the
+[hover fixture](../tests/e2e/history-hover.spec.ts). A vertical wheel event moved the
+track right and cleared the hover highlight. Scrolling back over Details returned it
+to the start. Native horizontal wheel input still moved the track. All three engines
+passed with Playwright input. A physical mouse on Windows remains untested.
+
+### Navigation timings
+
+Ten sequential Playwright runs used headless Chromium 151.0.7922.34 with SwiftShader on
+the same Mac. Each run used a fresh context and an already running loopback server. Measure
+with the page performance clock from navigation start. Create a project and a default box,
+then select Box 1 after the viewport reports one rendered feature and the project reports
+Saved. Stop when Scale is enabled. Export the backup, reload, repeat the selection and
+compare the saved snapshots. All ten matched.
+
+| From navigation start | Median | Range |
+| --- | ---: | ---: |
+| New blank project reports Saved | 878.7 ms | 872.7–888.5 ms |
+| New project through box creation, selection and Scale availability | 2224.5 ms | 2127.4–2237.4 ms |
+| Reload through selection and Scale availability | 973.9 ms | 966.8–1315.9 ms |
+
+After the first backup, Chromium estimated 31,880–31,998 bytes in IndexedDB and
+40,332,887 bytes in caches. After reload and the second backup it estimated 39,694–39,880
+and 46,970,591 bytes respectively. Backup sizes were 2,597–2,605 bytes. These samples include
+offline assets and browser overhead. They do not measure storage per feature. Timings include
+automation and exclude process startup. Hardware rendering and device budgets remain open.
 
 ## Separate desktop observations
 
@@ -200,8 +317,32 @@ to a fixture slicer passed. The two update fixtures initially expected startup n
 requests from an unpackaged launch and offered a version older than the running app.
 With a fixed test baseline of 0.1.0, both now check zero startup calls and exercise
 manual updates to 0.1.1. The error and download tests and 53 update unit tests passed.
-This covers simulated transport. Packaged startup and actual installer updates remain open.
+This covers simulated transport. Actual installer updates remain open.
 
-The dedicated macOS full-screen transition check failed with the console locked. The native
-window returned to its original state without sending an enter event. Repeat the unchanged
-[transition test](../tests/desktop/application.spec.ts) in an unlocked interactive session.
+The [full-screen transition test](../tests/desktop/application.spec.ts) initially failed with
+the console locked. With the Mac unlocked and the `5734dcc5` renderer, the unchanged test
+passed in the development host. It checks initial state, entry, exit and unsubscribe.
+
+### Local desktop packages
+
+The December 13 builds used a clean checkout of `5734dcc5`, version 0.1.14, Electron 44.9.1
+and the verified OCCT source bundle. Use the [macOS](desktop-macos.md#build-and-run)
+and [Windows](desktop-windows.md#build-and-package) packaging commands with separate fresh
+destinations. Neither package was published.
+
+| File | Signing | SHA-256 |
+| --- | --- | --- |
+| VibeShape-0.1.14-mac-arm64.dmg | Ad hoc, no notarization | `ce46a3ad6cceb4119ca5697b75657d5bc5ccd92c25689a9662d518993418a3c7` |
+| VibeShape-0.1.14-win-x64.zip | Unsigned | `9477262593706e63aea371e5da321040edf7d33ef4c548c4c30852dad9f003c4` |
+
+Both archive digests matched their receipts and checksum manifests. The copies of
+`main.cjs`, `preload.cjs`, `mcp.cjs` and `jev.cjs` matched both runtime inventories.
+The Windows ZIP passed `unzip -tq` and contained an x86-64 PE executable. This was a
+cross-build on macOS. Launch, update, persistence and input on Windows remain open.
+
+The DMG passed `hdiutil verify`. Mount it read-only and use `ditto` to copy the app to
+a fresh directory. The extracted app passed `codesign --verify --deep --strict` and
+`lipo -verify_arch arm64`. Its bundled icon matched the generated ICNS file. An existing
+VibeShape instance occupied port 43115, so the [packaged tests](desktop-macos.md#verification)
+did not run. Startup, full-screen transitions and project recovery from the extracted app
+remain unverified.
