@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { featureEvaluationInputSchema } from "@vibeshape/protocol"
+import { getOC } from "replicad"
 import { vi } from "../../../tests/unit/support/bun-test"
 import { type FeatureEvaluationInput, ReplicadGeometryEngine } from "./engine"
 
@@ -174,6 +175,48 @@ function supportedPathPattern(): FeatureEvaluationInput {
 }
 
 describe("path Pattern engine evaluation", () => {
+  it("meshes one seed and joins the exact per-copy faces in authored order", async () => {
+    await evaluate(boxInput())
+    const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+    // Advance the clock only while reading triangles, before the aggregate join.
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => reads.mock.calls.length)
+    try {
+      const result = await evaluate(pathPattern({ mode: "equal" }))
+      expect(reads).toHaveBeenCalledTimes(6)
+      expect(result.timings.tessellationMs).toBe(6)
+      const bodies = result.bodies ?? []
+      expect(result.mesh.positions).toEqual(
+        Float32Array.from(bodies.flatMap((b) => Array.from(b.mesh.positions))),
+      )
+      expect(result.mesh.triangleFaceIds).toEqual(
+        Uint32Array.from(bodies.flatMap((b) => Array.from(b.mesh.triangleFaceIds))),
+      )
+      expect(new Set(result.mesh.triangleFaceIds)).toEqual(
+        new Set(
+          result.topologyCandidates.filter((c) => c.kind === "face").map((c) => c.meshFaceId ?? -1),
+        ),
+      )
+      let offset = 0
+      for (const body of bodies) {
+        const x = body.mesh.positions.filter((_, i) => i % 3 === 0)
+        expect(Math.max(...x)).toBeCloseTo(body.shape.bounds.max[0], 4)
+        expect(Math.min(...x)).toBeCloseTo(body.shape.bounds.min[0], 4)
+        expect(body.mesh.indices.buffer).not.toBe(result.mesh.indices.buffer)
+        expect(new Set(body.mesh.triangleFaceIds)).toEqual(
+          new Set(
+            body.topologyCandidates.filter((c) => c.kind === "face").map((c) => c.meshFaceId ?? -1),
+          ),
+        )
+        offset += body.mesh.positions.length / 3
+      }
+      expect(Math.max(...result.mesh.indices)).toBe(offset - 1)
+    } finally {
+      clock.mockRestore()
+      reads.mockRestore()
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
   it("names every instance as an independent pattern output usable downstream", async () => {
     try {
       await evaluate(boxInput())

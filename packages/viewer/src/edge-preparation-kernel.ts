@@ -10,7 +10,7 @@ function transferableIndirection(array: Uint16Array | Uint32Array) {
     : new Uint32Array(buffer, array.byteOffset, array.length)
 }
 
-/** Runs only in the worker; shares Three's exact display-crease algorithm and threshold. */
+/** Shared crease threshold for worker jobs and bounded single-body previews. */
 export function prepareCreaseEdges(request: EdgePreparationRequest) {
   const geometry = new BufferGeometry()
   let edges: EdgesGeometry | undefined

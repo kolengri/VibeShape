@@ -1,9 +1,13 @@
 import type { Shape3D } from "replicad"
 import type { OpenCascadeInstance } from "replicad-opencascadejs"
-import { inspectOcctBody } from "./occt-body-validation"
-import { adoptOcctShape, castOcctShape } from "./occt-cast"
+import { inspectOcctBody, type TransformValidations } from "./occt-body-validation"
+import { castOcctShape } from "./occt-cast"
 import type { PatternPlacement } from "./occt-path-sampling"
 import { placeOcctShape } from "./occt-placement"
+
+import { adoptTransformedShape, type TransformMeshes } from "./occt-transform-mesh"
+
+export type PatternEvaluation = { meshes: TransformMeshes; validations: TransformValidations }
 
 type Axis = "X" | "Y" | "Z"
 type Vector3 = readonly [number, number, number]
@@ -79,6 +83,7 @@ function rotateCopy(
   center: Vector3,
   axis: Axis | Vector3,
   angle: number,
+  meshes?: TransformMeshes,
 ): Shape3D {
   const point = new occt.gp_Pnt_3(...center)
   try {
@@ -92,7 +97,7 @@ function rotateCopy(
           const builder = new occt.BRepBuilderAPI_Transform_2(source.wrapped, transform, true)
           try {
             if (!builder.IsDone()) throw new Error("OCCT pattern rotation did not complete.")
-            return adoptOcctShape(builder.Shape(), castOcctShape)
+            return adoptTransformedShape(source, builder, transform, castOcctShape, meshes)
           } finally {
             builder.delete()
           }
@@ -129,6 +134,7 @@ function placeCopy(
   occt: OpenCascadeInstance,
   source: Shape3D,
   placement: PatternPlacement,
+  meshes?: TransformMeshes,
 ): Shape3D {
   const [first, second, third] = placementMatrix(placement)
   if (!first || !second || !third || ![...first, ...second, ...third].every(Number.isFinite))
@@ -139,7 +145,7 @@ function placeCopy(
     const builder = new occt.BRepBuilderAPI_Transform_2(source.wrapped, transform, true)
     try {
       if (!builder.IsDone()) throw new Error("OCCT pattern placement did not complete.")
-      return adoptOcctShape(builder.Shape(), castOcctShape)
+      return adoptTransformedShape(source, builder, transform, castOcctShape, meshes)
     } finally {
       builder.delete()
     }
@@ -278,7 +284,11 @@ function validateInstance(
   // IsPartner detects shared native geometry even when placements differ.
   if (shape.wrapped.IsPartner(source.wrapped))
     throw new Error("Pattern instances must own independent copied geometry.")
-  if (previous.some((output) => shape.wrapped.IsPartner(output.shape.wrapped)))
+  if (
+    previous.some(
+      (output) => output.shape !== shape && shape.wrapped.IsPartner(output.shape.wrapped),
+    )
+  )
     throw new Error("Pattern instances must own distinct native copies.")
   validateBounds(operations.bounds(occt, shape))
   const metrics = operations.inspect(occt, shape)
@@ -297,14 +307,23 @@ function releaseFailedPattern(outputs: OwnedBodyPattern): boolean {
   }
   return released
 }
-export function createOcctPatternOperations(overrides: Partial<NativeOperations> = {}) {
+export function createOcctPatternOperations(
+  overrides: Partial<NativeOperations> = {},
+  evaluation?: PatternEvaluation,
+) {
   const operations: NativeOperations = {
     copy: (occt, source, translation) =>
-      placeOcctShape(occt, source, { translation: [...translation], rotation: [0, 0, 0] }),
-    rotate: rotateCopy,
-    place: placeCopy,
+      placeOcctShape(
+        occt,
+        source,
+        { translation: [...translation], rotation: [0, 0, 0] },
+        evaluation?.meshes,
+      ),
+    rotate: (occt, source, center, axis, angle) =>
+      rotateCopy(occt, source, center, axis, angle, evaluation?.meshes),
+    place: (occt, source, placement) => placeCopy(occt, source, placement, evaluation?.meshes),
     bounds: nativeBounds,
-    inspect: inspectOcctBody,
+    inspect: (occt, shape) => inspectOcctBody(occt, shape, evaluation?.validations),
     ...overrides,
   }
   return {
@@ -322,7 +341,7 @@ export function createOcctPatternOperations(overrides: Partial<NativeOperations>
           if (shape === source || outputs.some((output) => output.shape === shape))
             throw new Error("Pattern copies must have separate ownership.")
           outputs.push({ role: `pattern.instance.${index}`, shape })
-          validateInstance(operations, occt, source, shape, metrics, outputs.slice(0, -1))
+          validateInstance(operations, occt, source, shape, metrics, outputs)
         }
         return outputs
       } catch (error) {

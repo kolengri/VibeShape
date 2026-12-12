@@ -39,6 +39,8 @@ test("patterns a body along a picked sketch path, applies once, undoes, redoes a
   page,
 }) => {
   test.setTimeout(180_000)
+  // Keep the 60 mm endpoint below the floating command bar.
+  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto("/")
   await saved(page)
   const commands = page.getByRole("toolbar", { name: "Model commands" })

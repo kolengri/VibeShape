@@ -63,7 +63,14 @@ The evaluator returns:
 - typed diagnostics;
 - content hash.
 
-A feature never mutates its committed input shape. If the OCCT API uses mutable objects, the adapter establishes explicit copy and ownership boundaries.
+Scale, Placement, and Mirror transform copies and preserve the source geometry. The worker
+reuses validity and volume across consecutive calls to these operations. Other features and
+native consumers such as sectioning invalidate this evidence before accessing the registry
+because OCCT may change shared subshape tolerances in place. Standalone inspections always
+measure fresh values. The adapter owns copy and lifetime boundaries for mutable OCCT objects.
+
+Solid occurrences and unique subshape counts remain separate checks. Edge-to-face adjacency
+is indexed within each topology snapshot and never reused as persistent identity.
 
 ### Named body outputs
 
@@ -244,6 +251,12 @@ SPK-003 implements policy version `1` with a `0.22` maximum score and `0.035` am
 
 ## Dirty propagation and partial rebuild
 
+Each rebuild indexes authored inputs and source assets once. Content preparers share a frozen
+list of geometry records until the geometry index changes. A superseded generation stops
+dispatching new kernel evaluations and publishing progress. The worker validates the complete
+response, then copies the mesh buffers for transfer, preserving aliases between a root and its
+named bodies. The original buffers stay with the worker for later rebuilds.
+
 Exact topology-reference resolvers index complete geometric signatures within their own validated
 candidate set. Repeated reference projections reuse that index instead of serializing every candidate
 again for each query. Semantic and lineage precedence, duplicate ambiguity, explicit intent and
@@ -366,8 +379,29 @@ Mesh payload:
 
 Tessellation runs in the worker. The UI never builds an OCCT mesh. Changing display quality invalidates display mesh cache independently of B-Rep.
 
-The viewer keeps rendering and picking on the main thread, but prepares display crease edges in one
-reusable viewer-owned worker at the existing 28-degree threshold. For pickable bodies with at least 10,000
+Scale, Placement, and Mirror can reuse one private display mesh for a known source wrapper.
+Coordinate, normal, and index buffers in that cache are bounded to 16 MiB. Points stay in double
+precision until projection. The worker uses the OCCT transform matrix and its face history to
+map triangles to the new exact faces, reversing winding for reflections. Missing or ambiguous
+correspondence falls back to native tessellation. Reuse requires compatible angular tolerance
+and a scaled chord tolerance within the requested limit. When enlarging a body, the first
+rebuild can request finer triangles for nearby edits. When a final literal Scale above 1 and
+up to 2 immediately follows its single result source, the document worker can request half
+the chord tolerance while building that source. Clean sources stay clean. If refinement fails,
+the worker retries at the requested tolerance. Exact validation, topology capture and
+export meshing remain independent of this display cache.
+
+Pattern uses a separate cache for one evaluation. It builds the display mesh of the compound
+from its independently selectable bodies in authored order, retaining the native face IDs of
+the constituent shapes. Every copy still owns and validates its own exact solid. Within that
+evaluation, a named body can reuse measurements of compound subshapes after OCCT confirms
+identity, location and orientation. Each body rebuilds local IDs, adjacency and vertex samples
+and applies its own display and curve budgets.
+
+The viewer keeps rendering and picking on the main thread. A single non-pickable preview with at
+most 64 triangles and 192 vertices prepares crease edges in the same frame as the surface.
+Other meshes use one reusable viewer-owned worker. Both paths use the same validated 28-degree
+crease algorithm. For pickable bodies with at least 10,000
 triangles, the same job also builds an indirect `three-mesh-bvh` picking index. Its serialized roots
 and triangle indirection are transferred back with the edges and installed on that exact surface;
 original indices and triangle-to-face mapping remain unchanged. Each surface uses an instance-local

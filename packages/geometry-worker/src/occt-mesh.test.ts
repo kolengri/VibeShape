@@ -56,6 +56,7 @@ describe("owned OCCT tessellation adapter", () => {
     const transformation = createDeletable()
     const location = {
       ...createDeletable(),
+      IsIdentity: vi.fn(() => false),
       Transformation: vi.fn(() => transformation),
     }
     const normalsArray = {

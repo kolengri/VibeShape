@@ -125,6 +125,14 @@ function editedFeature() {
 }
 afterEach(cleanup)
 describe("Shell form and explicit opening repair", () => {
+  it("publishes a valid draft immediately for exact preview scheduling", () => {
+    const feature = editedFeature()
+    const form = setup({ kind: "edit", feature })
+    expect(form.onPreviewChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: feature.id, type: feature.type }),
+    )
+  })
+
   it("explains a failed exact preview, preserves the draft, and enables Apply only after recovery", async () => {
     const f = setup(mode, evidence, "loading")
     expect(screen.getByRole("progressbar")).toBeTruthy()

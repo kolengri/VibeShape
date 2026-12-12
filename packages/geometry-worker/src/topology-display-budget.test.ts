@@ -50,12 +50,15 @@ function testEdges(count: number) {
   const vector = (point: number[]) => ({ toTuple: () => point, delete: vi.fn() })
   return Array.from({ length: count }, (_, i) => ({
     wrapped: { bounds: [0, i, 0, 10, i, 0] },
-    geomType: "BSPLINE",
     hashCode: i + 1,
-    isClosed: false,
-    tangentAt: () => vector([1, 0, 0]),
-    startPoint: vector([0, i, 0]),
-    endPoint: vector([10, i, 0]),
+    curve: {
+      curveType: "BSPLINE",
+      delete: vi.fn(),
+      isClosed: false,
+      tangentAt: () => vector([1, 0, 0]),
+      startPoint: vector([0, i, 0]),
+      endPoint: vector([10, i, 0]),
+    },
     delete: vi.fn(),
   }))
 }
@@ -73,7 +76,10 @@ it("stops display sampling at the feature budget while retaining exact topology 
   expect(candidates[64]?.edgePolyline).toBeUndefined()
   expect(candidates[66]?.signature.geometryClass).toBe("BSPLINE")
   expect(snapshot.transientShapeKeys.get("edge:66")).toBe(67)
-  for (const edge of edges) expect(edge.delete).toHaveBeenCalledTimes(1)
+  for (const edge of edges) {
+    expect(edge.delete).toHaveBeenCalledTimes(1)
+    expect(edge.curve.delete).toHaveBeenCalledTimes(1)
+  }
   expect(boundsHandles).toHaveLength(67)
   for (const bounds of boundsHandles) expect(bounds.delete).toHaveBeenCalledTimes(1)
 })

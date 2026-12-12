@@ -12,27 +12,28 @@ export function edgeDisplayPolyline(edge: Edge, maximumPoints = 1025): Point[] |
     const first = adaptor.FirstParameter()
     const last = adaptor.LastParameter()
     if (!Number.isFinite(first) || !Number.isFinite(last) || last <= first) return undefined
-    const pointAt = (parameter: number): Point => {
-      const point = adaptor.Value(parameter)
-      try {
-        const coordinates: Point = [point.X(), point.Y(), point.Z()]
+    const scratch = new oc.gp_Pnt_1()
+    try {
+      const pointAt = (parameter: number): Point => {
+        adaptor.D0(parameter, scratch)
+        const coordinates: Point = [scratch.X(), scratch.Y(), scratch.Z()]
         if (!coordinates.every(Number.isFinite)) throw new Error("Invalid edge display coordinate.")
         return coordinates
-      } finally {
-        point.delete()
       }
+      const result: Point[] = [pointAt(first)]
+      const intervals = 16
+      let start = result[0] as Point
+      for (let index = 1; index <= intervals; index += 1) {
+        const from = first + ((last - first) * (index - 1)) / intervals
+        const to = first + ((last - first) * index) / intervals
+        const end = pointAt(to)
+        if (!appendInterval(pointAt, from, to, start, end, result, 0, pointBudget)) return undefined
+        start = end
+      }
+      return result
+    } finally {
+      scratch.delete()
     }
-    const result: Point[] = [pointAt(first)]
-    const intervals = 16
-    let start = result[0] as Point
-    for (let index = 1; index <= intervals; index += 1) {
-      const from = first + ((last - first) * (index - 1)) / intervals
-      const to = first + ((last - first) * index) / intervals
-      const end = pointAt(to)
-      if (!appendInterval(pointAt, from, to, start, end, result, 0, pointBudget)) return undefined
-      start = end
-    }
-    return result
   } catch {
     return undefined
   } finally {

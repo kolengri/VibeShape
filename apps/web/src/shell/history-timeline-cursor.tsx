@@ -167,7 +167,8 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     let disposed = false
     const watched = new Set<Animation>()
     const resize = new ResizeObserver(() => schedule())
-    const { updateEdges, disconnect } = bindHorizontalTrack(track)
+    const timeline = track.closest<HTMLElement>("[data-feature-timeline]") ?? track
+    const { updateEdges, disconnect } = bindHorizontalTrack(track, timeline)
     const measure = () => {
       scheduled = null
       updateEdges()

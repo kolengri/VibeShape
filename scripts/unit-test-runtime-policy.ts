@@ -3,7 +3,8 @@ import type { treeInputs } from "./unit-test-files"
 
 type Input = Awaited<ReturnType<typeof treeInputs>>[number]
 const engine = "packages/geometry-worker/src/engine.ts"
-const engineHash = "04af0edc2389566e865d8a998337c5442c2121e3be686a5bdbb28e2f7165fe22"
+export const reviewedGeometryEngineHash =
+  "07ae4f4eda96c56f5c63fdd0d7d8cbf92acf82ebc6531b25a0b2df89668429c7"
 const reflectedGlobals = new Map([
   ["tests/unit/support/dom.ts", "6ea7655949bb970b91af80fa86b8961f920bffe3e21c6fc848327223aecd26f7"],
   [
@@ -144,7 +145,7 @@ export function runtimePolicy(
     workerFactory:
       input.path === "tests/unit/support/vite-imports.ts" &&
       input.hash === "50e3af4758c9781f5e32fed28265318f4b60be258e554bd89d4f20b922ef4c11",
-    fetch: input.path === engine && input.hash === engineHash,
+    fetch: input.path === engine && input.hash === reviewedGeometryEngineHash,
     python: structural,
     memoryReport:
       structural && input.path === "packages/structural-optimization/tests/quick-wasm.test.ts",

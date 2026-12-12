@@ -4,7 +4,8 @@ import {
 } from "@vibeshape/protocol"
 import type { Shape3D } from "replicad"
 import type { OpenCascadeInstance } from "replicad-opencascadejs"
-import { adoptOcctShape, castOcctShape, type OcctShapeCaster } from "./occt-cast"
+import { castOcctShape, type OcctShapeCaster } from "./occt-cast"
+import { adoptTransformedShape, type TransformMeshes } from "./occt-transform-mesh"
 
 export function createOcctPlacementOperations(castShape: OcctShapeCaster) {
   return {
@@ -12,6 +13,7 @@ export function createOcctPlacementOperations(castShape: OcctShapeCaster) {
       opencascade: OpenCascadeInstance,
       source: Shape3D,
       parameters: PlacementFeatureContentParameters,
+      meshes?: TransformMeshes,
     ): Shape3D {
       const {
         translation: [tx, ty, tz],
@@ -40,7 +42,7 @@ export function createOcctPlacementOperations(castShape: OcctShapeCaster) {
         const builder = new opencascade.BRepBuilderAPI_Transform_2(source.wrapped, transform, true)
         try {
           if (!builder.IsDone()) throw new Error("OCCT placement did not complete.")
-          return adoptOcctShape(builder.Shape(), castShape)
+          return adoptTransformedShape(source, builder, transform, castShape, meshes)
         } finally {
           builder.delete()
         }
