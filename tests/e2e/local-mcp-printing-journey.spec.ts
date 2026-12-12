@@ -2,12 +2,11 @@ import { writeFile } from "node:fs/promises"
 import { z } from "zod"
 import { createMcpTestClient } from "../../apps/mcp-server/test/client"
 import { localToolOutputs } from "../../packages/automation-api/src/local-tools"
-import { createLengthQuantity } from "../../packages/domain/src/units"
 import { enableLocalAi, expectLocalAiReconnected } from "./application-menu-support"
 import { expect, test } from "./fixtures"
 import {
+  createPlateDraft,
   expectPlateGeometry,
-  mountingPlateSketches,
   plateIds,
   printingCommand,
   printingSuccess,
@@ -44,15 +43,6 @@ test("prints an editable MCP mounting plate while preserving a manual browser di
         await call("model_entity", { revision, entity: { kind, id } }),
       ),
     )
-  const mutate = async (
-    name:
-      | "create_variable"
-      | "create_sketch"
-      | "create_extrude"
-      | "create_hole"
-      | "set_variable_expression",
-    args: Record<string, unknown>,
-  ) => printingSuccess(localToolOutputs[name].parse(await call(name, args))).revision
   const expectCurrentPlate = async (width: number, diameter: number, afterRevision: number) => {
     await expect
       .poll(
@@ -93,72 +83,7 @@ test("prints an editable MCP mounting plate while preserving a manual browser di
     await enableLocalAi(page)
     await expect(page.getByRole("button", { name: "Stop AI", exact: true })).toBeVisible()
     const base = (await modelInfo()).summary.revision
-    const draft = printingSuccess(
-      localToolOutputs.create_draft.parse(await call("create_draft", { baseRevision: base })),
-    )
-    let revision = draft.revision
-    const definitions = [
-      { id: plateIds.width, name: "plateWidth", expression: "80 mm" },
-      { id: plateIds.depth, name: "plateDepth", expression: "40 mm" },
-      { id: plateIds.thickness, name: "plateThickness", expression: "4 mm" },
-      { id: plateIds.diameter, name: "screwDiameter", expression: "4.4 mm" },
-      { id: plateIds.offset, name: "edgeOffset", expression: "8 mm" },
-    ]
-    for (const [index, variable] of definitions.entries()) {
-      revision = await mutate("create_variable", {
-        draftId: draft.draftId,
-        baseRevision: revision,
-        commandId: printingCommand(500 + index),
-        variable: { schemaVersion: 0, ...variable },
-      })
-    }
-    const sketches = mountingPlateSketches()
-    revision = await mutate("create_sketch", {
-      draftId: draft.draftId,
-      baseRevision: revision,
-      commandId: printingCommand(510),
-      sketch: sketches.outline,
-    })
-    revision = await mutate("create_extrude", {
-      draftId: draft.draftId,
-      baseRevision: revision,
-      commandId: printingCommand(511),
-      featureId: plateIds.extrusion,
-      label: "Mounting plate",
-      dependencies: [],
-      references: [],
-      suppressed: false,
-      parameters: {
-        profile: sketches.profile,
-        distance: createLengthQuantity(4, "mm", "#plateThickness"),
-        symmetric: false,
-        operation: "new",
-      },
-    })
-    revision = await mutate("create_sketch", {
-      draftId: draft.draftId,
-      baseRevision: revision,
-      commandId: printingCommand(512),
-      sketch: sketches.centers,
-    })
-    await mutate("create_hole", {
-      draftId: draft.draftId,
-      baseRevision: revision,
-      commandId: printingCommand(513),
-      featureId: plateIds.holes,
-      label: "Four screw clearance holes",
-      dependencies: [plateIds.extrusion],
-      references: [],
-      suppressed: false,
-      parameters: {
-        sketchId: plateIds.centers,
-        pointIds: sketches.pointIds,
-        targetBody: { schemaVersion: 0, featureId: plateIds.extrusion, outputRole: "result" },
-        diameter: createLengthQuantity(4.4, "mm", "#screwDiameter"),
-        direction: "forward",
-        extent: "through-all",
-      },
-    })
+    const { draft, definitions, sketches } = await createPlateDraft(call, base)
     const preview = printingSuccess(
       localToolOutputs.preview_draft.parse(await call("preview_draft", { draftId: draft.draftId })),
     )
@@ -235,13 +160,17 @@ test("prints an editable MCP mounting plate while preserving a manual browser di
         await call("create_draft", { baseRevision: manual.summary.revision }),
       ),
     )
-    await mutate("set_variable_expression", {
-      draftId: changedDraft.draftId,
-      baseRevision: changedDraft.revision,
-      commandId: printingCommand(520),
-      variableId: diameter.definition.id,
-      expression: "5.4 mm",
-    })
+    printingSuccess(
+      localToolOutputs.set_variable_expression.parse(
+        await call("set_variable_expression", {
+          draftId: changedDraft.draftId,
+          baseRevision: changedDraft.revision,
+          commandId: printingCommand(520),
+          variableId: diameter.definition.id,
+          expression: "5.4 mm",
+        }),
+      ),
+    )
     const changedPreview = printingSuccess(
       localToolOutputs.preview_draft.parse(
         await call("preview_draft", { draftId: changedDraft.draftId }),

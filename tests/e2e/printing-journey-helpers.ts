@@ -140,6 +140,83 @@ export function mountingPlateSketches() {
   return { outline, profile, centers, pointIds }
 }
 
+export async function createPlateDraft(
+  call: (name: string, args: Record<string, unknown>) => Promise<unknown>,
+  base: number,
+) {
+  const mutate = async (
+    name: "create_variable" | "create_sketch" | "create_extrude" | "create_hole",
+    args: Record<string, unknown>,
+  ) => printingSuccess(localToolOutputs[name].parse(await call(name, args))).revision
+  const draft = printingSuccess(
+    localToolOutputs.create_draft.parse(await call("create_draft", { baseRevision: base })),
+  )
+  let revision = draft.revision
+  const definitions = [
+    { id: plateIds.width, name: "plateWidth", expression: "80 mm" },
+    { id: plateIds.depth, name: "plateDepth", expression: "40 mm" },
+    { id: plateIds.thickness, name: "plateThickness", expression: "4 mm" },
+    { id: plateIds.diameter, name: "screwDiameter", expression: "4.4 mm" },
+    { id: plateIds.offset, name: "edgeOffset", expression: "8 mm" },
+  ]
+  for (const [index, variable] of definitions.entries()) {
+    revision = await mutate("create_variable", {
+      draftId: draft.draftId,
+      baseRevision: revision,
+      commandId: printingCommand(500 + index),
+      variable: { schemaVersion: 0, ...variable },
+    })
+  }
+  const sketches = mountingPlateSketches()
+  revision = await mutate("create_sketch", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(510),
+    sketch: sketches.outline,
+  })
+  revision = await mutate("create_extrude", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(511),
+    featureId: plateIds.extrusion,
+    label: "Mounting plate",
+    dependencies: [],
+    references: [],
+    suppressed: false,
+    parameters: {
+      profile: sketches.profile,
+      distance: createLengthQuantity(4, "mm", "#plateThickness"),
+      symmetric: false,
+      operation: "new",
+    },
+  })
+  revision = await mutate("create_sketch", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(512),
+    sketch: sketches.centers,
+  })
+  revision = await mutate("create_hole", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(513),
+    featureId: plateIds.holes,
+    label: "Four screw clearance holes",
+    dependencies: [plateIds.extrusion],
+    references: [],
+    suppressed: false,
+    parameters: {
+      sketchId: plateIds.centers,
+      pointIds: sketches.pointIds,
+      targetBody: { schemaVersion: 0, featureId: plateIds.extrusion, outputRole: "result" },
+      diameter: createLengthQuantity(4.4, "mm", "#screwDiameter"),
+      direction: "forward",
+      extent: "through-all",
+    },
+  })
+  return { draft, revision, definitions, sketches }
+}
+
 export function expectPlateGeometry(
   entries: readonly ModelMeasurementEntry[] | undefined,
   width: number,
@@ -221,8 +298,12 @@ export async function saveModelExport(
   path: string,
   revision: number,
   format: "step" | "stl" | "3mf",
+  partId?: string,
 ) {
-  const response = await local.callTool({ name: "export_model", arguments: { revision, format } })
+  const response = await local.callTool({
+    name: "export_model",
+    arguments: { revision, format, partId },
+  })
   const link = response.content.find((item) => item.type === "resource_link")
   if (link?.type !== "resource_link") throw new Error(`The ${format} export has no resource link.`)
   const resource = await local.client.readResource({ uri: link.uri })

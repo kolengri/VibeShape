@@ -81,8 +81,8 @@ and Windows applications through their own update paths. Keep browser caches sep
 ## Print acceptance
 
 The [December reference run](local-cad-qualification.md) records independent STEP reads of the
-mounting plate, turned bushing and enclosure, plus STL and 3MF imports of the plate and enclosure
-in two slicer families. The complete bracket and physical checks remain open.
+mounting plate, patterned bracket, turned bushing and enclosure. Two slicer families read the
+STL and 3MF files for the plate, bracket and enclosure. Slicing and physical checks remain open.
 
 Export a bracket and a shelled enclosure as 3MF, STEP and STL. Record units, bounds, tolerances,
 solid or mesh validity and selected-body membership. Check STEP in an independent CAD reader.
