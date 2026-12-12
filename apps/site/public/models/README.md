@@ -1,4 +1,11 @@
-# Landing-page demonstration mesh
+# Editable example
+
+`bearing-plate.vshape` is an original VibeShape project saved in the editor before
+the recorded edit. Open it from Projects, edit Bearing bore in History, change Diameter
+from 32 to 32.2 mm, then choose Update hole. The dimensions are illustrative.
+The site uses the separate mesh below for the lightweight browser preview.
+
+## Landing-page demonstration mesh
 
 `demo-mounting-plate.stl` is an original display-only demonstration, authored for the
 VibeShape landing page under the repository's GPL-3.0-or-later license. It is not a

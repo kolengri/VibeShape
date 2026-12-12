@@ -58,17 +58,29 @@ catalogs, or browser-test fixtures and no site deployment. Changes to the tag or
 contract, supported platforms, or signing status require the corresponding site code, copy,
 tests, and deployment to be updated.
 
-## Hero playback
+## Bearing plate demonstration
 
-The hero plays its silent six-second H.264 introduction independently of scrolling, then plays
+The first screen pairs a generated plate illustration with a direct link to the hosted editor.
+Watch the edit scrolls to the local, silent screen recording and starts playback on request.
+Native controls include pause, seek and fullscreen. The poster and adjacent instructions also
+show the workflow when video playback is unavailable. The recording changes the center bore
+from 32 to 32.2 mm. The downloadable [native project](../apps/site/public/models/bearing-plate.vshape)
+retains the original 32 mm bore so visitors can repeat the edit. The site test opens the
+download with the project reader and checks that dimension.
+
+## Housing illustration playback
+
+The project example plays its silent six-second H.264 introduction independently of scrolling, then plays
 the final two source seconds backward over three seconds, easing back to the exploded mechanical
 housing at the four-second reference pose. Both directions are encoded in `media/hero-intro-return.mp4`;
 the browser never seeks from the final pose to the reference pose. A separate eight-second,
 60 fps H.264 loop moves slowly forward and backward with eased turns and a gentle vertical float.
-The browser plays this loop normally, without per-frame timeline seeks. The hero stays in normal document
+The browser plays this loop normally, without per-frame timeline seeks. The example stays in normal document
 flow at every screen size. Playback pauses while the visual is outside the viewport or the tab is
 hidden; returning resumes the introduction or the floating pose rather than restarting the story.
-Reduced-motion preferences show `media/hero-model.jpg` without fetching the video, and media or
+Visitors can also pause playback manually. A manual pause persists when the example leaves and
+reenters the viewport or the tab is hidden and restored. Reduced-motion preferences show
+`media/hero-model.jpg` without fetching the video, and media or
 autoplay failures also leave that poster visible.
 
 The original 3DBenchy mesh is CC0; its source and attribution are in `media/NOTICE.txt`. The remaining
@@ -76,7 +88,7 @@ geometry is a presentation illustration, not an editor recording. `media/hero-fl
 frames 109–131 of the original `media/hero-scroll.mp4`, with cosine timing, optical-flow interpolation,
 and a reversed return path. The loop begins and ends at the four-second reference pose so switching
 between the clips preserves the model's position. Both playback assets are encoded at 960 × 960,
-with H.264/yuv420p and MP4 fast-start metadata. The hero itself
+with H.264/yuv420p and MP4 fast-start metadata. The illustration itself
 requires no Three.js or CAD runtime.
 
 ## Spatial illustrations
@@ -89,6 +101,10 @@ Reduced-motion preferences show completed static illustrations and keep all cont
 These SVG/CSS illustrations use the existing theme tokens and do not load the CAD runtime.
 
 ## Interactive workflow model
+
+The How it works navigation link leads to an interactive workflow demo. The demo opens on
+Shape. Sketch illustrates the same plate and hole pattern, and Export explains the file choices.
+The editor link opens the regular editor without transferring the demonstration mesh.
 
 The Shape stage lazy-loads the existing `@vibeshape/viewer` viewport once its preview enters the
 viewport. Visitors can orbit a perforated mounting plate, use the editor's orientation inset,
