@@ -4,7 +4,7 @@ import { unsupportedBuiltin, unsupportedBuiltinMember } from "./unit-test-builti
 import { externalCall, externalEscape, workerConstructor } from "./unit-test-external-io"
 import { inside, type treeInputs } from "./unit-test-files"
 import { filesystemCall, readerEscape, unsupportedRead } from "./unit-test-readers"
-import { runtimePolicy } from "./unit-test-runtime-policy"
+import { reviewedGeometryEngineHash, runtimePolicy } from "./unit-test-runtime-policy"
 import {
   filesystemPath,
   literalValue,
@@ -56,8 +56,7 @@ function reviewedReader(input: Input, hashes: Map<string, string>, environment: 
   return (
     input.path === "packages/geometry-worker/src/engine-import-kernel.test.ts" &&
     input.hash === "5624a3f881248fc6a16aab07027bc5a1cf6302a2eb2518f20346650f74acfe70" &&
-    hashes.get("packages/geometry-worker/src/engine.ts") ===
-      "04af0edc2389566e865d8a998337c5442c2121e3be686a5bdbb28e2f7165fe22"
+    hashes.get("packages/geometry-worker/src/engine.ts") === reviewedGeometryEngineHash
   )
 }
 
