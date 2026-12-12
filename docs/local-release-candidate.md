@@ -123,6 +123,23 @@ that factor and center. Browser event timestamps and a DOM observer measured the
 These intervals end at UI state changes. They do not measure display scanout, isolate
 kernel time, establish a speedup over an earlier version or characterize complex models.
 
+## Pattern limit
+
+One separate packaged Chromium run started with a box and a cylinder and patterned the box.
+Before each preview, a count of 257 disabled Apply. Canceling 16, 64 and 256 instances at
+30 mm spacing preserved the original features and parts. Applying 256 instances produced
+257 parts. Reload preserved the part records and Undo restored both
+original parts and features.
+
+Sampling the renderer process with `ps` approximately every 200 ms showed 710 MiB resident
+at the first opening and a high sample of 1,380 MiB during Undo. This includes editor and
+worker memory and can miss transient peaks. It cannot establish how much was retained after
+cleanup. A separate four-cycle check repeated Apply, reload and Undo for 256 boxes. After
+requesting page garbage collection and waiting three seconds each time, the renderer samples
+were 931, 1,017, 977 and 1,020 MiB, compared with 638 MiB before the first cycle. These
+process samples include history and caches. Keep the whole-pattern memory budget open,
+especially for curved source geometry.
+
 ## CAD, automation and exchange
 
 All 102 extended checks passed, 34 in each of Chromium, Firefox and WebKit. These counts
@@ -174,3 +191,17 @@ with the same dimensions, facet counts and volumes. Both reported manifold geome
 Orca also logged `calc_exclude_triangles` errors during import. The stable PrusaSlicer
 result does not qualify 3.0.0-alpha15, which reported 1607 instead of 1608 mm³ on the
 small SPK-004 fixture. No printer profile, toolpath or physical part was qualified.
+
+## Separate desktop observations
+
+The [development Electron host](desktop-macos.md) used the same built editor in isolated
+profiles. Project persistence through restart, backup, MCP attachment, Stop AI and handoff
+to a fixture slicer passed. The two update fixtures initially expected startup network
+requests from an unpackaged launch and offered a version older than the running app.
+With a fixed test baseline of 0.1.0, both now check zero startup calls and exercise
+manual updates to 0.1.1. The error and download tests and 53 update unit tests passed.
+This covers simulated transport. Packaged startup and actual installer updates remain open.
+
+The dedicated macOS full-screen transition check failed with the console locked. The native
+window returned to its original state without sending an enter event. Repeat the unchanged
+[transition test](../tests/desktop/application.spec.ts) in an unlocked interactive session.
