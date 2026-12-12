@@ -304,6 +304,8 @@ test("keeps Fillet fields, pick buttons and Apply clickable in a 512 × 360 comp
   // 1024 × 720 at 200% zoom: the sheet is too short for a pinned footer above a usable body.
   await page.setViewportSize({ width: 512, height: 360 })
   await page.goto("/")
+  const tools = page.locator("[data-responsive-model-toolbar]")
+  const toolbarWidth = await tools.evaluate((node) => node.clientWidth)
   await invokeModelCommand(page, "Primitives", "Box")
   await page
     .getByRole("form", { name: "Create box", exact: true })
@@ -321,6 +323,7 @@ test("keeps Fillet fields, pick buttons and Apply clickable in a 512 × 360 comp
   const layout = form.locator('[data-slot="task-panel-layout"]')
   const content = form.locator('[data-slot="task-panel-content"]')
   const footer = form.locator('[data-slot="task-panel-footer"]')
+  expect(await tools.evaluate((node) => node.clientWidth)).toBe(toolbarWidth)
   await expectFlowFooterAtFirstRender(task, layout, footer)
   const contentBounds = await layoutBounds(content)
   // The footer follows the fields instead of covering them.

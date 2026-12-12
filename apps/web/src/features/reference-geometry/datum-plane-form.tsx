@@ -27,7 +27,7 @@ import {
   quantityExpression,
   submitFeatureMutation,
 } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
 
@@ -298,7 +298,7 @@ export function DatumPlaneForm({
           previewStatus={previewStatus}
           actions={
             <TaskPanelFormActions
-              acceptLabel={copy.submit}
+              acceptLabel={featureActionLabel(mode.kind, copy.submit)}
               ariaLabel={copy.title}
               cancelLabel={copy.cancel}
               disabled={disabled}

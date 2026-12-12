@@ -127,14 +127,17 @@ it("restores the coupon feature with its authored dimensions", () => {
   })
 })
 
-it("connects an unavailable target error to its full-width selector", async () => {
+it("prompts for an empty target only after interaction", async () => {
   const f = setup(undefined, "corner-relief")
-  await userEvent.click(screen.getByRole("button", { name: "Create" }))
   const target = screen.getByRole("combobox", { name: messages.app.fdm.target })
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(target.getAttribute("aria-required")).toBe("true")
+  target.focus()
+  await userEvent.tab()
   await waitFor(() => expect(target.getAttribute("aria-invalid")).toBe("true"))
   const error = document.getElementById(target.getAttribute("aria-describedby") ?? "")
   expect(error?.getAttribute("role")).toBe("alert")
-  expect(error?.textContent).toBe(messages.app.fdm.unavailable)
+  expect(error?.textContent).toBe(messages.app.fdm.chooseTarget)
   expect(f.onSave).not.toHaveBeenCalled()
 })
 
@@ -174,21 +177,45 @@ it("clears a saved sketch and its selected lines before choosing it again", asyn
     constraints: [],
   })
   const user = userEvent.setup()
-  const f = setup(undefined, "web", [sketch])
+  const emptySketch = sketchRecordSchema.parse({
+    ...sketch,
+    label: "Empty sketch",
+    id: "0195b5ac-b220-7a2c-8c33-67a36a7f8106",
+    entities: [],
+  })
+  const f = setup(undefined, "web", [sketch, emptySketch])
+  expect(screen.queryByRole("alert")).toBeNull()
+  const guidance = screen.getByRole("status")
+  expect(guidance.textContent).toBe("")
   const picker = screen.getByRole("combobox", { name: "Saved sketch" })
+  await user.click(picker)
+  await user.click(screen.getByRole("option", { name: "Empty sketch" }))
+  expect(screen.getByText(messages.app.fdm.noLines)).toBe(guidance)
   await user.click(picker)
   await user.click(screen.getByRole("option", { name: "Web profile" }))
   const line = screen.getByRole("checkbox", { name: "Line 1" }) as HTMLInputElement
+  const group = screen.getByRole("group", {
+    name: messages.app.fdm.lines,
+    description: messages.app.fdm.chooseLines,
+  })
+  expect(group.contains(line)).toBe(true)
+  expect(screen.getByText(messages.app.fdm.chooseLines)).toBe(guidance)
   await user.click(line)
+  expect(screen.queryByText(messages.app.fdm.chooseLines)).toBeNull()
+  expect(screen.getByRole("status")).toBe(guidance)
+  expect(guidance.textContent).toBe("")
+  expect(group.hasAttribute("aria-describedby")).toBe(false)
   expect(line.checked).toBe(true)
   await user.click(picker)
-  await user.click(screen.getByRole("option", { name: "Choose a saved sketch" }))
-  expect(picker.textContent).toBe("Choose a saved sketch")
+  await user.click(screen.getByRole("option", { name: messages.app.fdm.chooseSketch }))
+  expect(picker.textContent).toBe(messages.app.fdm.chooseSketch)
   expect(screen.queryByRole("checkbox", { name: "Line 1" })).toBeNull()
   expect(screen.queryByText(`Unavailable line: ${lineId}`)).toBeNull()
   await user.click(picker)
   expect(
-    screen.getByRole("option", { name: "Choose a saved sketch" }).getAttribute("aria-current"),
+    screen
+      .getByRole("option", { name: messages.app.fdm.chooseSketch })
+      .getAttribute("aria-current"),
   ).toBe("true")
   await user.click(screen.getByRole("option", { name: "Web profile" }))
   expect((screen.getByRole("checkbox", { name: "Line 1" }) as HTMLInputElement).checked).toBe(false)

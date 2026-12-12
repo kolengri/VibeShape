@@ -15,7 +15,7 @@ import { cadFormValidationLogic, useCadForm } from "../part-design/cad-form"
 import { isFeaturePreviewReady } from "../part-design/feature-preview-readiness"
 import { ParameterPanel, type ParameterPanelCopy } from "../part-design/parameter-panel"
 import { submitFeatureMutation } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
 import {
@@ -258,7 +258,7 @@ export function BodyCombinationForm({
             message={message}
             actions={
               <TaskPanelFormActions
-                acceptLabel={copy.submit}
+                acceptLabel={featureActionLabel(mode.kind, copy.submit)}
                 ariaLabel={copy.title}
                 cancelLabel={copy.cancel}
                 disabled={disabled}

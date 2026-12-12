@@ -17,7 +17,7 @@ export function AutomationReviewFrame(props: {
       aria-label={t("title")}
       className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l bg-panel"
     >
-      <TaskPanelLayout title={t("title")} actions={props.actions}>
+      <TaskPanelLayout contentClassName="min-h-8" title={t("title")} actions={props.actions}>
         <section aria-label={t("changes")} className="min-w-0">
           {props.diagnostic}
           <p className="text-xs text-muted-foreground">{props.description}</p>

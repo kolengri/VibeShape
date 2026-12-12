@@ -53,6 +53,7 @@ export function BodyFaceChecklist({
                   <label className="flex min-h-6 items-center gap-2 text-xs">
                     <input
                       type="checkbox"
+                      className="size-4 shrink-0 accent-primary"
                       name={name}
                       checked={selectedIds.includes(candidate.candidateId)}
                       onBlur={onBlur}

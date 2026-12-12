@@ -13,6 +13,7 @@ import {
   useState,
 } from "react"
 import { useHistoryNavigation } from "./history-navigation"
+import { bindHorizontalTrack } from "./horizontal-track"
 
 export type HistoryTimelineSegment = Readonly<{
   first: number
@@ -156,27 +157,6 @@ function pointerPosition(track: HTMLElement, layout: Layout, clientX: number) {
   )
 }
 
-function scrollHistory(track: HTMLElement, event: WheelEvent) {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.deltaX)
-    return
-  if (
-    event.target instanceof Element &&
-    event.target.closest("input, textarea, select, [contenteditable=true]")
-  )
-    return
-  const before = track.scrollLeft
-  track.scrollLeft += event.deltaY * wheelUnit(track, event)
-  if (track.scrollLeft !== before) event.preventDefault()
-}
-
-function wheelUnit(track: HTMLElement, event: WheelEvent) {
-  return event.deltaMode === WheelEvent.DOM_DELTA_LINE
-    ? 32
-    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-      ? track.clientWidth
-      : 1
-}
-
 function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: readonly Segment[]) {
   const handle = useRef<HTMLHRElement>(null)
   const [layout, setLayout] = useState<Layout>({ anchors: [], segments: [], settling: false })
@@ -187,13 +167,8 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     let disposed = false
     const watched = new Set<Animation>()
     const resize = new ResizeObserver(() => schedule())
-    const updateEdges = () => {
-      track.toggleAttribute("data-more-left", track.scrollLeft > 0.5)
-      track.toggleAttribute(
-        "data-more-right",
-        track.scrollWidth - track.clientWidth - track.scrollLeft > 0.5,
-      )
-    }
+    const timeline = track.closest<HTMLElement>("[data-feature-timeline]") ?? track
+    const { updateEdges, disconnect } = bindHorizontalTrack(track, timeline)
     const measure = () => {
       scheduled = null
       updateEdges()
@@ -276,19 +251,6 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     })
     observe()
     measure()
-    track.addEventListener("scroll", updateEdges)
-    const timeline = track.closest<HTMLElement>("[data-feature-timeline]") ?? track
-    const wheel = (event: WheelEvent) => {
-      // Keep native vertical scrolling available over a tall Details header.
-      if (
-        timeline.scrollHeight > timeline.clientHeight &&
-        event.target instanceof Node &&
-        !track.contains(event.target)
-      )
-        return
-      scrollHistory(track, event)
-    }
-    timeline.addEventListener("wheel", wheel, { passive: false })
     const events = [
       "transitionrun",
       "transitionend",
@@ -308,8 +270,7 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     for (const event of events) track.addEventListener(event, rowAnimation, true)
     return () => {
       disposed = true
-      track.removeEventListener("scroll", updateEdges)
-      timeline.removeEventListener("wheel", wheel)
+      disconnect()
       resize.disconnect()
       mutations.disconnect()
       for (const event of events) track.removeEventListener(event, rowAnimation, true)

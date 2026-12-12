@@ -140,7 +140,7 @@ function TextTask({
               <TextDimensions form={form} />
               <TextAlignment form={form} />
               <form.AppField name="kerning">
-                {(field) => <field.CheckboxField label={t("kerning")} />}
+                {(field) => <field.CheckboxField presentation="switch" label={t("kerning")} />}
               </form.AppField>
               <TextRegenerationNotice state={state} />
             </fieldset>

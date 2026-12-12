@@ -1,8 +1,8 @@
 import type { FeatureRecord, SketchRecord } from "@vibeshape/domain"
 import { useTranslations } from "@vibeshape/i18n"
-import { Field, FieldError, FieldLabel } from "@vibeshape/ui/components/field"
+import { Field, FieldError } from "@vibeshape/ui/components/field"
 import { Form } from "@vibeshape/ui/integrations/tanstack-form"
-import { type Ref, useState } from "react"
+import { type Ref, useId, useState } from "react"
 import { LocalizedSearchableSelectField } from "../../components/localized-searchable-select-field"
 import { TaskPanelContentProvider } from "../../components/task-panel-layout"
 import { BooleanParameterField } from "../part-design/boolean-parameter-field"
@@ -14,7 +14,7 @@ import {
   type FeatureParameterFormProps,
   submitFeatureMutation,
 } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
 import type { ReferenceFrameOptions } from "../reference-geometry/reference-frame-options"
@@ -81,6 +81,7 @@ function Toggle({
 export function FdmForm(props: FdmFormProps) {
   const { kind, mode } = props
   const t = useTranslations("app.fdm")
+  const lineHintId = useId()
   const state = useParameterFormState(props.variables)
   const title = t(mode.kind === "edit" ? "editTitle" : "title")
   const acceptLabel = t(mode.kind === "edit" ? "update" : "create")
@@ -89,6 +90,9 @@ export function FdmForm(props: FdmFormProps) {
     invalidExpression: t("invalidExpression"),
     invalidRange: t("invalidRange"),
     unavailable: t("unavailable"),
+    chooseSketch: t("chooseSketch"),
+    chooseTarget: t("chooseTarget"),
+    chooseLines: t("chooseLines"),
     staleRevision: t("staleRevision"),
     saveFailed: t("saveFailed"),
   }
@@ -151,6 +155,7 @@ export function FdmForm(props: FdmFormProps) {
     const sketch = props.sketches.find(({ id }) => id === values.sketchId)
     const lines =
       sketch?.entities.filter((entity) => entity.type === "line" && !entity.construction) ?? []
+    const lineHint = sketch && issues.lineIds && (lines.length ? issues.lineIds : t("noLines"))
     return (
       <>
         <form.AppField name="style">
@@ -172,6 +177,8 @@ export function FdmForm(props: FdmFormProps) {
           {(field) => (
             <field.SearchableSelectField
               label={t("sketch")}
+              required
+              error={values.sketchId ? issues.sketchId : undefined}
               onValueChange={() => {
                 form.setFieldValue("lineIds", [])
               }}
@@ -186,33 +193,47 @@ export function FdmForm(props: FdmFormProps) {
             />
           )}
         </form.AppField>
-        <form.Field name="lineIds">
-          {(field) => (
-            <Field orientation="vertical">
-              <FieldLabel>{t("lines")}</FieldLabel>
-              {lines.map((line, number) => (
-                <Toggle
-                  key={line.id}
-                  label={t("lineLabel", { number: number + 1 })}
-                  checked={field.state.value.includes(line.id)}
-                  onChange={(checked) =>
-                    field.handleChange(
-                      checked
-                        ? [...field.state.value, line.id]
-                        : field.state.value.filter((id) => id !== line.id),
-                    )
-                  }
-                />
-              ))}
-              {field.state.value
-                .filter((id) => !lines.some((line) => line.id === id))
-                .map((id) => (
-                  <FieldError key={id}>{t("missingLine", { id })}</FieldError>
+        {sketch && (
+          <form.Field name="lineIds">
+            {(field) => (
+              <fieldset
+                className="grid min-w-0 gap-1.5"
+                aria-describedby={issues.lineIds ? lineHintId : undefined}
+              >
+                <legend className="mb-1.5 text-xs font-medium">{t("lines")}</legend>
+                {lines.map((line, number) => (
+                  <label key={line.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0 accent-primary"
+                      checked={field.state.value.includes(line.id)}
+                      onChange={(event) =>
+                        field.handleChange(
+                          event.currentTarget.checked
+                            ? [...field.state.value, line.id]
+                            : field.state.value.filter((id) => id !== line.id),
+                        )
+                      }
+                    />
+                    {t("lineLabel", { number: number + 1 })}
+                  </label>
                 ))}
-              {issues.sketchId && <FieldError>{issues.sketchId}</FieldError>}
-            </Field>
-          )}
-        </form.Field>
+                {field.state.value
+                  .filter((id) => !lines.some((line) => line.id === id))
+                  .map((id) => (
+                    <FieldError key={id}>{t("missingLine", { id })}</FieldError>
+                  ))}
+              </fieldset>
+            )}
+          </form.Field>
+        )}
+        <p
+          role="status"
+          id={lineHintId}
+          className={lineHint ? "text-muted-foreground text-xs" : "sr-only"}
+        >
+          {lineHint}
+        </p>
         <form.AppField name="direction">
           {(field) => (
             <field.ChoiceField
@@ -264,7 +285,8 @@ export function FdmForm(props: FdmFormProps) {
         {(field) => (
           <field.SearchableSelectField
             label={t("target")}
-            error={issues.targetId}
+            required={kind !== "flexible-sleeve"}
+            error={field.state.value || field.state.meta.isTouched ? issues.targetId : undefined}
             placeholder={t("chooseTarget")}
             onValueChange={() => {
               state.clearSubmissionErrors()
@@ -391,7 +413,7 @@ export function FdmForm(props: FdmFormProps) {
                   message={message}
                   actions={
                     <TaskPanelFormActions
-                      acceptLabel={acceptLabel}
+                      acceptLabel={featureActionLabel(mode.kind, acceptLabel)}
                       ariaLabel={t("title")}
                       cancelLabel={t("cancel")}
                       disabled={disabled || !parsed.ok}

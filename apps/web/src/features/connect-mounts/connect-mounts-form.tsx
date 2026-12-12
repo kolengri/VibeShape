@@ -2,7 +2,7 @@ import type { FeatureRecord } from "@vibeshape/domain"
 import { useTranslations } from "@vibeshape/i18n"
 import { Form } from "@vibeshape/ui/integrations/tanstack-form"
 import { ParameterPanel } from "../part-design/parameter-panel"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { ConnectMountsFields } from "./connect-mounts-form-fields"
 import { type ConnectMountsFormProps, useConnectMountsDraft } from "./use-connect-mounts-draft"
@@ -45,7 +45,10 @@ export function ConnectMountsForm(props: ConnectMountsFormProps) {
                 message={state.message ?? (!feature ? t("validationSummary") : null)}
                 actions={
                   <TaskPanelFormActions
-                    acceptLabel={t(mode.kind === "edit" ? "update" : "create")}
+                    acceptLabel={featureActionLabel(
+                      mode.kind,
+                      t(mode.kind === "edit" ? "update" : "create"),
+                    )}
                     ariaLabel={copy.title}
                     cancelLabel={copy.cancel}
                     disabled={disabled || !feature}

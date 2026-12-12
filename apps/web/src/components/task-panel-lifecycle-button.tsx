@@ -9,7 +9,12 @@ import {
 import { cn } from "@vibeshape/ui/lib/cn"
 import { ApplyLabel } from "./apply-label"
 
-export type TaskActionLabel = string | Readonly<{ apply: string }>
+export type TaskActionLabel = string | Readonly<{ apply: string } | { update: string }>
+
+export function taskActionName(label: TaskActionLabel) {
+  if (typeof label === "string") return label
+  return "update" in label ? label.update : label.apply
+}
 
 export function TaskPanelLifecycleButton({
   kind,
@@ -24,7 +29,7 @@ export function TaskPanelLifecycleButton({
   presentation?: "icon" | "text"
   destructive?: boolean
 }) {
-  const name = typeof label === "string" ? label : label.apply
+  const name = taskActionName(label)
   const Icon = kind === "accept" ? Check : CancelIcon
   if (presentation === "text")
     return (
@@ -36,7 +41,7 @@ export function TaskPanelLifecycleButton({
         className={cn("min-w-20 max-w-full", className)}
       >
         <span className="min-w-0 truncate">
-          {typeof label === "string" ? label : <ApplyLabel />}
+          {typeof label === "string" ? label : <ApplyLabel editing={"update" in label} />}
         </span>
       </Button>
     )

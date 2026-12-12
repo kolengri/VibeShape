@@ -513,7 +513,7 @@ test.describe("selector-backed revolve", () => {
     await expect(reopenedForm.getByRole("combobox", { name: "Angle" })).toHaveValue("270 deg")
     await expect(reopenedForm.getByText("Sketch 1 · Line 1")).toBeVisible()
     await expect(
-      reopenedForm.getByRole("radio", { name: "Remove from body", exact: true }),
+      reopenedForm.getByRole("radio", { name: resultOperationLabels.remove, exact: true }),
     ).toBeChecked()
     await expect(
       reopenedForm.getByRole("button", { name: "Select Target body in 3D", exact: true }),
