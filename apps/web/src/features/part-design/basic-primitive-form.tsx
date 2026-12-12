@@ -40,7 +40,7 @@ import {
   type PrimitiveParameterPanelCopy,
 } from "./primitive-parameter-panel"
 import { type PrimitivePlacementRequest, usePrimitivePlacementRequest } from "./primitive-placement"
-import { TaskPanelFormActions } from "./task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "./task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "./use-debounced-feature-preview"
 import { useParameterFormState } from "./use-parameter-form-state"
 
@@ -436,7 +436,7 @@ export function BasicPrimitiveForm(props: BasicPrimitiveFormProps) {
           previewStatus={previewStatus}
           actions={
             <TaskPanelFormActions
-              acceptLabel={copy.submit}
+              acceptLabel={featureActionLabel(props.mode.kind, copy.submit)}
               ariaLabel={copy.title}
               cancelLabel={copy.cancel}
               disabled={disabled}

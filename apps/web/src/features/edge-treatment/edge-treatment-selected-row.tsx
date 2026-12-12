@@ -97,7 +97,7 @@ export function SelectedRowToggle({
         {...props}
         id={id}
         type="checkbox"
-        className={cn("size-3.5 rounded border-input accent-primary", className)}
+        className={cn("size-4 shrink-0 accent-primary", className)}
       />
       <label htmlFor={id} className="cursor-pointer whitespace-nowrap">
         {label}

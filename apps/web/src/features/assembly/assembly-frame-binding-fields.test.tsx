@@ -123,6 +123,29 @@ function BindingHarness({
   )
 }
 describe("saved frame binding identity", () => {
+  it("shows a compact coordinate without rounding the saved frame", async () => {
+    const f = fixture()
+    f.binding.pinRevision = 2
+    const coordinate = 4.440892098500627e-16
+    f.binding.originHint[1] = coordinate
+    const onSubmit = vi.fn()
+    render(
+      <I18nProvider i18n={i18n} initialLocale="en">
+        <BindingHarness f={f} onChange={vi.fn()} onSubmit={onSubmit} />
+      </I18nProvider>,
+    )
+    const origin = screen.getByRole("spinbutton", { name: "Origin hint Y (mm)" })
+    expect(origin).toHaveProperty("value", "4.440892e-16")
+    await userEvent.click(origin)
+    expect(origin).toHaveProperty("value", String(coordinate))
+    await userEvent.click(screen.getByRole("button", { name: "Apply binding" }))
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ originHint: [0, coordinate, 0] }),
+      ),
+    )
+    expect(origin).toHaveProperty("value", "4.440892e-16")
+  })
   it.each(["pin", "body"] as const)(
     "surfaces an unchanged shape with stale %s as unresolved until deliberate reselection",
     async (stale) => {

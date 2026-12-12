@@ -2,11 +2,10 @@ import { useTranslations } from "@vibeshape/i18n"
 import { printerProfileSchema } from "@vibeshape/protocol"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
+import { CheckboxField } from "@vibeshape/ui/components/checkbox-field"
 import { DialogBody, DialogFooter } from "@vibeshape/ui/components/dialog"
-import { fieldVariants } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
-import { cn } from "@vibeshape/ui/lib/cn"
 import { type ReactNode, useState } from "react"
 import { ApplyLabel } from "../components/apply-label"
 import { useViewerPreferences } from "../shell/viewer-preferences"
@@ -66,27 +65,19 @@ export function PrinterSettings({ closeAction }: { closeAction?: ReactNode }) {
         </div>
       </div>
       {error ? <Alert>{t("invalid")}</Alert> : null}
-      <label className={cn(fieldVariants({ orientation: "horizontal" }), "min-h-8 text-sm")}>
-        <span>{t("showBed")}</span>
-        <input
-          type="checkbox"
-          className="accent-primary"
-          checked={preferences.printBedVisible}
-          disabled={!profile}
-          onChange={(event) => preferences.actions.setPrintBedVisible(event.currentTarget.checked)}
-        />
-      </label>
-      <label className={cn(fieldVariants({ orientation: "horizontal" }), "min-h-8 text-sm")}>
-        <span>{t("showGrid")}</span>
-        <input
-          type="checkbox"
-          className="accent-primary"
-          checked={preferences.groundGridVisible}
-          onChange={(event) =>
-            preferences.actions.setGroundGridVisible(event.currentTarget.checked)
-          }
-        />
-      </label>
+      <CheckboxField
+        presentation="switch"
+        label={t("showBed")}
+        checked={preferences.printBedVisible}
+        disabled={!profile}
+        onChange={(event) => preferences.actions.setPrintBedVisible(event.currentTarget.checked)}
+      />
+      <CheckboxField
+        presentation="switch"
+        label={t("showGrid")}
+        checked={preferences.groundGridVisible}
+        onChange={(event) => preferences.actions.setGroundGridVisible(event.currentTarget.checked)}
+      />
     </>
   )
   const removeAction = profile ? (

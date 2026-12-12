@@ -39,6 +39,11 @@ for (const activation of ["double click", "repeated Enter", "repeated submit"] a
       await page.goto(`${origin}/authorize?client_id=test-client`)
       const code = page.getByRole("textbox", { name: "Pairing code" })
       const button = page.getByRole("button", { name: "Request tab approval", exact: true })
+      await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+        "content",
+        "light dark",
+      )
+      await expect(page.getByRole("main").locator("strong")).toHaveText("client.example")
       await code.fill("invalid")
       await button.click()
       await expect(button).toBeEnabled()
