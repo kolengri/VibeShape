@@ -127,7 +127,38 @@ test.describe("selector-backed extrusion", () => {
 
     await distance.fill("28 mm")
     await expect(viewport).toHaveAttribute("data-axial-gizmo-distance", "28")
-    await form.getByRole("checkbox", { name: "Extrude symmetrically" }).check()
+    const symmetric = form.getByRole("checkbox", { name: "Extrude symmetrically" })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await expect(symmetric).toHaveCSS("border-radius", "999px")
+    const thumb = () =>
+      symmetric.evaluate((control) => {
+        const view = control.ownerDocument.defaultView
+        if (!view) throw new Error("Missing extrusion view")
+        const style = view.getComputedStyle(control, "::before")
+        return [
+          style.borderRadius,
+          style.width,
+          style.height,
+          style.transform,
+          style.transitionDuration,
+        ]
+      })
+    expect(await thumb()).toEqual(["50%", "18px", "18px", "none", "0s"])
+    await symmetric.press("Space")
+    await expect(symmetric).toBeChecked()
+    expect(await thumb()).toEqual(["50%", "18px", "18px", "matrix(1, 0, 0, 1, 18, 0)", "0s"])
+    await expect(form.getByRole("checkbox", { name: "Reverse first direction" })).toBeDisabled()
+    await expect(form.getByRole("button", { name: "Create extrusion", exact: true })).toBeEnabled()
+    await symmetric.blur()
+    for (const theme of ["light", "dark"]) {
+      await page
+        .locator("html")
+        .evaluate((root, dark) => root.classList.toggle("dark", dark), theme === "dark")
+      await form.screenshot({
+        animations: "disabled",
+        path: test.info().outputPath(`extrude-${theme}.png`),
+      })
+    }
     await expect(viewport).toHaveAttribute("data-axial-gizmo-distance", "14")
 
     await form.getByRole("button", { name: "Cancel" }).click()

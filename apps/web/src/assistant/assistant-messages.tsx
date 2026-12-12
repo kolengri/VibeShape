@@ -552,7 +552,7 @@ export function AssistantMessages({
           size="icon-sm"
           variant="outline"
           aria-label={t("jumpToLatest")}
-          className="absolute right-3 bottom-2 rounded-full bg-background shadow-md"
+          className="absolute right-3 bottom-2 rounded-full bg-background shadow-overlay"
           onClick={scrolling.followLatest}
         >
           <ChevronDown aria-hidden="true" />
@@ -583,7 +583,7 @@ function AssistantMessageGroup({
       className={cn(
         "mb-4 min-w-0",
         message.role === "user" &&
-          "ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-secondary px-3 py-2 text-secondary-foreground",
+          "ml-auto w-fit max-w-[90%] rounded-lg rounded-tr-sm bg-secondary px-3 py-2 text-secondary-foreground",
       )}
     >
       <h3 className="mb-1 text-xs font-medium text-muted-foreground">

@@ -1251,7 +1251,7 @@ function ViewportMessage({
         SAFE_VIEWPORT_REGION,
       )}
     >
-      <div className="max-w-sm rounded-md bg-background/85 p-3 shadow-sm backdrop-blur-sm">
+      <div className="max-w-sm rounded-lg bg-background/85 p-3 backdrop-blur-sm">
         <p className="text-sm font-medium">{title}</p>
         {message.kind === "error" ? (
           <Alert className="mt-2">{message.text}</Alert>
@@ -1341,11 +1341,10 @@ function ViewportControls({
   return (
     <div
       className={cn(
-        "pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-1 rounded-md border bg-background/90 p-1 shadow-sm backdrop-blur-sm",
+        "pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-1 rounded-lg border bg-background/90 p-1 backdrop-blur-sm",
         SAFE_VIEWPORT_RIGHT,
       )}
     >
-      {viewControls}
       {selection || onEdgeClear ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1366,6 +1365,7 @@ function ViewportControls({
           <TooltipContent>{clearLabel}</TooltipContent>
         </Tooltip>
       ) : null}
+      {viewControls}
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1449,7 +1449,7 @@ function OriginPlaneSelectionOverlay({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-center shadow-sm backdrop-blur-sm",
+        "pointer-events-none absolute top-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-center backdrop-blur-sm",
         SAFE_VIEWPORT_CENTER,
       )}
     >
@@ -1555,7 +1555,7 @@ function PreviewStatus({ preview }: { preview: FeaturePreviewState | undefined }
       data-preview-loading={loading && !preview.assistantDraft}
       className={cn(
         "pointer-events-none absolute left-3 top-14 max-w-sm",
-        !showAlert && "rounded-md border bg-background/90 px-3 py-2 shadow-sm backdrop-blur-sm",
+        !showAlert && "rounded-lg border bg-background/90 px-3 py-2 backdrop-blur-sm",
         SAFE_VIEWPORT_LEFT,
       )}
     >
@@ -2399,7 +2399,7 @@ function WorldAxesLegend() {
     <div className="world-axes-area">
       <div
         aria-label={t("worldAxes")}
-        className="absolute bottom-0 left-0 size-[min(80px,100cqmin)] rounded-md bg-background/10 shadow-inner inset-ring inset-ring-border/70"
+        className="absolute bottom-0 left-0 size-[min(80px,100cqmin)] rounded-lg bg-background/10 inset-ring inset-ring-border/70"
         role="img"
       />
     </div>
@@ -2858,7 +2858,7 @@ function SketchReferenceSelectOtherOverlay({
       aria-activedescendant={activeOptionId}
       aria-label={t("selectOtherReference")}
       className={cn(
-        "pointer-events-auto absolute bottom-12 z-10 w-80 -translate-x-1/2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md",
+        "pointer-events-auto absolute bottom-12 z-10 w-80 -translate-x-1/2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-overlay",
         SAFE_VIEWPORT_CENTER,
       )}
       data-sketch-reference-select-other
@@ -2922,7 +2922,7 @@ function SupportFaceSelectOtherOverlay({
       aria-activedescendant={activeOptionId}
       aria-label={t("selectOtherSupport")}
       className={cn(
-        "pointer-events-auto absolute bottom-12 z-10 w-80 -translate-x-1/2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md",
+        "pointer-events-auto absolute bottom-12 z-10 w-80 -translate-x-1/2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-overlay",
         SAFE_VIEWPORT_CENTER,
       )}
       data-support-face-select-other
@@ -3004,7 +3004,7 @@ function SavedProfileKeyboardPicker({
   return (
     <fieldset
       className={cn(
-        "pointer-events-auto absolute left-3 top-3 z-10 rounded-md border bg-background/90 p-1 shadow-sm backdrop-blur-sm",
+        "pointer-events-auto absolute left-3 top-3 z-10 rounded-lg border bg-background/90 p-1 backdrop-blur-sm",
         SAFE_VIEWPORT_LEFT,
       )}
     >
@@ -3049,7 +3049,7 @@ function SavedProfileViewportChrome({
       {profilePreselectionLabel ? (
         <div
           className={cn(
-            "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur-sm",
+            "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs backdrop-blur-sm",
             SAFE_VIEWPORT_CENTER,
           )}
           role="status"
@@ -3130,7 +3130,7 @@ function SavedProfileSelectOtherOverlay({
       aria-activedescendant={`saved-profile-select-other-${selection.activeIndex}`}
       aria-label={t("selectOtherProfile")}
       className={cn(
-        "pointer-events-auto absolute bottom-12 z-20 w-80 -translate-x-1/2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md",
+        "pointer-events-auto absolute bottom-12 z-20 w-80 -translate-x-1/2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-overlay",
         SAFE_VIEWPORT_CENTER,
       )}
       data-saved-profile-select-other
@@ -3210,7 +3210,7 @@ function SketchReferenceSelectionStatus({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute left-3 top-3 rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur-sm",
+        "pointer-events-none absolute left-3 top-3 rounded-lg border bg-background/90 px-3 py-2 text-xs backdrop-blur-sm",
         SAFE_VIEWPORT_LEFT,
       )}
       role="status"
@@ -3231,7 +3231,7 @@ function SketchReferencePreselectionStatus({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur-sm",
+        "pointer-events-none absolute bottom-3 -translate-x-1/2 rounded-lg border bg-background/90 px-3 py-2 text-xs backdrop-blur-sm",
         SAFE_VIEWPORT_CENTER,
       )}
       role="status"
@@ -3262,7 +3262,7 @@ function SketchReferenceKeyboardPicker({
   return (
     <div
       className={cn(
-        "sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-3 focus-within:left-3 focus-within:z-10 focus-within:grid focus-within:gap-1 focus-within:rounded-md focus-within:border focus-within:bg-background focus-within:p-2 focus-within:shadow-sm",
+        "sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-3 focus-within:left-3 focus-within:z-10 focus-within:grid focus-within:gap-1 focus-within:rounded-lg focus-within:border focus-within:bg-background focus-within:p-2 focus-within:shadow-sm",
         SAFE_VIEWPORT_LEFT,
       )}
     >
@@ -3297,7 +3297,7 @@ function FaceIntersectionSelectionStatus({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute left-3 top-3 rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur-sm",
+        "pointer-events-none absolute left-3 top-3 rounded-lg border bg-background/90 px-3 py-2 text-xs backdrop-blur-sm",
         SAFE_VIEWPORT_LEFT,
       )}
       role="status"
@@ -3600,7 +3600,7 @@ function AxialGizmoSideControls({
   return (
     <fieldset
       className={cn(
-        "absolute right-3 top-14 z-10 grid min-w-0 grid-cols-2 gap-1 rounded-md border bg-background/90 p-1 shadow-sm backdrop-blur-sm",
+        "absolute right-3 top-14 z-10 grid min-w-0 grid-cols-2 gap-1 rounded-lg border bg-background/90 p-1 backdrop-blur-sm",
         SAFE_VIEWPORT_RIGHT,
       )}
     >
@@ -4110,7 +4110,7 @@ function ViewportAxialControls({
         <p
           role="status"
           className={cn(
-            "pointer-events-none absolute left-3 top-24 hidden w-72 rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur-sm peer-data-[axial-gizmo-drag-available=false]:block",
+            "pointer-events-none absolute left-3 top-24 hidden w-72 rounded-lg border bg-background/90 px-3 py-2 text-xs backdrop-blur-sm peer-data-[axial-gizmo-drag-available=false]:block",
             SAFE_VIEWPORT_LEFT,
           )}
         >

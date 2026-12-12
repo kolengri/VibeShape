@@ -8,7 +8,7 @@ function NotificationProvider(props: React.ComponentProps<typeof ToastPrimitive.
 }
 
 const notificationVariants = cva(
-  "pointer-events-auto flex items-start gap-2 rounded-md border bg-popover p-3 text-popover-foreground shadow-lg",
+  "pointer-events-auto flex items-start gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-overlay",
   {
     variants: {
       tone: { error: "border-destructive/40", success: "border-border" },

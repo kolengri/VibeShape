@@ -189,7 +189,7 @@ describe("CommandToolbar", () => {
     await user.click(direct)
     expect(actions.generativeDesign).toHaveBeenCalledTimes(1)
     act(() => direct.focus())
-    await size.resize(320)
+    await size.resize(370)
     const menu = screen.getByRole("button", { name: "Create" })
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Create")
     expect(screen.queryByRole("button", { name: "Generative Design" })).toBeNull()
@@ -216,7 +216,7 @@ describe("CommandToolbar", () => {
     const sweep = screen.getByRole("button", { name: "Sweep" })
     act(() => sweep.focus())
     const before = size.measurements()
-    await size.resize(320)
+    await size.resize(370)
     expect(size.measurements() - before).toBe(1)
     expect(screen.queryByRole("button", { name: "Sweep" })).toBeNull()
     const create = screen.getByRole("button", { name: "Create" })
@@ -827,6 +827,7 @@ describe("CommandToolbar", () => {
 describe("contextual Part toolbar", () => {
   const selectedExactPartId = partIdSchema.parse("10000000-0000-7000-8000-000000000001")
   it("reveals accessible icon actions for an exact current Part and dispatches its identity", async () => {
+    measuredToolbar(1200)
     renderToolbar(commands({ selectedExactPartId, partCombinationAvailable: true }))
     const group = screen.getByRole("group", { name: "Selected part actions" })
     for (const name of [
@@ -856,7 +857,16 @@ describe("contextual Part toolbar", () => {
     renderToolbar(commands(state))
     expect(screen.queryByRole("group", { name: "Selected part actions" })).toBeNull()
   })
+  it("retains Part actions in compact overflow without exposing unavailable combinations", async () => {
+    measuredToolbar(320)
+    renderToolbar(commands({ selectedExactPartId, partCombinationAvailable: false }))
+    await userEvent.click(screen.getByRole("button", { name: "Modeling actions" }))
+    expect(screen.queryByRole("option", { name: "Compound" })).toBeNull()
+    await userEvent.click(screen.getByRole("option", { name: "Split" }))
+    expect(actions.splitPart).toHaveBeenCalledWith(selectedExactPartId)
+  })
   it("hides combinations when fewer than two exact bodies are available", () => {
+    measuredToolbar(1200)
     renderToolbar(commands({ selectedExactPartId, partCombinationAvailable: false }))
     expect(screen.getByRole("button", { name: "Place / align faces" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Compound" })).toBeNull()

@@ -66,7 +66,7 @@ function SelectField({
           sideOffset={4}
           collisionPadding={8}
           className={cn(
-            "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
+            "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-overlay",
           )}
         >
           <SelectPrimitive.Viewport>

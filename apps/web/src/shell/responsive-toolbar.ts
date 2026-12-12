@@ -121,7 +121,8 @@ export function useResponsiveToolbar(
     )
     const fallback = fit.compact
       ? root?.querySelector<HTMLButtonElement>("[data-toolbar-menu]")
-      : group?.querySelector<HTMLButtonElement>("[data-toolbar-menu],button")
+      : (group?.querySelector<HTMLButtonElement>("[data-toolbar-menu]") ??
+        group?.querySelector<HTMLButtonElement>("button"))
     const targetButton = fallback ?? root?.querySelector<HTMLButtonElement>("button")
     targetButton?.focus()
   }, [fit])

@@ -209,11 +209,11 @@ selection across labels and trailing controls; child hover fills must not mask t
 
 ### Radius, Borders, and Shadows
 
-- Use one radius scale: 3 px for dense controls, 4 px for menus, 6 px for dialogs, and 10 px for the separate workspace panels and command toolbar.
+- Use a 4 px radius for controls and an 8 px radius for panels, toolbars, menus and dialogs. Switches use a round thumb on a pill-shaped track.
 - Pills are reserved for compact statuses, filters, or segmented choices; ordinary buttons are not pills.
 - One-pixel semantic borders define panel and control boundaries.
 - Focus rings are independent of borders and remain visible against adjacent surfaces.
-- Working panels have no ambient shadow. Popovers and dialogs use one shared elevation token.
+- Working panels, toolbars and their controls have no ambient shadow. Menus, popovers and dialogs share the overlay shadow token.
 
 ### Color and Semantic State
 
@@ -569,7 +569,7 @@ History uses compact, named feature icons by default, with equal 4 px padding ab
 - Use the ARIA toolbar pattern with one tab stop per toolbar and arrow-key movement among controls.
 - Group commands by creation, modification, view, and analysis; separate groups visually and semantically.
 - The active toggle or tool has `aria-pressed` or equivalent state and a non-color visual cue.
-- Overflow preserves command labels, shortcuts, enabled state, and grouping.
+- Overflow preserves command labels, shortcuts, enabled state, and grouping. Selected-part tools use the trailing space before Undo and Redo. Selecting or clearing a Part keeps the position and visibility of all regular tools unchanged.
 - A disabled command exposes a nearby reason when the user is likely to need it.
 
 ### Menus

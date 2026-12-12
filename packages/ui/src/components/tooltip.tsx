@@ -39,7 +39,7 @@ function TooltipContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          "pointer-events-none z-50 w-fit max-w-72 rounded-md border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-md",
+          "pointer-events-none z-50 w-fit max-w-72 rounded-lg border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-overlay",
           className,
         )}
         {...props}

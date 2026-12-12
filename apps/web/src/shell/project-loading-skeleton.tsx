@@ -54,7 +54,7 @@ export function ViewportLoadingSkeleton() {
       </div>
       <Skeleton className="absolute right-3 top-3 size-16" />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-4">
-        <Skeleton className="h-32 w-40 max-w-full rounded-xl" />
+        <Skeleton className="h-32 w-40 max-w-full rounded-lg" />
         <Skeleton className="h-3 w-24" />
       </div>
       <div className="absolute bottom-3 left-3 flex gap-2">

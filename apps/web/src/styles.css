@@ -41,7 +41,6 @@
 
 .cad-shell {
   --workspace-gap: 0.5rem;
-  --workspace-radius: 0.625rem;
   --application-bar-height: 5rem;
   --command-bar-height: 2.25rem;
   --status-bar-height: 1.75rem;
@@ -75,7 +74,7 @@
 .cad-shell nav[data-sketch-mode],
 .workspace-history > section {
   border: 1px solid var(--border);
-  border-radius: var(--workspace-radius);
+  border-radius: var(--surface-radius);
 }
 
 .cad-shell nav[data-sketch-mode] {
@@ -161,8 +160,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--workspace-radius);
-  box-shadow: var(--shadow-lg);
+  border-radius: var(--surface-radius);
 }
 
 .application-bar[data-unified-chrome] {
@@ -224,7 +222,7 @@
   overflow: hidden;
   pointer-events: auto;
   border: 1px solid var(--border);
-  border-radius: var(--workspace-radius);
+  border-radius: var(--surface-radius);
 }
 
 .workspace-panel--tree > aside {

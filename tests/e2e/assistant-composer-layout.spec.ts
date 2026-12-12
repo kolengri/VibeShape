@@ -304,7 +304,10 @@ test("fits compact session controls and returns to the latest turn when sending 
   await panel.getByRole("button", { name: "Model and settings", exact: true }).click()
   const picker = page.getByRole("dialog", { name: "Model and settings" })
   await expect(picker.getByRole("option", { name: "6.1 Sol", exact: true })).toBeVisible()
-  await expect(picker.getByRole("switch", { name: "Fast mode" })).not.toBeChecked()
+  const fast = picker.getByRole("switch", { name: "Fast mode" })
+  await expect(fast).not.toBeChecked()
+  await expect(fast).toHaveCSS("border-radius", "999px")
+  await expect(fast.locator('[data-slot="switch-thumb"]')).toHaveCSS("border-radius", "50%")
   for (const name of ["Agent mode", "Collaboration mode", "Reasoning effort"]) {
     await expect(picker.getByRole("combobox", { name, exact: true })).toBeVisible()
   }
