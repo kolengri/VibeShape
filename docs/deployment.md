@@ -51,13 +51,13 @@ browser storage. The server never exposes project files on a network interface.
 For rollback, stop the owning MCP client, switch the isolated checkout to the previous accepted
 commit, rerun `prepare:local` with the same source bundle, and reconnect at the same origin.
 Export `.vshape` backups before upgrades. Never clear browser storage as a rollback step.
-Restart loses uncommitted drafts and session Undo/Redo navigation; committed projects persist in
+Restart loses uncommitted drafts. Committed projects and durable saved changes persist in
 the browser. A lost commit response requires inspecting the current revision before retrying.
 
 Auto-apply is an explicit opt-in for valid allowlisted CAD edits in one paired browser session;
 it is off by default and ends on disconnect, reload, or project change. It grants no background
 or cross-project authority. The current local delivery does not claim headless geometry, remote HTTP MCP,
-full feature parity, or an installed/offline update lifecycle. Public hosting still requires the
+full feature parity, or cross-platform release qualification. Public hosting still requires the
 release gates below and in [Licensing](licensing.md).
 
 | Mode | Purpose | Network after installation |
@@ -100,13 +100,24 @@ Do not enable cross-origin isolation speculatively; it changes hosting and integ
 
 ## Offline and update flow
 
-1. First load obtains the versioned application shell, worker, and WASM.
-2. Service-worker precache completes and reports offline readiness.
-3. A new build downloads in the background.
-4. Activation waits while a dirty project is open.
-5. The UI offers snapshot save or recovery export before reload.
-6. Storage migrations run backup-first after reload.
-7. Failure preserves the previous semantic snapshot and follows the tested application-shell rollback strategy.
+Serve the production build at the root of a dedicated secure origin. Open Projects and wait for
+**Editor available offline** before disconnecting. Keep using the displayed origin and browser
+profile. A different host, port or profile has separate storage. Browsers can evict site data.
+Keep external `.vshape` backups.
+
+The build emits `app.webmanifest` and `offline.js`. The latter pins the HTML, core browser and
+worker code, fonts, icons, WASM, licenses and source instructions by SHA-256. Local packaging
+and Cloudflare staging regenerate the inventory after preparing the source page. Source archives
+and the optional structural analysis runtime require the server. Development and Electron skip
+registration. Loopback navigation checks the root HTML with a 2.5-second timeout so a launcher can switch
+between standalone editing and paired MCP on the same port. Only matching HTML is accepted. Offline launches always use standalone HTML.
+MCP, remote services and third-party requests never use the shell cache.
+
+If installation fails, the previous version remains active. **Update ready** means the new build
+has downloaded. Finish edits, save a native backup, close all tabs and installed windows for the
+origin, then reopen. Reloading one tab can leave the old build active. To roll back, serve the
+previous compatible build at the same origin and repeat the sequence. Restoring application
+files cannot reverse a schema migration. Test compatibility and preserve backups before upgrades.
 
 ## Future local distribution
 

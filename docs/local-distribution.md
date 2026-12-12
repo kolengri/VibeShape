@@ -102,8 +102,9 @@ the stale lock and retrying; the launcher does not assume that an existing lock 
 
 An update or rollback affects the next explicit launch. It never restarts a running editor or MCP
 client, registers a server, edits configuration, installs a login item, or starts a daemon.
-Restarting loses uncommitted drafts and transient Undo/Redo navigation; saved projects remain in
-the browser. If a commit response was lost, inspect the actual model revision before retrying.
+A browser may initially show its cached build. Follow the [offline update steps](deployment.md#offline-and-update-flow)
+and close every tab for the origin after saving a backup. Restarting loses uncommitted drafts.
+Saved projects and durable saved changes remain in the browser. If a commit response was lost, inspect the actual model revision before retrying.
 Rollback selects earlier application files. It does not reverse document-schema migrations or
 guarantee that future migrated documents are readable by an older application; keep native backups.
 

@@ -4434,6 +4434,13 @@
         "staleStore": "Plugins changed in another tab. Review the current list and try again."
       }
     },
+    "offline": {
+      "installing": "Preparing the editor for offline use.",
+      "ready": "Editor available offline.",
+      "waiting": "Update ready. Finish edits and save a .vshape backup before closing all VibeShape tabs and reopening the editor.",
+      "unavailable": "Offline editing is unavailable in this browser session.",
+      "storage": "{status} This browser stores projects at {origin}. A different address or port opens a separate library."
+    },
     "projectTabs": {
       "closing": "Closing project…",
       "working": "Opening project…",

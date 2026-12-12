@@ -19,6 +19,7 @@ const mimeTypes: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
   ".json": "application/json",
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
@@ -87,7 +88,7 @@ export async function createStaticEditor(input: {
   const root = await realpath(input.directory)
   const indexPath = resolve(root, "index.html")
   const source = await readFile(indexPath, "utf8")
-  const html = input.api
+  const liveHtml = input.api
     ? source.replace("<head>", '<head><meta name="vibeshape-local-automation" content="1">')
     : source
   const origin = new URL(input.origin)
@@ -97,6 +98,7 @@ export async function createStaticEditor(input: {
     try {
       const file = await resolveStaticFile(root, url.pathname)
       if (!file) return new Response(null, { status: 404, headers })
+      const html = request.headers.get("X-VibeShape-Offline") === "standalone" ? source : liveHtml
       const body =
         request.method === "HEAD"
           ? null

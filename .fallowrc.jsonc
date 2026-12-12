@@ -15,6 +15,10 @@
     "tests/desktop/fixtures/acp-agent.cjs",
     // Playwright imports this renderer through Vite's browser module URL.
     "apps/web/src/test-support/viewport-grid-fixture.tsx",
+    // The packager reads the classic worker template by path. Playwright loads setup by filename.
+    "apps/web/offline-worker.js",
+    "apps/web/offline-builds.ts",
+    "scripts/offline.config.ts",
     "apps/web/public/persistence-spike-sw.js",
     "apps/web/src/spikes/geometry-worker.ts",
     "apps/web/src/spikes/body-selection.tsx",

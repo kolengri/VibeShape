@@ -71,8 +71,10 @@ project identity, committed revision and expected geometry at each transition.
 4. Restore the backup as a fresh project. Edit the copy and confirm the original is unchanged.
    Include an older format fixture and reject corrupt history without publishing a partial project.
 
-[SPK-005](spikes/spk-005-local-first.md) exercised a spike shell. The production browser still
-needs the [offline and update flow](deployment.md#offline-and-update-flow). Test packaged macOS
+The [production browser test](../apps/web/offline-editor.spec.ts) covers a variable-driven box,
+offline reopen, failed integrity checks, a waiting update, copy isolation and same-schema rollback
+in Chromium, Firefox and WebKit. Repeat the [update flow](deployment.md#offline-and-update-flow)
+on the actual release packages with the migration and failure cases above. Test packaged macOS
 and Windows applications through their own update paths. Keep browser caches separate from
 [semantic storage](architecture/local-first-storage.md#service-worker-and-updates).
 

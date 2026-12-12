@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, mock } from "bun:test"
+import { createHash } from "node:crypto"
 import { cloudflareResponseHeaders } from "../tests/e2e/cloudflare-header-support"
 import { vi } from "../tests/unit/support/bun-test"
 
@@ -66,6 +67,30 @@ function fixture(overrides: Record<string, string | Uint8Array> = {}) {
 }
 
 describe("Cloudflare static staging", () => {
+  it("binds the offline cache to the final notice page and leaves source archives on demand", () => {
+    const { source, output } = fixture({
+      "apps/web/dist/offline.js": "local worker",
+      "apps/web/dist/app.webmanifest": "{}",
+      "apps/web/dist/brand/app-icon.png": "logo",
+      "apps/web/dist/apple-touch-icon.png": "touch",
+      "apps/web/dist/favicon-192.png": "large",
+      "apps/web/dist/favicon-32.png": "small",
+      "apps/web/dist/favicon.ico": "favicon",
+    })
+    prepareCloudflareSite(source, output)
+    const worker = readFileSync(join(output, "offline.js"), "utf8")
+    const digest = createHash("sha256")
+      .update(readFileSync(join(output, "sources/index.html")))
+      .digest("base64")
+    expect(worker).toContain(JSON.stringify(["/sources/index.html", `sha256-${digest}`]))
+    expect(worker).toContain("/sources/RECONSTRUCT.txt")
+    expect(worker).not.toContain("vibeshape-source.tar")
+    const other = `${output}-relay`
+    prepareCloudflareSite(source, other, "https://vibeshape-mcp.example.com/mcp")
+    expect(readFileSync(join(other, "offline.js"), "utf8")).not.toBe(worker)
+    expect(readFileSync(join(source, "apps/web/dist/offline.js"), "utf8")).toBe("local worker")
+  })
+
   it("allows anonymous CORS only for the public UI runtime while retaining global CORP", () => {
     const { source, output } = fixture()
     prepareCloudflareSite(source, output, "https://vibeshape-mcp.example.com/mcp")

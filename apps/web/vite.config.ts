@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import license, { type Dependency } from "rollup-plugin-license"
 import { type ConfigEnv, defineConfig, type Plugin, type ViteDevServer } from "vite"
+import { writeOfflineShell } from "../../scripts/offline-shell.ts"
 import { structuralRuntimePlugin } from "./structural-runtime-plugin.ts"
 import { WorkerLicenseInventory } from "./worker-license-inventory"
 
@@ -162,6 +163,14 @@ export default defineConfig(async (environment) => {
       workerLicenseNotices(workerInventory),
       structuralRuntimePlugin(),
       ...bundledLicensePlugins("sources/browser-licenses.txt"),
+      {
+        name: "vibeshape-offline-shell",
+        apply: "build",
+        writeBundle({ dir }: { dir?: string }) {
+          if (!dir) throw new Error("Missing browser build directory.")
+          writeOfflineShell(dir)
+        },
+      },
     ],
     worker: {
       plugins: () => bundledLicensePlugins("sources/worker-licenses.txt", workerInventory),

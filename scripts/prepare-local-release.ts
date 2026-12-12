@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { sha256 } from "./occt-build-artifacts"
 import { OCCT_COMPLIANCE_BUNDLE_NAME, verifyOcctComplianceBundle } from "./occt-compliance-bundle"
 import { assertSuccessfulOcctProcess } from "./occt-process"
+import { writeOfflineShell } from "./offline-shell"
 
 // Local delivery deliberately uses the source-matched kernel, never the npm feasibility artifact.
 const root = resolve(import.meta.dirname, "..")
@@ -54,6 +55,7 @@ VibeShape is GPL-3.0-or-later. OCCT is LGPL-2.1 with its additional exception.</
 <p>Application source is in the accompanying VibeShape checkout. This is a local delivery,
 not a public release compliance certification.</p></html>\n`,
 )
+writeOfflineShell(dist)
 const artifacts = readdirSync(join(dist, "assets"))
   .filter((name) => name.endsWith(".wasm"))
   .map((name) => ({ file: `assets/${name}`, sha256: sha256(join(dist, "assets", name)) }))

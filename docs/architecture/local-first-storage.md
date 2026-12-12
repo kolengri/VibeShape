@@ -296,7 +296,13 @@ True multi-writer merge is not simulated and remains P2.
 - Rolling back the application shell never rolls back storage schema automatically.
 - Migrations are forward-safe; destructive migrations are backup-first.
 
-SPK-005 proves cached-shell offline reopen with a spike-only service worker and records the dirty-document activation decision. A real two-build waiting-worker upgrade remains an installed production release gate; the spike service worker is not the product PWA implementation.
+The [production worker](../../apps/web/offline-worker.js) installs a complete, integrity-checked
+[build inventory](../../scripts/offline-shell.ts) with one atomic cache operation. Each version owns
+a separate cache. Only activation removes obsolete shell caches. The worker never calls
+`skipWaiting`, opens IndexedDB or caches a project URL. Navigating to a project reuses the root
+HTML without its query. The [two-build test](../../apps/web/offline-editor.spec.ts) exercises
+failed installation, a pending update, offline reopen, backup import and same-schema rollback.
+SPK-005 remains an isolated storage experiment.
 
 ## Backup policy
 
