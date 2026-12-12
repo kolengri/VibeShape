@@ -9,6 +9,7 @@ import {
   type OcctFaceLineage,
   type OcctFilletHistory,
 } from "./occt-history"
+import { nativeScope } from "./occt-native-scope"
 
 type Vector3 = readonly [number, number, number]
 
@@ -30,20 +31,12 @@ function edgeLiesAtZ(
 
   try {
     while (explorer.More()) {
-      const rawVertex = explorer.Current()
-      const vertex = opencascade.TopoDS.Vertex_1(rawVertex)
-      try {
-        const point = opencascade.BRep_Tool.Pnt(vertex)
-        try {
-          matches &&= Math.abs(point.Z() - z) <= tolerance
-          vertexCount += 1
-        } finally {
-          point.delete()
-        }
-      } finally {
-        vertex.delete()
-        rawVertex.delete()
-      }
+      nativeScope("Fillet vertex", (own) => {
+        const vertex = own(opencascade.TopoDS.Vertex_1(own(explorer.Current())))
+        const point = own(opencascade.BRep_Tool.Pnt(vertex))
+        matches &&= Math.abs(point.Z() - z) <= tolerance
+        vertexCount += 1
+      })
       explorer.Next()
     }
   } finally {
@@ -53,19 +46,6 @@ function edgeLiesAtZ(
   return vertexCount > 0 && matches
 }
 
-function readLinearEdgeKeys(source: Shape3D) {
-  const edges = source.edges
-  const keys = new Set<number>()
-  try {
-    for (const edge of edges) {
-      if (edge.geomType === "LINE") keys.add(edge.hashCode)
-    }
-    return keys
-  } finally {
-    for (const edge of edges) edge.delete()
-  }
-}
-
 function addLinearFilletEdgesAtZ(
   opencascade: OpenCascadeInstance,
   source: Shape3D,
@@ -73,28 +53,23 @@ function addLinearFilletEdgesAtZ(
   radius: number,
   z: number,
 ) {
-  const linearEdgeKeys = readLinearEdgeKeys(source)
   const edgeType = opencascade.TopAbs_ShapeEnum.TopAbs_EDGE as TopAbs_ShapeEnum
   const shapeType = opencascade.TopAbs_ShapeEnum.TopAbs_SHAPE as TopAbs_ShapeEnum
   const explorer = new opencascade.TopExp_Explorer_2(source.wrapped, edgeType, shapeType)
   let edgeCount = 0
   try {
     while (explorer.More()) {
-      const rawEdge = explorer.Current()
-      const edge = opencascade.TopoDS.Edge_1(rawEdge)
-      try {
-        // Transient hashes are safe for selection inside one evaluation and never leave the adapter.
+      nativeScope("Fillet edge", (own) => {
+        const edge = own(opencascade.TopoDS.Edge_1(own(explorer.Current())))
+        const curve = own(new opencascade.BRepAdaptor_Curve_2(edge))
         if (
-          linearEdgeKeys.has(edge.HashCode(2_147_483_647)) &&
+          curve.GetType() === opencascade.GeomAbs_CurveType.GeomAbs_Line &&
           edgeLiesAtZ(opencascade, edge, z, 1e-7)
         ) {
           builder.Add_2(radius, edge)
           edgeCount += 1
         }
-      } finally {
-        edge.delete()
-        rawEdge.delete()
-      }
+      })
       explorer.Next()
     }
     return edgeCount

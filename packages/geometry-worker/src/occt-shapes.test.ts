@@ -405,8 +405,9 @@ describe("owned OCCT fillet adapter", () => {
     const rawShape = createDeletable()
     const wrappedShape = { wrapped: createDeletable() }
     const rawEdge = createDeletable()
-    const edge = { ...createDeletable(), HashCode: vi.fn(() => 91) }
-    const sourceEdge = { ...createDeletable(), geomType: "LINE", hashCode: 91 }
+    const edge = createDeletable()
+    const line = {}
+    const adaptor = { ...createDeletable(), GetType: vi.fn(() => line) }
     const rawVertex = createDeletable()
     const vertex = createDeletable()
     const point = { ...createDeletable(), Z: vi.fn(() => 20) }
@@ -431,6 +432,8 @@ describe("owned OCCT fillet adapter", () => {
     }
     const opencascade = {
       BRepFilletAPI_MakeFillet: createConstructor(builder),
+      BRepAdaptor_Curve_2: createConstructor(adaptor),
+      GeomAbs_CurveType: { GeomAbs_Line: line },
       BRep_Tool: { Pnt: vi.fn(() => point) },
       ChFi3d_FilletShape: { ChFi3d_Rational: {} },
       Message_ProgressRange_1: createConstructor(progress),
@@ -451,7 +454,7 @@ describe("owned OCCT fillet adapter", () => {
 
     const result = operations.filletEdgesAtZ(
       opencascade,
-      { edges: [sourceEdge], wrapped: createDeletable() } as never,
+      { wrapped: createDeletable() } as never,
       1.5,
       20,
     )
@@ -462,7 +465,7 @@ describe("owned OCCT fillet adapter", () => {
     expect(rawShape.delete).toHaveBeenCalledTimes(1)
     expect(rawEdge.delete).toHaveBeenCalledTimes(1)
     expect(edge.delete).toHaveBeenCalledTimes(1)
-    expect(sourceEdge.delete).toHaveBeenCalledTimes(1)
+    expect(adaptor.delete).toHaveBeenCalledTimes(1)
     expect(rawVertex.delete).toHaveBeenCalledTimes(1)
     expect(vertex.delete).toHaveBeenCalledTimes(1)
     expect(point.delete).toHaveBeenCalledTimes(1)
