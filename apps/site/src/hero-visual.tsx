@@ -93,7 +93,7 @@ function PlaybackVideo({
         loop={phase === "floating"}
         muted
         playsInline
-        preload="auto"
+        preload="none"
         aria-hidden="true"
         tabIndex={-1}
         data-phase={phase}
@@ -139,7 +139,7 @@ export function HeroVisual({
         alt={description}
         width="960"
         height="960"
-        fetchPriority="high"
+        loading="lazy"
         className="hero-media hero-poster"
       />
       {!reducedMotion && <PlaybackVideo source={source} loopSource={loopSource} poster={poster} />}

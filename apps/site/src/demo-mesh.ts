@@ -16,6 +16,7 @@ export async function loadDemoMesh(signal: AbortSignal): Promise<ViewerMesh> {
     return {
       featureId: "site-demo-mounting-plate",
       appearance: "model",
+      material: { color: "#f45119", opacity: 1, roughness: 0.65, metalness: 0 },
       positions: new Float32Array(position.array),
       normals: new Float32Array(normal.array),
       indices: Uint32Array.from({ length: position.count }, (_, index) => index),

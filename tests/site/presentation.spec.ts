@@ -1,21 +1,25 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "@playwright/test"
+import { readAuthoredVShape } from "../../packages/formats/src/vshape"
 
-test("the hero plays freely, then floats around the exploded model without pinning scroll", async ({
+test("the housing illustration plays freely, then floats around the exploded model without pinning scroll", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/")
-  const video = page.locator("#overview video")
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  const video = page.locator("#housing video")
   await expect(video).toHaveCSS("opacity", "1")
   await expect(page.locator(".hero-scroll-frame")).toHaveCSS("position", "static")
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(false)
-  await page.evaluate(() => window.scrollTo({ top: 240, behavior: "instant" }))
-  expect(await page.evaluate(() => window.scrollY)).toBe(240)
+  const start = await page.evaluate(() => window.scrollY)
+  await page.evaluate(() => window.scrollBy({ top: 120, behavior: "instant" }))
+  expect(await page.evaluate(() => window.scrollY)).toBe(start + 120)
   await expect
     .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
     .toBeGreaterThan(0.3)
   const beforeReturn = await video.evaluate((element: HTMLVideoElement) => element.currentTime)
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }))
+  await page.evaluate(() => window.scrollBy({ top: -120, behavior: "instant" }))
   expect(
     await video.evaluate((element: HTMLVideoElement) => element.currentTime),
   ).toBeGreaterThanOrEqual(beforeReturn)
@@ -58,31 +62,34 @@ test("the hero plays freely, then floats around the exploded model without pinni
   expect(cadence.seeks).toBe(0)
   expect(cadence.frames).toBeGreaterThan(30)
   expect(cadence.advance).toBeGreaterThan(1.5)
-  await page.locator("#features").scrollIntoViewIfNeeded()
-  await expect(page.locator("#features h2")).toBeInViewport()
+  await page.locator("#overview").scrollIntoViewIfNeeded()
+  await expect(page.locator("#overview h1")).toBeInViewport()
   await expect(video).toHaveAttribute("data-active", "false")
   expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true)
-  await page.locator("#overview").scrollIntoViewIfNeeded()
+  await page.locator("#housing").scrollIntoViewIfNeeded()
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(false)
   await expect(video).toHaveAttribute("data-phase", "floating")
 })
 
-test("the hero respects a manual pause across viewport changes", async ({ page }) => {
+test("the housing illustration respects a manual pause across viewport changes", async ({
+  page,
+}) => {
   await page.goto("/")
-  const video = page.locator("#overview video")
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  const video = page.locator("#housing video")
   await expect(video).toHaveAttribute("data-active", "true")
   await page.getByRole("button", { name: "Pause animation" }).click()
   await expect(video).toHaveJSProperty("paused", true)
-  await page.locator("#features").scrollIntoViewIfNeeded()
-  await expect(video).not.toBeInViewport()
   await page.locator("#overview").scrollIntoViewIfNeeded()
+  await expect(video).not.toBeInViewport()
+  await page.locator("#housing").scrollIntoViewIfNeeded()
   await expect(video).toBeInViewport()
   await expect(video).toHaveJSProperty("paused", true)
   await page.getByRole("button", { name: "Resume animation" }).click()
   await expect(video).toHaveJSProperty("paused", false)
 })
 
-test("the floating hero loads under a deployment path prefix", async ({ page }) => {
+test("the floating housing loads under a deployment path prefix", async ({ page }) => {
   const loopRequests: string[] = []
   await page.route("**/media/hero-float.mp4", async (route) => {
     loopRequests.push(new URL(route.request().url()).pathname)
@@ -97,7 +104,8 @@ test("the floating hero loads under a deployment path prefix", async ({ page }) 
     await route.fulfill({ response: await route.fetch({ url: url.toString() }) })
   })
   await page.goto("/vibeshape/")
-  const video = page.locator("#overview video")
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  const video = page.locator("#housing video")
   await expect(video).toHaveAttribute("data-phase", "floating", { timeout: 15000 })
   await expect(video).toHaveCSS("opacity", "1")
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(false)
@@ -108,7 +116,7 @@ test("the floating hero loads under a deployment path prefix", async ({ page }) 
   expect(loopRequests).not.toContain("/media/hero-float.mp4")
 })
 
-test("reduced motion uses the poster without fetching video or pinning the hero", async ({
+test("reduced motion uses the poster without fetching video or pinning the illustration", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -118,7 +126,8 @@ test("reduced motion uses the poster without fetching video or pinning the hero"
     if (/\/media\/hero-.*\.mp4$/.test(request.url())) videoRequests.push(request.url())
   })
   await page.goto("/")
-  await expect(page.locator("#overview video")).toHaveCount(0)
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  await expect(page.locator("#housing video")).toHaveCount(0)
   await expect(page.locator(".hero-scroll-frame")).toHaveCSS("position", "static")
   await expect(page.locator(".hero-visual img")).toBeVisible()
   await page.locator(".print-visual").scrollIntoViewIfNeeded()
@@ -134,12 +143,13 @@ test("reduced motion uses the poster without fetching video or pinning the hero"
   expect(videoRequests).toEqual([])
 })
 
-test("the mobile hero plays independently of scrolling without horizontal overflow", async ({
+test("the mobile illustration plays independently of scrolling without horizontal overflow", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto("/")
-  const video = page.locator("#overview video")
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  const video = page.locator("#housing video")
   await page.locator(".hero-visual").scrollIntoViewIfNeeded()
   await expect(video).toHaveCSS("opacity", "1")
   await expect
@@ -147,15 +157,16 @@ test("the mobile hero plays independently of scrolling without horizontal overfl
     .toBeGreaterThan(0.3)
   await expect(page.locator(".hero-scroll-frame")).toHaveCSS("position", "static")
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.locator("#features").scrollIntoViewIfNeeded()
+  await page.locator("#overview").scrollIntoViewIfNeeded()
   await expect(video).toHaveAttribute("data-active", "false")
   expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true)
 })
 
-test("a failed hero video leaves a decoded poster visible", async ({ page }) => {
+test("a failed housing video leaves a decoded poster visible", async ({ page }) => {
   await page.route("**/media/hero-intro-return.mp4", (route) => route.abort())
   await page.goto("/")
-  await expect(page.locator("#overview video")).toHaveCount(0)
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  await expect(page.locator("#housing video")).toHaveCount(0)
   const poster = page.locator(".hero-visual img")
   await expect(poster).toBeVisible()
   expect(
@@ -168,7 +179,8 @@ test("a failed hero video leaves a decoded poster visible", async ({ page }) => 
 test("a failed floating loop leaves the model poster visible", async ({ page }) => {
   await page.route("**/media/hero-float.mp4", (route) => route.abort())
   await page.goto("/")
-  await expect(page.locator("#overview video")).toHaveCount(0, { timeout: 15000 })
+  await page.locator("#housing").scrollIntoViewIfNeeded()
+  await expect(page.locator("#housing video")).toHaveCount(0, { timeout: 15000 })
   const poster = page.locator(".hero-visual img")
   await expect(poster).toBeVisible()
   expect(
@@ -178,13 +190,53 @@ test("a failed floating loop leaves the model poster visible", async ({ page }) 
   ).toBe(true)
 })
 
+test("the editor recording plays on request and the editable example starts at 32 mm", async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on("request", (request) => {
+    if (request.url().endsWith("bore-edit.mp4")) requests.push(request.url())
+  })
+  await page.goto("/")
+  const video = page.locator("#edit video")
+  await expect(video).toHaveJSProperty("paused", true)
+  expect(requests).toEqual([])
+  await page.getByRole("button", { name: /Watch the edit/ }).click()
+  await expect(page.locator("#edit h2")).toBeFocused()
+  await expect(video).toBeInViewport()
+  await expect
+    .poll(() => video.evaluate((clip: HTMLVideoElement) => clip.currentTime))
+    .toBeGreaterThan(0.2)
+  const download = page.waitForEvent("download")
+  await page.getByRole("link", { name: /Download the plate/ }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe("bearing-plate.vshape")
+  const project = await readAuthoredVShape(new Uint8Array(await readFile(await file.path())))
+  if (!project.ok) throw new Error("The downloaded plate is not a valid VibeShape project.")
+  const bore = project.value.project.snapshot.features.find(
+    (feature) => feature.label === "Bearing bore",
+  )
+  expect(bore?.parameters).toMatchObject({ diameter: { unit: "mm", value: 32 } })
+})
+
+test("a missing recording leaves a real editor frame and the sample available", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.route("**/media/bore-edit.mp4", (route) => route.abort())
+  await page.goto("/")
+  await page.getByRole("button", { name: /Watch the edit/ }).click()
+  const frame = page.locator("#edit img")
+  await expect(frame).toBeInViewport()
+  await expect(frame).toHaveJSProperty("naturalWidth", 1792)
+  await expect(page.getByRole("link", { name: /Download the plate/ })).toBeVisible()
+})
+
 test("the presentation explains the workflow and links to the real editor", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
-    "Design parts that fit.",
-  )
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Off by 0.2 mm?")
   await expect(page.getByRole("link", { name: "Start designing" })).toHaveAttribute(
     "href",
     "https://cad.hello-world.cz",
@@ -197,7 +249,7 @@ test("the presentation explains the workflow and links to the real editor", asyn
     "content",
     "https://vibeshape.hello-world.cz/brand/og-light.png?v=benchy-mesh",
   )
-  await page.getByRole("link", { name: "See how it works" }).click()
+  await page.getByRole("link", { name: "How it works" }).click()
   await expect(page).toHaveURL(/#workflow$/)
   await expect(page.locator("#workflow h2")).toBeFocused()
   await expect(page.getByRole("button", { name: "Shape", exact: true })).toHaveAttribute(
@@ -256,7 +308,7 @@ test("every documentation article supports direct links and return navigation", 
   await expect(page.locator("#documentation")).toBeInViewport()
   await expect(page.locator("#documentation h2")).toBeFocused()
   await expect(page).toHaveTitle("VibeShape — Free parametric CAD for 3D printing")
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Design parts")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Off by")
 })
 
 test("downloads show both platforms with aligned actions and responsive installation guidance", async ({
@@ -675,7 +727,7 @@ test("a failed viewer chunk stays inside the workflow fallback", async ({ page }
   const model = page.locator("[data-workflow-model]")
   await model.scrollIntoViewIfNeeded()
   await expect(model).toHaveAttribute("data-state", "unavailable")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design parts that fit.")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Off by 0.2 mm?")
   await page.getByRole("button", { name: "Sketch", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Start with what has to fit." })).toBeVisible()
   expect(errors).toEqual([])

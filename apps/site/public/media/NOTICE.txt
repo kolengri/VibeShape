@@ -1,4 +1,16 @@
-Hero visual provenance
+Bearing plate demonstration
+
+bearing-plate.webp is an AI-generated illustration of a printed plate and bearing.
+It is not a photograph of a tested print.
+bore-edit.mp4 and bore-edit.webp are a screen recording and still from the local VibeShape
+editor using the original bearing plate project. The silent recording was compressed to
+1920 × 1200 H.264 with fast-start metadata. The editable project is in models/bearing-plate.vshape.
+
+The locally hosted Space Grotesk Medium font is from Google Fonts.
+Source: https://github.com/google/fonts/tree/main/ofl/spacegrotesk
+License: SIL Open Font License 1.1, distributed in third-party/space-grotesk-OFL.txt.
+
+Housing illustration provenance
 
 The opening boat uses the original 3DBenchy single-part mesh by Creative Tools.
 Source: https://github.com/CreativeTools/3DBenchy/blob/master/Single-part/3DBenchy.stl
