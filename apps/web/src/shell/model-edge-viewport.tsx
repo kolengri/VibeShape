@@ -317,7 +317,7 @@ export function ModelEdgeViewportChrome({
     <>
       <div
         className={cn(
-          "sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-3 focus-within:left-3 focus-within:z-10 focus-within:grid focus-within:gap-1 focus-within:rounded-md focus-within:border focus-within:bg-background focus-within:p-2 focus-within:shadow-sm",
+          "sr-only focus-within:not-sr-only focus-within:absolute focus-within:bottom-3 focus-within:left-3 focus-within:z-10 focus-within:grid focus-within:gap-1 focus-within:rounded-lg focus-within:border focus-within:bg-background focus-within:p-2 focus-within:shadow-sm",
           SAFE_VIEWPORT_LEFT,
         )}
       >
@@ -351,7 +351,7 @@ export function ModelEdgeViewportChrome({
           aria-activedescendant={`model-edge-select-other-${selectOther.activeIndex}`}
           aria-label={t("selectOtherReference")}
           className={cn(
-            "pointer-events-auto absolute bottom-12 z-10 w-80 -translate-x-1/2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md",
+            "pointer-events-auto absolute bottom-12 z-10 w-80 -translate-x-1/2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-overlay",
             SAFE_VIEWPORT_CENTER,
           )}
           onKeyDown={selectOther.onKeyDown}

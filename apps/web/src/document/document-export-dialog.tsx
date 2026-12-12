@@ -560,7 +560,7 @@ export function DocumentExportDialog({
     <>
       {success && !appOwnsSuccess ? (
         <p
-          className="fixed inset-x-4 bottom-4 z-50 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-lg"
+          className="fixed inset-x-4 bottom-4 z-50 rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-overlay"
           role="status"
           aria-live="polite"
         >

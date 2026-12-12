@@ -79,14 +79,12 @@ export function LightweightingMaterialSelector({
           ))}
       </SelectField>
       {compact ? (
-        <>
+        <LightweightingSettingsDetails label={t("materialDetails")}>
           <p id="lightweighting-material-help" className="text-xs text-muted-foreground">
             {t("materialPresetHelp")}
           </p>
-          <LightweightingSettingsDetails label={t("materialDetails")}>
-            {details}
-          </LightweightingSettingsDetails>
-        </>
+          {details}
+        </LightweightingSettingsDetails>
       ) : (
         details
       )}

@@ -150,6 +150,7 @@ export function ThickenForm(props: ThickenFormProps) {
         <form.Subscribe selector={(formState) => formState.isSubmitting}>
           {(pending) => (
             <PreviewedParameterPanel
+              mode={mode.kind}
               copy={copy}
               previewStatus={previewStatus}
               disabled={disabled}

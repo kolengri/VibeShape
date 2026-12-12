@@ -209,11 +209,11 @@ selection across labels and trailing controls; child hover fills must not mask t
 
 ### Radius, Borders, and Shadows
 
-- Use one radius scale: 3 px for dense controls, 4 px for menus, 6 px for dialogs, and 10 px for the separate workspace panels and command toolbar.
+- Use a 4 px radius for controls and an 8 px radius for panels, toolbars, menus and dialogs. Switches use a round thumb on a pill-shaped track.
 - Pills are reserved for compact statuses, filters, or segmented choices; ordinary buttons are not pills.
 - One-pixel semantic borders define panel and control boundaries.
 - Focus rings are independent of borders and remain visible against adjacent surfaces.
-- Working panels have no ambient shadow. Popovers and dialogs use one shared elevation token.
+- Working panels, toolbars and their controls have no ambient shadow. Menus, popovers and dialogs share the overlay shadow token.
 
 ### Color and Semantic State
 
@@ -391,7 +391,7 @@ Every modeling command follows `Idle -> Preview -> Validating -> Committed` or r
 
 - Starting a command moves focus to its first incomplete requirement or parameter.
 - The task panel names the command in a stable header, describes the next required selection, and shows 32 px text-labelled lifecycle actions in a separate non-scrolling footer: Cancel or Close on the left, Save, Apply, or Finish on the right. The shared header and lifecycle controls cover modeling, sketch setup/editing, assembly tasks, lightweighting, textures, inspection, prerequisite/repair states, and manual automation reviews. A Close-only task has one action; no fake Save action is added. Only the parameter body scrolls; lifecycle actions appear once in the footer. The exception is a [short task window](#short-task-windows), where the footer follows the fields in one scrolling region. Computational Generate/Cancel Analysis actions and contextual item removal remain with their owning workflow.
-- Lifecycle controls retain their translated accessible names. Footer controls show their labels; independent icon-only controls retain tooltips. A pending save locks both lifecycle actions; fulfillment and rejection release the lock. Native form submission, exact-preview readiness, manual approval, and destructive confirmation stay with their existing owners. Cancel is distinct from deleting an authored feature.
+- Lifecycle controls retain their translated accessible names. Apply buttons show only **Apply**. The accessible name retains the operation or result. Independent icon-only controls retain tooltips. A pending save locks both lifecycle actions; fulfillment and rejection release the lock. Native form submission, exact-preview readiness, manual approval, and destructive confirmation stay with their existing owners. Cancel is distinct from deleting an authored feature.
 - A supported feature parameter that has a clear spatial meaning SHOULD expose direct viewport manipulation synchronized with its exact task-panel field. Extrude depth uses one support-normal handle; symmetric depth displays half the authored total on each side. Revolve angle uses a curved arrow with visible start and end radial lines around the selected analytical axis. The manipulator is disposable preview state, preserves the camera during preview rebuilds, replaces a changed expression with a literal in the active project unit, and never commits a revision until Apply.
 - A spatial manipulator retains its last valid candidate within the active command while parameter preview is invalidated or debounced. That candidate is interaction state, never an acknowledgement that geometry is current; ending or switching the command removes it. A manipulator gesture must not start camera navigation; releasing or cancelling it does not transfer that pointer gesture to the camera. A completed drag consumes the release coordinates and synchronously publishes its final value before ending the gesture. If capture is lost after the primary button is released, retain the last drag value; capture loss while the button remains held cancels the gesture.
 - Previewed feature forms MUST invalidate the previous exact-preview acknowledgement as soon as any draft value changes. Create, Apply, and Update remain disabled while the latest candidate is idle, loading, invalid, or failed and become available only after the isolated document-worker preview reports ready. A failed preview preserves both the authored form buffer and last committed viewport geometry.
@@ -461,16 +461,19 @@ Every editable field has:
 
 Placeholder text is an example, never the only label or required instruction.
 
-Optional field explanations use an information icon beside the persistent label. Section-level
-help belongs beside its heading. Activate the icon by click, tap, Enter, or Space to open a
-non-modal popover; Escape closes it and restores focus to the icon. Keep the explanation
+Optional field explanations use an information icon beside the persistent label. In modeling
+panels with a fine pointer the icon appears on row hover or focus without moving the controls.
+Touch users always see it. Related explanations can share the panel header, as in Quick
+lightweighting. Activate the icon by click, tap, Enter, or Space to open a non-modal popover.
+Escape closes it and restores focus to the icon. Keep the explanation
 programmatically connected to the input even while the popover is closed. Help buttons are
 separate from labels so opening help never toggles a checkbox or submits a form. Validation,
 required selection instructions, warnings, and permission consequences remain visible.
 
 Parameter forms use compact horizontal rows: labels occupy two fifths of the available row and
-controls three fifths, with an 8 px column gap. Ordinary controls are 32 px high and neighboring
-rows have an 8 px gap. Long labels wrap; input values retain their available width. Empty error
+controls three fifths, with an 8 px column gap. Task fields use 28 px controls and 8 px row gaps.
+Footer actions are 32 px high. A slider and its left-aligned numeric input share a row, with a
+separate slot for units. Long labels wrap and input values retain their available width. Empty error
 rows reserve no space. Repeated selection lists, tables, textareas, and compound editors may use
 the full row. Avoid redundant visible section titles when the form heading and field labels already
 provide the context; retain accessible group names. Apply the same layout to settings and dialogs.
@@ -566,7 +569,7 @@ History uses compact, named feature icons by default, with equal 4 px padding ab
 - Use the ARIA toolbar pattern with one tab stop per toolbar and arrow-key movement among controls.
 - Group commands by creation, modification, view, and analysis; separate groups visually and semantically.
 - The active toggle or tool has `aria-pressed` or equivalent state and a non-color visual cue.
-- Overflow preserves command labels, shortcuts, enabled state, and grouping.
+- Overflow preserves command labels, shortcuts, enabled state, and grouping. Selected-part tools use the trailing space before Undo and Redo. Selecting or clearing a Part keeps the position and visibility of all regular tools unchanged.
 - A disabled command exposes a nearby reason when the user is likely to need it.
 
 ### Menus

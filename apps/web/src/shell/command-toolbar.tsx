@@ -10,6 +10,7 @@ import {
 } from "@vibeshape/ui/components/dropdown-menu"
 import {
   AddIcon,
+  BoxSelectIcon,
   Check,
   ChevronDown,
   InspectIcon,
@@ -45,7 +46,11 @@ import { ActionAvailability } from "../components/action-availability"
 import { NativeEditorCommandBridge } from "../desktop/native-editor-commands"
 import { SketchConstraintManagerToolbarSlot } from "../features/sketch/sketch-toolbar-portals"
 import { useResponsiveToolbar } from "./responsive-toolbar"
-import { ToolbarCommandPicker, toolbarMenuTriggerClassName } from "./toolbar-command-picker"
+import {
+  ToolbarCommandPicker,
+  toolbarMenuPlacement,
+  toolbarMenuTriggerClassName,
+} from "./toolbar-command-picker"
 
 function ToolbarAction({
   buttonClassName,
@@ -297,33 +302,18 @@ function ToolbarCommandFamilyAction({
 
 function ToolbarCommandGroup({
   commands,
-  framed = false,
-  showLabel = framed,
   getDisabledReason,
   getLabel,
   label,
 }: {
-  framed?: boolean
-  showLabel?: boolean
   commands: readonly ResolvedEditorCommand[]
   getDisabledReason: (command: ResolvedEditorCommand) => string | null
   getLabel: (command: ResolvedEditorCommand) => string
   label: string
 }) {
   return (
-    <fieldset
-      aria-label={showLabel ? label : undefined}
-      className={cn(
-        showLabel ? "flex shrink-0 items-center gap-1 px-1" : "contents",
-        framed && "rounded-md border border-border",
-      )}
-    >
-      {!showLabel ? <legend className="sr-only">{label}</legend> : null}
-      {showLabel ? (
-        <span className="px-1 text-xs text-muted-foreground" aria-hidden="true">
-          {label}
-        </span>
-      ) : null}
+    <fieldset className="contents">
+      <legend className="sr-only">{label}</legend>
       {commands.map((command) => (
         <ToolbarAction
           key={command.descriptor.id}
@@ -422,7 +412,7 @@ function ToolbarCommandDropdown({
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent
-        align="start"
+        {...toolbarMenuPlacement(focusId)}
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
       >
         {commands.map((command) => {
@@ -488,15 +478,11 @@ const modelQuickCommands = [
 
 function ModelToolbarProbe({
   groups,
-  partCommands,
   directCommands,
-  partLabel,
   probe,
 }: {
   groups: readonly ModelToolbarGroup[]
-  partCommands: readonly ResolvedEditorCommand[]
   directCommands: readonly ResolvedEditorCommand[]
-  partLabel: string
   probe: RefObject<HTMLDivElement | null>
 }) {
   const icon = (id: string) => (
@@ -512,12 +498,6 @@ function ModelToolbarProbe({
       data-toolbar-measure
     >
       <span data-fit-leading className="flex items-center gap-1">
-        {partCommands.length > 0 && (
-          <span className="flex items-center gap-1 rounded-md border border-border px-1">
-            <span className="px-1 text-xs">{partLabel}</span>
-            {partCommands.map((command) => icon(command.descriptor.id))}
-          </span>
-        )}
         {directCommands.map((command) => icon(command.descriptor.id))}
       </span>
       <span data-fit-icon>{icon("icon")}</span>
@@ -541,31 +521,33 @@ function ModelToolbarProbe({
 
 function ModelToolbar({
   groups: allGroups,
-  partCommands,
   directCommands,
   getDisabledReason,
   getLabel,
-  partLabel,
   directLabel,
   overflowLabel,
 }: {
   groups: readonly ModelToolbarGroup[]
-  partCommands: readonly ResolvedEditorCommand[]
   directCommands: readonly ResolvedEditorCommand[]
   getDisabledReason: (command: ResolvedEditorCommand) => string | null
   getLabel: (command: ResolvedEditorCommand) => string
-  partLabel: string
   directLabel: string
   overflowLabel: string
 }) {
-  const groups = allGroups.filter((group) => group.commands.length > 0)
-  const layout = useResponsiveToolbar(
-    groups.map((group) => ({
-      id: group.id,
-      commands: group.commands.map((command) => command.descriptor.id),
-    })),
-    modelQuickCommands,
-  )
+  // Budget the same trailing menu with or without a selection. Part shortcuts use spare space last.
+  const measured = allGroups.filter((group) => group.commands.length > 0)
+  const groups = measured
+    .map((group) => ({
+      ...group,
+      commands: group.commands.filter((command) => command.toolbarVisible),
+    }))
+    .filter((group) => group.commands.length > 0)
+  const budgets = measured.map((group) => ({
+    id: group.id,
+    commands: group.commands.map((command) => command.descriptor.id),
+  }))
+  const partIds = budgets.find((group) => group.id === "part")?.commands ?? []
+  const layout = useResponsiveToolbar(budgets, [...modelQuickCommands, ...partIds])
   const inline = new Set(layout.fit.inline)
   const shared = { getDisabledReason, getLabel }
   return (
@@ -575,37 +557,31 @@ function ModelToolbar({
       data-responsive-model-toolbar
       data-compact-model-toolbar={layout.fit.compact || undefined}
     >
-      <ModelToolbarProbe
-        groups={groups}
-        partCommands={partCommands}
-        directCommands={directCommands}
-        partLabel={partLabel}
-        probe={layout.probe}
-      />
+      <ModelToolbarProbe groups={measured} directCommands={directCommands} probe={layout.probe} />
       {layout.fit.compact ? (
         <ToolbarCommandMenu
           {...shared}
           focusId="all"
           label={overflowLabel}
-          commands={[
-            ...partCommands,
-            ...directCommands,
-            ...groups.flatMap((group) => group.commands),
-          ]}
+          commands={[...directCommands, ...groups.flatMap((group) => group.commands)]}
           onOpenChange={layout.onMenuOpenChange}
         />
       ) : (
         <>
           <div className="flex shrink-0 items-center gap-1" data-model-group="leading">
-            {partCommands.length > 0 && (
-              <ToolbarCommandGroup {...shared} framed commands={partCommands} label={partLabel} />
-            )}
             <ToolbarCommandGroup {...shared} commands={directCommands} label={directLabel} />
           </div>
           {groups.map((group) => (
             <div key={group.id} className="contents">
-              <ToolbarSeparator />
-              <div className="flex shrink-0 items-center gap-1" data-model-group={group.id}>
+              {group.id !== "part" && <ToolbarSeparator />}
+              <fieldset
+                className={cn(
+                  "flex shrink-0 items-center gap-1",
+                  group.id === "part" && "ml-auto rounded-md bg-primary/10",
+                )}
+                data-model-group={group.id}
+                aria-label={group.label}
+              >
                 {group.commands
                   .filter((command) => inline.has(command.descriptor.id))
                   .map((command) => (
@@ -624,7 +600,8 @@ function ModelToolbar({
                   commands={group.commands.filter((command) => !inline.has(command.descriptor.id))}
                   onOpenChange={layout.onMenuOpenChange}
                 />
-              </div>
+              </fieldset>
+              {group.id === "part" && <ToolbarSeparator />}
             </div>
           ))}
         </>
@@ -675,7 +652,9 @@ export function CommandToolbar({
   const visibleCommands = commands.filter(({ toolbarVisible }) => toolbarVisible)
   const group = (groupName: ResolvedEditorCommand["descriptor"]["toolbarGroup"]) =>
     visibleCommands.filter(({ descriptor }) => descriptor.toolbarGroup === groupName)
-  const modelPartCommands = group("model-part")
+  const modelPartCommands = commands.filter(
+    ({ descriptor }) => descriptor.toolbarGroup === "model-part",
+  )
   const modelPrimaryCommands = group("model-primary")
   const modelInspectionCommands = group("model-inspection")
   const modelPrimitiveCommands = group("model-primitives")
@@ -851,9 +830,7 @@ export function CommandToolbar({
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             <ModelToolbar
-              partCommands={modelPartCommands}
               directCommands={modelDirectCommands}
-              partLabel={t("partActionsLabel")}
               directLabel={t("modelPrimaryLabel")}
               overflowLabel={t("modelPrimaryLabel")}
               getDisabledReason={getDisabledReason}
@@ -882,6 +859,12 @@ export function CommandToolbar({
                   label: t("modelInspectLabel"),
                   icon: InspectIcon,
                   commands: modelInspectionCommands,
+                },
+                {
+                  id: "part",
+                  label: t("partActionsLabel"),
+                  icon: BoxSelectIcon,
+                  commands: modelPartCommands,
                 },
               ]}
             />

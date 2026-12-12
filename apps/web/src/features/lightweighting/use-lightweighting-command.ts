@@ -4,8 +4,7 @@ import {
   type DocumentControllerState,
   getProjectActiveWorkBlock,
 } from "../../document/document-controller"
-import { selectedPlacementPart } from "../part-design/authored-part-selection"
-import { availableLightweightingParts } from "./lightweighting-model"
+import { availableLightweightingParts, selectedLightweightingPart } from "./lightweighting-model"
 
 export function useLightweightingCommand({
   controller,
@@ -32,7 +31,7 @@ export function useLightweightingCommand({
     ...dialog,
     blocked: getProjectActiveWorkBlock() !== null || assemblyActive,
     show(mode: "print" | "structural" | "quick" | "generative" = "print") {
-      const selected = selectedPlacementPart(
+      const selected = selectedLightweightingPart(
         availableLightweightingParts(controller),
         selectedPartId,
         selectedBody ?? selection,

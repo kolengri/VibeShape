@@ -10,7 +10,7 @@ export function ProjectNavigationNotice({ controller }: { controller: DocumentCo
   if (!error) return null
 
   return (
-    <div className="fixed left-1/2 top-12 z-50 w-full max-w-lg -translate-x-1/2 rounded-md border border-destructive bg-popover p-3 text-sm text-popover-foreground shadow-md">
+    <div className="fixed left-1/2 top-12 z-50 w-full max-w-lg -translate-x-1/2 rounded-lg border border-destructive bg-popover p-3 text-sm text-popover-foreground shadow-overlay">
       <Alert aria-label={t("label")}>{t(error)}</Alert>
       <div className="mt-2 flex gap-2">
         {controller.status === "error" ? (

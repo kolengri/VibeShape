@@ -15,13 +15,11 @@ type LengthExpressionFieldProps = Omit<
   }>
 
 export function LengthExpressionField(props: LengthExpressionFieldProps) {
-  return <VariableExpressionField {...props} required inputClassName="font-mono tabular-nums" />
+  return <VariableExpressionField {...props} required inputClassName="tabular-nums" />
 }
 
 export function TanStackLengthExpressionField(
   props: Omit<ComponentProps<typeof TanStackVariableExpressionField>, "inputClassName">,
 ) {
-  return (
-    <TanStackVariableExpressionField {...props} required inputClassName="font-mono tabular-nums" />
-  )
+  return <TanStackVariableExpressionField {...props} required inputClassName="tabular-nums" />
 }

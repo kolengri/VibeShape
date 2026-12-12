@@ -363,7 +363,7 @@ export function SketchDimensionInlineEditor(props: SketchDimensionInlineEditorPr
 
   const editor = (
     <div
-      className="absolute z-50 min-w-52 max-w-[calc(100%-1rem)] -translate-y-1/2 rounded-md border border-primary/60 bg-popover p-1.5 text-popover-foreground shadow-lg"
+      className="absolute z-50 min-w-52 max-w-[calc(100%-1rem)] -translate-y-1/2 rounded-lg border border-primary/60 bg-popover p-1.5 text-popover-foreground shadow-overlay"
       data-sketch-dimension-editor
       style={props.position}
     >

@@ -482,7 +482,7 @@ function AssistantPanelContent(props: AssistantPanelProps) {
         hidden={!props.open}
         data-window-collapsed={collapse?.collapsed}
         className={cn(
-          "assistant-panel min-h-0 flex-col border-l bg-panel shadow-lg",
+          "assistant-panel min-h-0 flex-col border-l bg-panel",
           props.open ? "flex" : "hidden",
         )}
         aria-labelledby={titleId}

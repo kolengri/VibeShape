@@ -1,9 +1,14 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { submitForm, useFormContext } from "@vibeshape/ui/integrations/tanstack-form"
 import { TaskPanelLifecycleActions } from "../../components/task-panel-lifecycle-actions"
+import type { TaskActionLabel } from "../../components/task-panel-lifecycle-button"
 import { useRegisterTaskSubmission } from "../../editor-session/editor-session-provider"
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
 import { isFeaturePreviewReady } from "./feature-preview-readiness"
+
+export function applyOnCreate(mode: "create" | "edit", label: string): TaskActionLabel {
+  return mode === "create" ? { apply: label } : label
+}
 
 export function TaskPanelFormActions({
   acceptLabel,
@@ -13,7 +18,7 @@ export function TaskPanelFormActions({
   onCancel,
   previewStatus,
 }: Readonly<{
-  acceptLabel: string
+  acceptLabel: TaskActionLabel
   ariaLabel: string
   cancelLabel: string
   disabled?: boolean

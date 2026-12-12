@@ -67,7 +67,7 @@ export function QuickTopologyMeasurement({
     <div
       role="status"
       className={cn(
-        "pointer-events-none absolute bottom-24 left-2 overflow-hidden rounded-md border bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur-sm max-h-[calc(100%_-_var(--workspace-chrome-top,0px)_-_var(--workspace-chrome-bottom,0px)_-_7rem)]",
+        "pointer-events-none absolute bottom-24 left-2 overflow-hidden rounded-lg border bg-background/90 px-3 py-2 text-xs backdrop-blur-sm max-h-[calc(100%_-_var(--workspace-chrome-top,0px)_-_var(--workspace-chrome-bottom,0px)_-_7rem)]",
         SAFE_VIEWPORT_LEFT,
       )}
     >

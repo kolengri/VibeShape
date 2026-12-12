@@ -22,6 +22,10 @@ import {
 export const toolbarMenuTriggerClassName =
   "data-[has-indicator=true]:w-10 data-[has-indicator=true]:gap-0.5 data-[has-indicator=true]:px-1 [&>svg[data-slot=button-dropdown-indicator]]:static"
 
+export function toolbarMenuPlacement(focusId: string | undefined) {
+  return { align: focusId === "part" ? "end" : "start", collisionPadding: 8 } as const
+}
+
 export function ToolbarCommandPicker({
   commands,
   getLabel,
@@ -97,7 +101,7 @@ export function ToolbarCommandPicker({
         </Tooltip>
       )}
       <PopoverContent
-        align="start"
+        {...toolbarMenuPlacement(focusId)}
         aria-label={label}
         className="w-80 max-w-[calc(100vw-1rem)] overflow-hidden p-0"
       >

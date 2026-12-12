@@ -119,6 +119,7 @@ export function ScaleForm({
         >
           {([pending, center]) => (
             <PreviewedParameterPanel
+              mode={mode.kind}
               copy={copy}
               previewStatus={previewStatus}
               disabled={disabled}

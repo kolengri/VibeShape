@@ -8,6 +8,7 @@ import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
 import { cn } from "@vibeshape/ui/lib/cn"
 import { type ReactNode, useState } from "react"
+import { ApplyLabel } from "../components/apply-label"
 import { useViewerPreferences } from "../shell/viewer-preferences"
 
 const dimensions = ["width", "depth", "height", "margin"] as const
@@ -101,7 +102,11 @@ export function PrinterSettings({ closeAction }: { closeAction?: ReactNode }) {
       {t("remove")}
     </Button>
   ) : null
-  const applyAction = <form.SubmitButton requireDirty={false}>{t("apply")}</form.SubmitButton>
+  const applyAction = (
+    <form.SubmitButton aria-label={t("apply")} requireDirty={false}>
+      <ApplyLabel />
+    </form.SubmitButton>
+  )
   return (
     <Form
       form={form}

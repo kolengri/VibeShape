@@ -317,7 +317,7 @@ function SessionChoices({
           collisionPadding={8}
           aria-label={t("sessionOptions")}
           aria-busy={pending || undefined}
-          className="max-h-(--radix-popover-content-available-height) w-xl max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-xl"
+          className="max-h-(--radix-popover-content-available-height) w-xl max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain"
         >
           <SessionFields settings={settings} locked={locked} change={change} />
         </PopoverContent>

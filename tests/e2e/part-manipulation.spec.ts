@@ -3,7 +3,7 @@ import { boxFeatureParametersSchema } from "../../packages/domain/src/part-desig
 import { readPlacementFeatureParameters } from "../../packages/domain/src/part-design-placement"
 import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
-import { invokeModelCommand } from "./model-command-support"
+import { invokeModelCommand, operationChoice } from "./model-command-support"
 
 async function projectedGizmo(canvas: Locator, attribute: string) {
   const bounds = await canvas.boundingBox()
@@ -107,7 +107,7 @@ async function dragPlacementTranslation(page: Page, form: Locator, canvas: Locat
 }
 
 async function dragPlacementRotation(page: Page, form: Locator, canvas: Locator) {
-  await form.getByRole("button", { name: "Rotate Z", exact: true }).click()
+  await operationChoice(form, "Placement").select("z")
   await expect(canvas).toHaveAttribute("data-angular-gizmo-handle", /.+/)
   // Fit frames the body. Its world-origin rotation pivot can be outside that fitted span.
   const previousHandle = await canvas.getAttribute("data-angular-gizmo-handle")

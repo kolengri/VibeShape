@@ -16,7 +16,7 @@ export function BlockingLoader({ label }: { label: string | null }) {
           data-slot="blocking-loader"
           aria-modal="true"
           aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-70 flex w-[calc(100%-2rem)] max-w-xs -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-lg border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
+          className="fixed top-1/2 left-1/2 z-70 flex w-[calc(100%-2rem)] max-w-xs -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-lg border bg-popover p-5 text-popover-foreground shadow-overlay outline-none"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
           onKeyDown={(event) => event.stopPropagation()}

@@ -231,8 +231,8 @@ describe("quick lightweighting task panel", () => {
 
   it("keeps the current pointer gesture locked when another slider loses focus", async () => {
     setup()
-    const previous = screen.getByRole("slider", { name: /Requested removal/ })
-    const current = screen.getByRole("slider", { name: "Sampling detail" })
+    const previous = screen.getByRole("slider", { name: /Removal/ })
+    const current = screen.getByRole("slider", { name: "Detail" })
     fireEvent.focus(previous)
     fireEvent(current, new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
     fireEvent.blur(previous)
@@ -249,7 +249,7 @@ describe("quick lightweighting task panel", () => {
 
   it("waits for all pointer and keyboard gestures on one slider to end", async () => {
     setup()
-    const slider = screen.getByRole("slider", { name: /Requested removal/ })
+    const slider = screen.getByRole("slider", { name: /Removal/ })
     fireEvent(slider, new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
     fireEvent.keyDown(slider, { key: "ArrowRight" })
     fireEvent.keyDown(slider, { key: "ArrowUp" })
@@ -276,8 +276,7 @@ describe("quick lightweighting task panel", () => {
     "waits for the pointer gesture to end on %s, including pauses longer than debounce",
     async (id, first, final, expected) => {
       setup()
-      if (id === "quick-skin")
-        fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
+      if (id === "quick-skin") fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
       const slider = document.getElementById(id)
       if (!slider) throw new Error("The slider must be mounted.")
       fireEvent(slider, new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
@@ -305,7 +304,7 @@ describe("quick lightweighting task panel", () => {
     "releases the gesture on %s and resumes the final preview",
     async (event) => {
       setup()
-      const slider = screen.getByRole("slider", { name: /Requested removal/ })
+      const slider = screen.getByRole("slider", { name: /Removal/ })
       fireEvent(slider, new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
       fireEvent.change(slider, { target: { value: "65" } })
       await advance(1200)
@@ -323,7 +322,7 @@ describe("quick lightweighting task panel", () => {
     setup()
     await advance(650)
     const signal: AbortSignal = ports.generate.mock.calls[0]?.[1].signal
-    const slider = screen.getByRole("slider", { name: /Requested removal/ })
+    const slider = screen.getByRole("slider", { name: /Removal/ })
     fireEvent.keyDown(slider, { key: "ArrowRight" })
     expect(signal.aborted).toBe(true)
     fireEvent.change(slider, { target: { value: "60" } })
@@ -389,7 +388,7 @@ describe("quick lightweighting task panel", () => {
     ).toBe(false)
     act(() => onProgress("generating", { phase: "validation", completed: 64, total: 128 }))
     expect(screen.getByRole("status").textContent).toBe("Checking mesh surface samples: 64 / 128")
-    fireEvent.change(screen.getByRole("slider", { name: /Requested removal/ }), {
+    fireEvent.change(screen.getByRole("slider", { name: /Removal/ }), {
       target: { value: "70" },
     })
     act(() => onProgress("generating", { phase: "sampling", completed: 256, total: 256 }))
@@ -436,6 +435,16 @@ describe("quick lightweighting task panel", () => {
     const preciseBody = { ...cube, mesh: { ...cube.mesh, precisePositions } }
     ports.parts.mockReturnValue([{ part: firstPart, body: preciseBody, status: "available" }])
     setup()
+    const size = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Cell size" })
+    expect(size.value).toBe("1.125")
+    fireEvent.focus(size)
+    fireEvent.blur(size)
+    fireEvent.focus(size)
+    fireEvent.change(size, { target: { value: "1" } })
+    expect(size.getAttribute("aria-invalid")).toBe("true")
+    fireEvent.change(size, { target: { value: "1.125" } })
+    expect(size.getAttribute("aria-invalid")).toBe("false")
+    fireEvent.blur(size)
     await advance(650)
     const input = ports.generate.mock.calls[0]?.[0]
     expect(input.mesh.vertices).toEqual(Array.from(precisePositions))
@@ -447,19 +456,36 @@ describe("quick lightweighting task panel", () => {
     expect(ports.structuralEncode).not.toHaveBeenCalled()
   })
 
+  it("distinguishes an untouched rounded period from an explicit edit to the displayed number", async () => {
+    setup()
+    const size = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Cell size" })
+    fireEvent.change(size, { target: { value: "1.5627" } })
+    expect(size.value).toBe("1.563")
+    fireEvent.focus(size)
+    fireEvent.blur(size)
+    await advance(650)
+    expect(ports.generate.mock.lastCall?.[0].latticeCellSizeMm).toBeCloseTo(1.5627, 8)
+    fireEvent.focus(size)
+    fireEvent.change(size, { target: { value: "" } })
+    fireEvent.change(size, { target: { value: "1.563" } })
+    fireEvent.blur(size)
+    await advance(650)
+    expect(ports.generate.mock.lastCall?.[0].latticeCellSizeMm).toBeCloseTo(1.563, 8)
+  })
+
   it("debounces sliders and both modes, cancels old work, and ignores its late completion", async () => {
     const old = deferred<QuickLightweightingResult>()
     ports.generate.mockReturnValueOnce(old.promise)
     setup()
     await advance(650)
     const signal: AbortSignal = ports.generate.mock.calls[0]?.[1].signal
-    fireEvent.change(screen.getByRole("slider", { name: /Requested removal/ }), {
+    fireEvent.change(screen.getByRole("slider", { name: /Removal/ }), {
       target: { value: "70" },
     })
-    fireEvent.change(screen.getByRole("slider", { name: "Sampling detail" }), {
+    fireEvent.change(screen.getByRole("slider", { name: "Detail" }), {
       target: { value: "40" },
     })
-    fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
     fireEvent.change(screen.getByRole("slider", { name: /Skin thickness/ }), {
       target: { value: "4" },
     })
@@ -478,7 +504,7 @@ describe("quick lightweighting task panel", () => {
     await act(async () => old.resolve({ ...result, removedPercent: 99 }))
     expect(ports.inspect).toHaveBeenCalledTimes(1)
     expect(screen.getByText("Material removed: 50%")).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "Open organic" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Open organic" }))
     expect(screen.queryByRole("img")).toBeNull()
     expect(applyButton().disabled).toBe(true)
     await advance(650)
@@ -508,7 +534,7 @@ describe("quick lightweighting task panel", () => {
       },
     ])
     setup()
-    fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
     await advance(650)
     expect(ports.generate.mock.calls[0]?.[0]).toMatchObject({
       cellSizeMm: 0.1875,
@@ -525,7 +551,7 @@ describe("quick lightweighting task panel", () => {
     setup()
     await advance(650)
     const openSignal: AbortSignal = ports.generate.mock.calls[0]?.[1].signal
-    fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
     expect(openSignal.aborted).toBe(true)
     await advance(650)
     const closedSignal: AbortSignal = ports.generate.mock.calls[1]?.[1].signal
@@ -534,7 +560,7 @@ describe("quick lightweighting task panel", () => {
       skinThicknessMm: 0.46875,
       cellSizeMm: 0.1875,
     })
-    fireEvent.click(screen.getByRole("button", { name: "Open organic" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Open organic" }))
     expect(closedSignal.aborted).toBe(true)
     await advance(650)
     expect(ports.generate.mock.calls[2]?.[0].mode).toBe("open-organic")
@@ -580,14 +606,14 @@ describe("quick lightweighting task panel", () => {
 
   it("preserves the specified wall and period when refining sampling or switching cell type", async () => {
     setup()
-    fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
-    fireEvent.change(screen.getByRole("spinbutton", { name: /Skin thickness:/ }), {
+    fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Skin thickness/ }), {
       target: { value: "0.625" },
     })
-    fireEvent.change(screen.getByRole("spinbutton", { name: /Cell size:/ }), {
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Cell size/ }), {
       target: { value: "3" },
     })
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Sampling detail" }), {
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Detail" }), {
       target: { value: "64" },
     })
     fireEvent.change(screen.getByRole("combobox", { name: "Cell type" }), {
@@ -606,9 +632,9 @@ describe("quick lightweighting task panel", () => {
     "records the coarse minimum wall after %s and preserves it on refinement",
     async (entry) => {
       setup()
-      fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
-      const wall = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Skin thickness:/ })
-      const detail = screen.getByRole("spinbutton", { name: "Sampling detail" })
+      fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
+      const wall = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Skin thickness/ })
+      const detail = screen.getByRole("spinbutton", { name: "Detail" })
       fireEvent.change(wall, { target: { value: "0.4" } })
       fireEvent.change(detail, { target: { value: "24" } })
       expect(wall.valueAsNumber).toBe(0.5)
@@ -632,8 +658,8 @@ describe("quick lightweighting task panel", () => {
 
   it("keeps physical cell size independent of detail and enforces only the minimum six sampling spacings", async () => {
     setup()
-    const period = () => screen.getByRole("slider", { name: /Cell size:/ })
-    const detail = () => screen.getByRole("slider", { name: "Sampling detail" })
+    const period = () => screen.getByRole("slider", { name: /Cell size/ })
+    const detail = () => screen.getByRole("slider", { name: "Detail" })
     fireEvent.change(period(), { target: { value: "0.25" } })
     await advance(650)
     expect(ports.generate.mock.lastCall?.[0]).toMatchObject({
@@ -669,7 +695,7 @@ describe("quick lightweighting task panel", () => {
 
   it("offers valid removal slider endpoints and accepts numeric targets outside them", async () => {
     setup()
-    const slider = screen.getByRole<HTMLInputElement>("slider", { name: /Requested removal:/ })
+    const slider = screen.getByRole<HTMLInputElement>("slider", { name: /Removal/ })
     for (const value of [Number(slider.min), Number(slider.max)]) {
       fireEvent.change(slider, { target: { value: String(value) } })
       await advance(650)
@@ -677,7 +703,7 @@ describe("quick lightweighting task panel", () => {
       expect(request.removalPercent).toBe(value)
     }
     for (const value of [1, 99.5]) {
-      fireEvent.change(screen.getByRole("spinbutton", { name: /Requested removal:/ }), {
+      fireEvent.change(screen.getByRole("spinbutton", { name: /Removal/ }), {
         target: { value: String(value) },
       })
       await advance(650)
@@ -688,7 +714,7 @@ describe("quick lightweighting task panel", () => {
 
   it("allows partial typed values and excludes zero and full removal", async () => {
     setup()
-    const removal = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Requested removal:/ })
+    const removal = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Removal/ })
     fireEvent.focus(removal)
     for (const value of ["", "0", "100"]) {
       fireEvent.change(removal, { target: { value } })
@@ -707,14 +733,14 @@ describe("quick lightweighting task panel", () => {
 
   it("accepts physical millimeter values beyond the convenience slider ranges", async () => {
     setup()
-    fireEvent.click(screen.getByRole("button", { name: "Keep exterior" }))
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Sampling detail" }), {
+    fireEvent.click(screen.getByRole("radio", { name: "Keep exterior" }))
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Detail" }), {
       target: { value: "80" },
     })
-    fireEvent.change(screen.getByRole("spinbutton", { name: /Cell size:/ }), {
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Cell size/ }), {
       target: { value: "3" },
     })
-    fireEvent.change(screen.getByRole("spinbutton", { name: /Skin thickness:/ }), {
+    fireEvent.change(screen.getByRole("spinbutton", { name: /Skin thickness/ }), {
       target: { value: "2" },
     })
     await advance(650)
@@ -723,9 +749,7 @@ describe("quick lightweighting task panel", () => {
       latticeCellSizeMm: 3,
       skinThicknessMm: 2,
     })
-    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Sampling detail" }).max).toBe(
-      "",
-    )
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Detail" }).max).toBe("")
   })
 
   it.each([

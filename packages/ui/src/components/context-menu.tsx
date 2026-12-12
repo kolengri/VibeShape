@@ -22,7 +22,7 @@ function ContextMenuContent({
         data-slot="context-menu-content"
         collisionPadding={collisionPadding}
         className={cn(
-          "z-50 min-w-40 max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto overflow-x-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none",
+          "z-50 min-w-40 max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto overflow-x-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-overlay outline-none",
           className,
         )}
         {...props}
@@ -110,7 +110,7 @@ function ContextMenuSubContent({
       <ContextMenuPrimitive.SubContent
         collisionPadding={collisionPadding}
         className={cn(
-          "z-50 min-w-40 max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none",
+          "z-50 min-w-40 max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-overlay outline-none",
           className,
         )}
         {...props}

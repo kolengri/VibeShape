@@ -256,7 +256,7 @@ describe("Assembly motion controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset preview" }))
     expect((value as HTMLInputElement).value).toBe("0.25")
     expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole("button", { name: "Rotation" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Rotation" }))
     const angle = screen.getByRole("spinbutton", { name: "Coordinate (rad)" })
     fireEvent.change(angle, { target: { value: "0.5" } })
     fireEvent.click(screen.getByRole("button", { name: "Preview coordinate" }))

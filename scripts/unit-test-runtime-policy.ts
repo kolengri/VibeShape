@@ -56,7 +56,7 @@ const python = new Map([
   ],
   [
     "packages/structural-optimization/src/quick-solver.py",
-    "e7475bfbedf21952b1c91406553a8e024131c2ddf956b93cb11760437024b26a",
+    "16899b405da9bc3c3cb16e292a54da036c519b0dd0bbbd1fa3f1576a0120c395",
   ],
   [
     "packages/structural-optimization/tests/surface_target_fixtures.py",
@@ -98,7 +98,7 @@ const callers = new Map([
   ],
   [
     "packages/structural-optimization/tests/quick-wasm.test.ts",
-    "1c4930fe4a0d5c12c2c775a036c0f18998fe35053e06baba00e637a83c0bef18",
+    "3053b3130f3d84730ff09043a53f89c95b1a1c3f19dc1099a8310d2e74469f6b",
   ],
   [
     "packages/structural-optimization/tests/quick-wasm-curved.test.ts",

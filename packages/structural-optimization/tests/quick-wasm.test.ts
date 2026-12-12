@@ -374,6 +374,8 @@ describe("load-free TPMS nodal geometry in the pinned WASM runtime", () => {
       expect(response.ok).toBe(false)
       if (response.ok) throw new Error("Invalid geometry must not be returned.")
       expect(response.error.code).toBe(code)
+      if (_name === "open source")
+        expect(response.error.message).toContain("Repair the source or choose another solid.")
       expect(response).not.toHaveProperty("result")
     },
     timeout,
