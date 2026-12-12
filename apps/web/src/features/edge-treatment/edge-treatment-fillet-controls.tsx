@@ -59,6 +59,8 @@ export function FilletEdgeRadiusToggle(props: FilletEdgeRadiusProps) {
       disabled={props.disabled}
       aria-describedby={lawIssueId(props)}
       aria-invalid={lawIssueId(props) ? true : undefined}
+      // WebKit can activate a checkbox without focusing it. Keep keyboard navigation in this row.
+      onClick={(event) => event.currentTarget.focus({ preventScroll: true })}
       onChange={(event) =>
         props.onChange(
           setVariableRadius(
