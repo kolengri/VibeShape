@@ -1,11 +1,14 @@
 import { BufferAttribute, BufferGeometry } from "three"
 import { MeshBVH } from "three-mesh-bvh"
 import type { EdgePreparationPort, EdgePreparationSource } from "./edge-preparation"
+import { processEdgePreparation } from "./edge-preparation-runtime"
+
+export type EdgePreparationMode = "edges" | "picking" | "single-preview"
 
 /** Owns one stable geometry; overlays borrow it before and after asynchronous completion. */
 export class PreparedEdges {
   readonly geometry = new BufferGeometry()
-  readonly #cancel: () => void
+  readonly #cancel?: () => void
   #disposed = false
 
   constructor(
@@ -13,16 +16,35 @@ export class PreparedEdges {
     source: EdgePreparationSource,
     surface: BufferGeometry,
     onChange: () => void,
-    preparePicking = false,
+    mode: EdgePreparationMode = "edges",
   ) {
     // No placeholder attribute: replacing an already-uploaded empty attribute would orphan its GPU buffer.
     // The containing group also includes the surface; conservative bounds preserve scene framing.
     this.geometry.boundingBox = surface.boundingBox?.clone() ?? null
     this.geometry.boundingSphere = surface.boundingSphere?.clone() ?? null
+    // Tiny, non-pickable drafts can display their edges in the same frame as the surface.
+    if (
+      mode === "single-preview" &&
+      source.indices.length <= 64 * 3 &&
+      source.positions.length <= 64 * 9
+    ) {
+      const result = processEdgePreparation({
+        version: 1,
+        type: "prepareEdges",
+        jobId: 1,
+        preparePicking: false,
+        indices: source.indices,
+        positions: source.positions,
+      })
+      if (result.type === "edgesPrepared") {
+        this.geometry.setAttribute("position", new BufferAttribute(result.positions, 3))
+        return
+      }
+    }
     const job = preparation.prepare(this, {
       positions: source.positions,
       indices: source.indices,
-      preparePicking,
+      preparePicking: mode === "picking",
     })
     this.#cancel = () => {
       job.cancel()
@@ -47,7 +69,7 @@ export class PreparedEdges {
   dispose() {
     if (this.#disposed) return
     this.#disposed = true
-    this.#cancel()
+    this.#cancel?.()
     this.geometry.dispose()
   }
 }

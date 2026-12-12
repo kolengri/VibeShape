@@ -320,7 +320,7 @@ function isPlacementFeature(feature: FeatureRecord) {
 function isPressPullFeature(feature: FeatureRecord) {
   return readPressPullFeatureParameters(feature) !== null
 }
-function isShellFeature(feature: FeatureRecord) {
+export function isShellFeature(feature: FeatureRecord) {
   return readShellFeatureParameters(feature) !== null
 }
 function isDraftFeature(feature: FeatureRecord) {
@@ -367,6 +367,10 @@ function isMirrorFeature(feature: FeatureRecord) {
     hasFeatureType(feature, mirrorFeatureTypeV2.type) ||
     hasFeatureType(feature, mirrorFeatureTypeV3.type)
   )
+}
+
+export function isBodyTransformFeature(feature: FeatureRecord) {
+  return isPlacementFeature(feature) || isMirrorFeature(feature) || isScaleFeature(feature)
 }
 
 function isUnionFeature(feature: FeatureRecord) {

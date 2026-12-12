@@ -10,7 +10,6 @@ export function processEdgePreparation(value: unknown): EdgePreparationResponse 
     return { version: 1, type: "edgePreparationFailed", jobId: 0, code: "invalid-mesh" }
   }
   const request = parsed.data
-  // Linear semantic validation belongs off the UI thread too.
   const vertexCount = request.positions.length / 3
   if (
     !request.positions.every(Number.isFinite) ||

@@ -31,15 +31,19 @@ function unlinkVirtualFile(opencascade: OpenCascadeInstance, path: string) {
 
 function appendFaceNodes(
   triangulation: ReturnType<Handle_Poly_Triangulation["get"]>,
-  transformation: gp_Trsf,
+  transformation: gp_Trsf | null,
   target: FaceMeshTarget,
 ) {
   const nodeOffset = target.vertices.length / 3
 
-  for (let index = 1; index <= triangulation.NbNodes(); index += 1) {
+  for (let index = 1, count = triangulation.NbNodes(); index <= count; index += 1) {
     const node = triangulation.Node(index)
 
     try {
+      if (!transformation) {
+        target.vertices.push(node.X(), node.Y(), node.Z())
+        continue
+      }
       const transformed = node.Transformed(transformation)
 
       try {
@@ -59,7 +63,7 @@ function appendFaceNormals(
   opencascade: OpenCascadeInstance,
   face: TopoDS_Face,
   triangulationHandle: Handle_Poly_Triangulation,
-  transformation: gp_Trsf,
+  transformation: gp_Trsf | null,
   target: FaceMeshTarget,
 ) {
   const triangulation = triangulationHandle.get()
@@ -69,10 +73,14 @@ function appendFaceNormals(
   try {
     opencascade.StdPrs_ToolTriangulatedShape.Normal(face, connectivity, normals)
 
-    for (let index = normals.Lower(); index <= normals.Upper(); index += 1) {
+    for (let index = normals.Lower(), last = normals.Upper(); index <= last; index += 1) {
       const normal = normals.Value(index)
 
       try {
+        if (!transformation) {
+          target.normals.push(normal.X(), normal.Y(), normal.Z())
+          continue
+        }
         const transformed = normal.Transformed(transformation)
 
         try {
@@ -101,7 +109,7 @@ function appendFaceTriangles(
   const forward = opencascade.TopAbs_Orientation.TopAbs_FORWARD
   const reverseWinding = face.Orientation_1() !== forward
 
-  for (let index = 1; index <= triangulation.NbTriangles(); index += 1) {
+  for (let index = 1, count = triangulation.NbTriangles(); index <= count; index += 1) {
     const triangle = triangulation.Triangle(index)
 
     try {
@@ -128,14 +136,14 @@ function appendFaceMesh(
   target: FaceMeshTarget,
 ) {
   const location = new opencascade.TopLoc_Location_1()
-  const triangulationHandle = opencascade.BRep_Tool.Triangulation(face, location, 0 as never)
-
+  let triangulationHandle: Handle_Poly_Triangulation | undefined
   try {
+    triangulationHandle = opencascade.BRep_Tool.Triangulation(face, location, 0 as never)
     if (triangulationHandle.IsNull()) {
       return false
     }
 
-    const transformation = location.Transformation()
+    const transformation = location.IsIdentity() ? null : location.Transformation()
 
     try {
       const nodeOffset = appendFaceNodes(triangulationHandle.get(), transformation, target)
@@ -143,10 +151,10 @@ function appendFaceMesh(
       appendFaceTriangles(opencascade, face, triangulationHandle, nodeOffset, target)
       return true
     } finally {
-      transformation.delete()
+      transformation?.delete()
     }
   } finally {
-    triangulationHandle.delete()
+    triangulationHandle?.delete()
     location.delete()
   }
 }
@@ -233,4 +241,45 @@ export function exportMeshedOcctStl(
     unlinkVirtualFile(opencascade, filename)
     opencascade.BRepTools.Clean(shape.wrapped, true)
   }
+}
+
+export function tessellationPayload(source: ShapeMesh) {
+  const positions = Float32Array.from(source.vertices)
+  const normals = Float32Array.from(source.normals)
+  const indices = Uint32Array.from(source.triangles)
+  const triangleFaceIds = new Uint32Array(indices.length / 3)
+
+  for (const group of source.faceGroups) {
+    const firstTriangle = group.start / 3
+    const triangleCount = group.count / 3
+    triangleFaceIds.fill(group.faceId, firstTriangle, firstTriangle + triangleCount)
+  }
+
+  if (positions.length !== normals.length || indices.length % 3 !== 0) {
+    throw new Error("Replicad returned a malformed tessellation payload.")
+  }
+
+  return { positions, normals, indices, triangleFaceIds }
+}
+
+// Pattern compounds contain the exact same faces as their independently owned named outputs.
+export function joinPatternMeshes(
+  bodies: readonly { mesh: ReturnType<typeof tessellationPayload> }[],
+) {
+  const size = bodies.reduce((sum, { mesh }) => sum + mesh.positions.length, 0)
+  const count = bodies.reduce((sum, { mesh }) => sum + mesh.indices.length, 0)
+  const positions = new Float32Array(size)
+  const normals = new Float32Array(size)
+  const indices = new Uint32Array(count)
+  const triangleFaceIds = new Uint32Array(count / 3)
+  let vertex = 0,
+    index = 0
+  for (const { mesh } of bodies) {
+    positions.set(mesh.positions, vertex)
+    normals.set(mesh.normals, vertex)
+    triangleFaceIds.set(mesh.triangleFaceIds, index / 3)
+    for (const local of mesh.indices) indices[index++] = local + vertex / 3
+    vertex += mesh.positions.length
+  }
+  return { positions, normals, indices, triangleFaceIds }
 }

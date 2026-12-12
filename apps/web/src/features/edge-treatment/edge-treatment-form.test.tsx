@@ -446,10 +446,8 @@ describe("EdgeTreatmentForm", () => {
     expect((screen.getByRole("combobox", { name: copy.distance }) as HTMLInputElement).value).toBe(
       "2 mm",
     )
-    await waitFor(() =>
-      expect(onPreviewChange).toHaveBeenLastCalledWith(
-        expect.objectContaining({ id: featureId, type: filletFeatureType.type }),
-      ),
+    expect(onPreviewChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: featureId, type: filletFeatureType.type }),
     )
     await userEvent.setup().click(screen.getByRole("button", { name: copy.submit }))
     expect(onSave).toHaveBeenCalledWith(3, expect.objectContaining({ id: featureId }))

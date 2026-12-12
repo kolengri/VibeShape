@@ -14,7 +14,7 @@ import {
 import type { ModelDiagnosticsEvidence } from "@vibeshape/domain/model-diagnostics"
 import { type DocumentWorkerResponse, featureForwardsDiagnosticMessage } from "@vibeshape/protocol"
 import type { ViewerMesh } from "@vibeshape/viewer/three-viewport"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   createBrowserDocumentId,
   materializeActiveDocumentSourceAssets,
@@ -22,6 +22,7 @@ import {
 import { PRODUCT_MESH_POLICY } from "../../document/document-worker-settings"
 import { type ModelBodyGeometry, terminalModelBodies } from "../part-design/model-bodies"
 import {
+  isBodyTransformFeature,
   isBooleanFeature,
   isBoxFeature,
   isChamferFeature,
@@ -29,6 +30,7 @@ import {
   isCylinderFeature,
   isFilletFeature,
   isPyramidFeature,
+  isShellFeature,
   isSphereFeature,
   isTorusFeature,
 } from "../part-design/part-design-tool"
@@ -36,10 +38,16 @@ import {
   completeFeaturePreviewResponse,
   scopeFeaturePreviewDocument,
 } from "./feature-preview-scope"
+import { transformPreview } from "./transform-preview"
 
 type PreviewSession = Pick<ReturnType<typeof createDocumentWorkerSession>, "rebuild" | "terminate">
 
 type PreviewQueue = { running: boolean; pending: (() => Promise<void>) | null }
+type PreviewWorkerSession = {
+  worker: PreviewSession
+  queue: PreviewQueue
+  featureId: FeatureRecord["id"]
+}
 
 function enqueuePreview(queue: PreviewQueue, task: () => Promise<void>) {
   queue.pending = task
@@ -58,6 +66,30 @@ function enqueuePreview(queue: PreviewQueue, task: () => Promise<void>) {
   })()
 }
 
+function previewDelay(
+  session: PreviewWorkerSession,
+  pending: FeaturePreviewState,
+  isTransform: boolean,
+) {
+  // Coalesce typing but let small single-body edits reach the exact gate sooner.
+  const shortDelay =
+    isTransform &&
+    !session.queue.running &&
+    pending.meshes.length === 1 &&
+    pending.candidateMesh &&
+    pending.candidateMesh.indices.length <= 64 * 3
+  return shortDelay ? 60 : 180
+}
+
+function schedulePreview(queue: PreviewQueue, delay: number, task: () => Promise<void>) {
+  if (delay) {
+    const timer = window.setTimeout(() => enqueuePreview(queue, task), delay)
+    return () => window.clearTimeout(timer)
+  }
+  enqueuePreview(queue, task)
+  return undefined
+}
+
 type PreviewGeometryIdentity = Readonly<{
   contentHash: string
   featureId: string
@@ -73,6 +105,29 @@ export type FeaturePreviewKind =
   | "primitive"
   | "revolve"
   | "subtract"
+
+function preparePreviewSession(
+  previous: PreviewWorkerSession | null,
+  previewDocumentId: DocumentSnapshot["id"],
+  candidate: FeatureRecord,
+  kind: FeaturePreviewKind,
+) {
+  const isTransform = isBodyTransformFeature(candidate)
+  const isTreatment = kind === "edge-treatment" || isShellFeature(candidate)
+  // Start the first treatment candidate immediately, while coalescing subsequent edits.
+  const debounce = isTransform || (isTreatment && previous?.featureId === candidate.id)
+  const session: PreviewWorkerSession = previous ?? {
+    worker: createDocumentWorkerSession(previewDocumentId, {
+      prewarmKernel: isTransform || isTreatment,
+      retryRecoverableFailure: false,
+      materializeSourceAssets: materializeActiveDocumentSourceAssets,
+    }),
+    queue: { running: false, pending: null },
+    featureId: candidate.id,
+  }
+  session.featureId = candidate.id
+  return { session, debounce, isTransform }
+}
 
 export type FeaturePreviewState = Readonly<{
   assistantDraft?: Readonly<{ documentId: string; draftId: string; baseRevision: number }>
@@ -92,23 +147,40 @@ type ExactPreview = {
   preview: FeaturePreviewState
 }
 
+function committedTransformSource(
+  snapshot: DocumentSnapshot | null,
+  response: Extract<DocumentWorkerResponse, { type: "documentRebuilt" }> | null,
+) {
+  if (!snapshot || !response || !matchesCommittedRevision(snapshot, response)) return null
+  let meshes: readonly ViewerMesh[] | undefined
+  return {
+    response,
+    meshes: () => (meshes ??= createFeaturePreviewMeshes(snapshot, response, response.geometry)),
+  }
+}
+
 function pendingPreview(
   previous: ExactPreview | null,
   snapshot: DocumentSnapshot,
   candidate: FeatureRecord,
+  kind: FeaturePreviewKind,
   retainPrevious: boolean,
+  source: ReturnType<typeof committedTransformSource>,
 ): FeaturePreviewState {
-  const kind = featurePreviewKind(candidate)
+  if (source) {
+    const provisional = transformPreview(snapshot, candidate, source.response, source.meshes)
+    if (provisional) return { status: "loading", kind, retained: true, ...provisional }
+  }
   if (retainPrevious && previous?.snapshot === snapshot && previous.featureId === candidate.id)
     return { ...previous.preview, status: "loading", kind, retained: true }
   return { status: "loading", meshes: [], kind }
 }
 
-function failedPreview(candidate: FeatureRecord, error: unknown): FeaturePreviewState {
+function failedPreview(kind: FeaturePreviewKind, error: unknown): FeaturePreviewState {
   return {
     status: "error",
     meshes: [],
-    kind: featurePreviewKind(candidate),
+    kind,
     ...(error instanceof FeaturePreviewFailure && error.diagnostics.length > 0
       ? { diagnostics: error.diagnostics }
       : {}),
@@ -319,17 +391,21 @@ export function useFeaturePreview(
   const [state, setState] = useState<FeaturePreviewState>({ status: "idle", meshes: [] })
   const sequenceRef = useRef(0)
   const lastReadyRef = useRef<ExactPreview | null>(null)
-  const sessionRef = useRef<{ worker: PreviewSession; queue: PreviewQueue } | null>(null)
+  const sessionRef = useRef<PreviewWorkerSession | null>(null)
   const previewDocumentId = useMemo(
     () => (snapshot ? createBrowserDocumentId() : null),
     [snapshot?.id],
+  )
+  const transformSource = useMemo(
+    () => committedTransformSource(snapshot, committedResponse),
+    [snapshot, committedResponse],
   )
   const candidateKey = canonicalJson(candidate)
   const cached = useMemo(
     () => committedPreview(snapshot, candidate, committedResponse),
     [snapshot, candidateKey, committedResponse],
   )
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!previewDocumentId || !sessionActive) return
     return () => {
       const session = sessionRef.current
@@ -341,7 +417,7 @@ export function useFeaturePreview(
     }
   }, [previewDocumentId, sessionActive])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sequence = sequenceRef.current + 1
     sequenceRef.current = sequence
     if (sessionRef.current) sessionRef.current.queue.pending = null
@@ -356,25 +432,26 @@ export function useFeaturePreview(
       return
     }
     // An untouched History edit or a debouncing form needs no extra kernel worker.
-    const session = sessionRef.current ?? {
-      worker: createDocumentWorkerSession(previewDocumentId, {
-        retryRecoverableFailure: false,
-        materializeSourceAssets: materializeActiveDocumentSourceAssets,
-      }),
-      queue: { running: false, pending: null },
-    }
-    sessionRef.current = session
     const kind = featurePreviewKind(candidate)
-    // Placement keeps its last exact pose while the next exact result is pending.
+    const { session, debounce, isTransform } = preparePreviewSession(
+      sessionRef.current,
+      previewDocumentId,
+      candidate,
+      kind,
+    )
+    sessionRef.current = session
     const pending = pendingPreview(
       lastReadyRef.current,
       snapshot,
       candidate,
+      kind,
       retainPreviousGeometry,
+      transformSource,
     )
     if (!pending.retained) lastReadyRef.current = null
     setState(pending)
-    enqueuePreview(session.queue, () =>
+    const delay = debounce ? previewDelay(session, pending, isTransform) : 0
+    const cancel = schedulePreview(session.queue, delay, () =>
       rebuildPreview(
         session.worker,
         snapshot,
@@ -398,12 +475,13 @@ export function useFeaturePreview(
         (error: unknown) => {
           if (sequenceRef.current === sequence) {
             lastReadyRef.current = null
-            setState(failedPreview(candidate, error))
+            setState(failedPreview(kind, error))
           }
         },
       ),
     )
     return () => {
+      cancel?.()
       sequenceRef.current += 1
       session.queue.pending = null
     }
@@ -416,6 +494,7 @@ export function useFeaturePreview(
     snapshot,
     sessionActive,
     retainPreviousGeometry,
+    transformSource,
   ])
 
   return state

@@ -17,7 +17,7 @@ import {
 import { acceleratedRaycast } from "three-mesh-bvh"
 import type { EdgePreparationPort } from "./edge-preparation"
 import { createViewerGeometry, viewerBodyKey } from "./mesh-geometry"
-import { PreparedEdges } from "./prepared-edges"
+import { type EdgePreparationMode, PreparedEdges } from "./prepared-edges"
 import type { ViewerMesh } from "./three-viewport"
 import { viewerBodyColor } from "./viewer-appearance"
 
@@ -126,8 +126,8 @@ export class ModelMeshPresentation {
     this.#onChange = onChange
   }
 
-  createEdges(source: ViewerMesh, surface: BufferGeometry, preparePicking = false) {
-    return new PreparedEdges(this.#preparation, source, surface, this.#onChange, preparePicking)
+  createEdges(source: ViewerMesh, surface: BufferGeometry, mode: EdgePreparationMode = "edges") {
+    return new PreparedEdges(this.#preparation, source, surface, this.#onChange, mode)
   }
 
   geometryFor(source: ViewerMesh) {
@@ -148,7 +148,7 @@ export class ModelMeshPresentation {
     }
     const next = meshes.map((source) => {
       const previous = available.get(viewerBodyKey(source))?.shift()
-      return this.#updateEntry(previous, source)
+      return this.#updateEntry(previous, source, meshes.length === 1)
     })
     for (const entries of available.values()) {
       for (const entry of entries) disposeEntry(entry)
@@ -176,7 +176,11 @@ export class ModelMeshPresentation {
     this.group.clear()
   }
 
-  #updateEntry(previous: ModelMeshEntry | undefined, source: ViewerMesh): ModelMeshEntry {
+  #updateEntry(
+    previous: ModelMeshEntry | undefined,
+    source: ViewerMesh,
+    single: boolean,
+  ): ModelMeshEntry {
     if (previous && samePresentation(previous.source, source)) {
       if (
         source.appearance === "preview" &&
@@ -200,20 +204,17 @@ export class ModelMeshPresentation {
       return previous
     }
     if (previous) disposeEntry(previous)
-    return this.#createEntry(source)
+    return this.#createEntry(source, single)
   }
 
-  #createEntry(source: ViewerMesh): ModelMeshEntry {
+  #createEntry(source: ViewerMesh, single: boolean): ModelMeshEntry {
     const materials = this.#entryMaterials(source)
     const surface = new Mesh(createViewerGeometry(source), materials.surface)
     // Per-instance acceleration falls back to stock Three until asynchronous preparation finishes.
     surface.raycast = raycastModelSurface
     surface.name = viewerBodyKey(source)
-    const preparedEdges = this.createEdges(
-      source,
-      surface.geometry,
-      source.appearance !== "preview",
-    )
+    const mode = source.appearance !== "preview" ? "picking" : single ? "single-preview" : "edges"
+    const preparedEdges = this.createEdges(source, surface.geometry, mode)
     const edges = new LineSegments(preparedEdges.geometry, materials.edges)
     edges.name = `${surface.name}:edges`
     return {

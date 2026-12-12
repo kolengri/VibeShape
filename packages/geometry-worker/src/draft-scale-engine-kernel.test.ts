@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { featureEvaluationInputSchema } from "@vibeshape/protocol"
+import { getOC } from "replicad"
 import { vi } from "../../../tests/unit/support/bun-test"
 import { type FeatureEvaluationInput, ReplicadGeometryEngine } from "./engine"
 
@@ -184,7 +185,236 @@ describe("Draft engine evaluation", () => {
   })
 })
 
+function checkMeshFaces(result: Evaluated) {
+  const ids = result.topologyCandidates
+    .filter((c) => c.kind === "face")
+    .map((c) => c.meshFaceId ?? -1)
+  expect(new Set(result.mesh.triangleFaceIds)).toEqual(new Set(ids))
+  expect(result.mesh.indices.length).toBe(result.mesh.triangleFaceIds.length * 3)
+  expect(result.mesh.indices.every((i) => i < result.mesh.positions.length / 3)).toBe(true)
+}
+
+function meshCoordinate(values: Float32Array, axis: number) {
+  return values.filter((_, i) => i % 3 === axis)
+}
+
+describe("copy transform display meshes", () => {
+  const dependency = { featureId: boxId, contentHash: boxHash, outputRole: "result" }
+  it("reuses private coordinates after transfer and keeps mirrored winding and picking", async () => {
+    const source = await box()
+    const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+    try {
+      const original = structuredClone(source.mesh, {
+        transfer: [
+          source.mesh.positions.buffer,
+          source.mesh.normals.buffer,
+          source.mesh.indices.buffer,
+          source.mesh.triangleFaceIds.buffer,
+        ],
+      })
+      const placed = await evaluate(
+        featureInput({
+          id: featureId,
+          typeId: "placement",
+          dependency,
+          parameters: { translation: [12, 10, 5], rotation: [0, 0, Math.PI / 2] },
+        }),
+      )
+      checkMeshFaces(placed)
+      expect(meshCoordinate(placed.mesh.positions, 0)).toEqual(
+        meshCoordinate(original.positions, 1).map((y) => 12 - y),
+      )
+      expect(meshCoordinate(placed.mesh.positions, 1)).toEqual(
+        meshCoordinate(original.positions, 0).map((x) => 10 + x),
+      )
+      const originalY = meshCoordinate(original.normals, 1)
+      expect(
+        Math.max(
+          ...meshCoordinate(placed.mesh.normals, 0).map((value, i) =>
+            Math.abs(value + (originalY[i] ?? 0)),
+          ),
+        ),
+      ).toBeLessThan(1e-6)
+      const mirrored = await evaluate(
+        featureInput({
+          id: featureId,
+          typeId: "mirror",
+          contentHash: "e".repeat(64),
+          dependency,
+          parameters: { plane: "YZ" },
+        }),
+      )
+      checkMeshFaces(mirrored)
+      expect(meshCoordinate(mirrored.mesh.positions, 0)).toEqual(
+        meshCoordinate(original.positions, 0).map((x) => -x),
+      )
+      for (let i = 0; i < original.indices.length; i += 3) {
+        expect(mirrored.mesh.indices[i]).toBe(original.indices[i + 1])
+        expect(mirrored.mesh.indices[i + 1]).toBe(original.indices[i])
+      }
+      expect(reads).not.toHaveBeenCalled()
+    } finally {
+      reads.mockRestore()
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+
+  it("falls back to fresh tessellation when native copy history is missing", async () => {
+    await box()
+    const history = vi
+      .spyOn(getOC().BRepBuilderAPI_Transform_2.prototype, "ModifiedShape")
+      .mockImplementationOnce(() => {
+        throw new Error("Missing history")
+      })
+    const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+    try {
+      const result = await evaluate(
+        featureInput({
+          id: featureId,
+          typeId: "scale",
+          dependency,
+          parameters: { factor: 0.5, center: { kind: "origin" } },
+        }),
+      )
+      checkMeshFaces(result)
+      expect(reads).toHaveBeenCalledTimes(6)
+      expect(result.shape.volume).toBeCloseTo((SIZE * SIZE * HEIGHT) / 8, 5)
+    } finally {
+      history.mockRestore()
+      reads.mockRestore()
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+
+  it("uses a prepared curved source for the first enlargement and recovers from refinement failure", async () => {
+    const source = featureInput({
+      id: boxId,
+      typeId: "cylinder",
+      contentHash: boxHash,
+      parameters: { radius: 100, height: 10, centered: false, origin: [0, 0, 0] },
+    })
+    for (const failure of ["none", "throw", "missing-face"]) {
+      const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+      try {
+        if (failure === "missing-face")
+          reads.mockImplementationOnce(() => new (getOC().Handle_Poly_Triangulation_1)())
+        if (failure === "throw")
+          reads.mockImplementationOnce(() => {
+            throw new Error("Cannot refine")
+          })
+        const original = await engine.evaluateFeature(source, vi.fn(), undefined, true)
+        if (!original.ok) throw new Error(original.diagnostic.message)
+        checkMeshFaces(original.result)
+        reads.mockClear()
+        const result = await evaluate(
+          featureInput({
+            id: featureId,
+            typeId: "scale",
+            dependency,
+            parameters: { factor: 2, center: { kind: "origin" } },
+          }),
+        )
+        checkMeshFaces(result)
+        expect(result.shape.volume).toBeCloseTo(original.result.shape.volume * 8, 4)
+        expect(reads.mock.calls.length).toBe(failure === "none" ? 0 : 3)
+      } finally {
+        reads.mockRestore()
+        engine.disposeDocument(documentId)
+        expect(engine.getHealth().ownedShapeCount).toBe(0)
+      }
+    }
+  })
+
+  it("refines growing curved bodies, reuses only within tolerance and respects different centers", async () => {
+    const source = await evaluate(
+      featureInput({
+        id: boxId,
+        typeId: "cylinder",
+        contentHash: boxHash,
+        parameters: { radius: 100, height: 10, centered: false, origin: [0, 0, 0] },
+      }),
+    )
+    const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+    const scale = async (factor: number, key: string, angularTolerance = 0.1) => {
+      const input = featureInput({
+        id: featureId,
+        typeId: "scale",
+        contentHash: key.repeat(64),
+        dependency,
+        parameters: { factor, center: { kind: "point", point: [factor, 0, 0] } },
+      })
+      const result = await evaluate({ ...input, mesh: { ...input.mesh, angularTolerance } })
+      checkMeshFaces(result)
+      const x = meshCoordinate(result.mesh.positions, 0)
+      expect(Math.max(...x)).toBeCloseTo(100 * factor + factor * (1 - factor), 4)
+      expect(result.shape.volume).toBeCloseTo(source.shape.volume * factor ** 3, 4)
+      return result
+    }
+    try {
+      await scale(0.5, "1")
+      expect(reads).not.toHaveBeenCalled()
+      await scale(1.25, "2")
+      expect(reads).toHaveBeenCalled()
+      reads.mockClear()
+      await scale(1.5, "3")
+      expect(reads).not.toHaveBeenCalled()
+      await scale(2.5, "4")
+      expect(reads).toHaveBeenCalled()
+      reads.mockClear()
+      await scale(2.5, "5", 0.05)
+      expect(reads).toHaveBeenCalled()
+    } finally {
+      reads.mockRestore()
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+})
+
 describe("Scale engine evaluation", () => {
+  it("reuses checks across copy transforms and refreshes the source after other features", async () => {
+    const dependency = { featureId: boxId, contentHash: boxHash, outputRole: "result" }
+    const scale = (factor: number) =>
+      evaluate(
+        featureInput({
+          id: featureId,
+          typeId: "scale",
+          contentHash: String(factor).repeat(64),
+          dependency,
+          parameters: { factor, center: { kind: "origin" } },
+        }),
+      )
+    const volumes = vi.spyOn(getOC().BRepGProp, "VolumeProperties_1")
+    try {
+      const source = await box()
+      volumes.mockClear()
+      for (const factor of [2, 3]) {
+        const result = await scale(factor)
+        expect(result.shape.volume).toBeCloseTo(source.shape.volume * factor ** 3, 6)
+      }
+      expect(volumes).toHaveBeenCalledTimes(2)
+
+      await evaluate(
+        featureInput({
+          id: patternId,
+          typeId: "pattern",
+          contentHash: patternHash,
+          dependency,
+          parameters: { kind: "linear", count: 2, axis: "X", spacing: 30 },
+        }),
+      )
+      volumes.mockClear()
+      await scale(4)
+      expect(volumes).toHaveBeenCalledTimes(2)
+    } finally {
+      volumes.mockRestore()
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+
   it("scales one named Pattern output about its bounding-box center", async () => {
     try {
       const source = await box()

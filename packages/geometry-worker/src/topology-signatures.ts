@@ -17,7 +17,7 @@ import {
 
 import { fitEdgeBezierChain } from "./edge-bezier-chain"
 import { edgeDisplayPolyline } from "./edge-display-polyline"
-import { nativeScope } from "./occt-native-scope"
+import { nativeScope, type OwnNative } from "./occt-native-scope"
 
 type Vector3 = [number, number, number]
 type ReferenceGeometry = NonNullable<TopologyCandidate["referenceGeometry"]>
@@ -108,7 +108,6 @@ function readOcctCoordinate(coordinate: OcctCoordinate): Vector3 {
 }
 
 function readCircularReferenceGeometry(edge: Edge): ReferenceGeometry | undefined {
-  if (edge.geomType !== "CIRCLE") return undefined
   const opencascade = getOC()
   const adaptor = new opencascade.BRepAdaptor_Curve_2(edge.wrapped)
   try {
@@ -145,7 +144,6 @@ function readCircularReferenceGeometry(edge: Edge): ReferenceGeometry | undefine
 }
 
 function readEllipticalReferenceGeometry(edge: Edge): ReferenceGeometry | undefined {
-  if (edge.geomType !== "ELLIPSE") return undefined
   const opencascade = getOC()
   const adaptor = new opencascade.BRepAdaptor_Curve_2(edge.wrapped)
   try {
@@ -207,15 +205,16 @@ function splinePlane(face: Face, origin: Vector3, normal: Vector3): ReferenceGeo
 
 function readAnalyticFaceGeometry(
   face: Face,
+  geometryClass: Face["geomType"],
   normal: Vector3 | undefined,
   centroid: Vector3,
 ): ReferenceGeometry | undefined {
-  if (face.geomType === "BSPLINE_SURFACE" || face.geomType === "BEZIER_SURFACE")
+  if (geometryClass === "BSPLINE_SURFACE" || geometryClass === "BEZIER_SURFACE")
     return normal ? splinePlane(face, centroid, normal) : undefined
-  if (!["PLANE", "CYLINDRE", "SPHERE"].includes(face.geomType)) return undefined
+  if (!["PLANE", "CYLINDRE", "SPHERE"].includes(geometryClass)) return undefined
   const adaptor = new (getOC().BRepAdaptor_Surface_2)(face.wrapped, true)
   try {
-    if (face.geomType === "PLANE") {
+    if (geometryClass === "PLANE") {
       const plane = adaptor.Plane()
       try {
         return normal
@@ -225,7 +224,7 @@ function readAnalyticFaceGeometry(
         plane.delete()
       }
     }
-    if (face.geomType === "SPHERE") {
+    if (geometryClass === "SPHERE") {
       const sphere = adaptor.Sphere()
       try {
         return {
@@ -261,23 +260,25 @@ function readFaceSample(face: Face, index: number): TopologySample {
   const properties = measureShapeSurfaceProperties(face)
   const edges = face.edges
   try {
+    const geometryClass = face.geomType
     const direction = normalizedDirection(face.normalAt())
     const centroid = properties.centerOfMass
-    const referenceGeometry = readAnalyticFaceGeometry(face, direction, centroid)
+    const referenceGeometry = readAnalyticFaceGeometry(face, geometryClass, direction, centroid)
+    const boundaryKeys = edges.map((edge) => edge.hashCode)
     return {
       candidateId: `face:${index}`,
       kind: "face",
       ownKey: face.hashCode,
-      boundaryKeys: edges.map((edge) => edge.hashCode),
+      boundaryKeys,
       ...(referenceGeometry ? { referenceGeometry } : {}),
       signature: {
         kind: "face",
-        geometryClass: face.geomType,
+        geometryClass,
         measure: properties.area,
         centroid,
         bounds: readBounds(face),
         ...(direction ? { direction, directionMode: "oriented" as const } : {}),
-        boundaryCount: new Set(edges.map((edge) => edge.hashCode)).size,
+        boundaryCount: new Set(boundaryKeys).size,
       },
     }
   } finally {
@@ -300,27 +301,31 @@ function readBezierChainReferenceGeometry(
 
 function readEdgeReferenceGeometry(
   edge: Edge,
+  geometryClass: Edge["geomType"],
   start: Vector3,
   end: Vector3,
   chainPoleBudget: number,
 ): ReferenceGeometry | undefined {
-  if (edge.geomType === "LINE") return { kind: "line-edge" as const, start, end }
-  if (nonAnalyticalEdgeClasses.has(edge.geomType)) {
+  if (geometryClass === "LINE") return { kind: "line-edge" as const, start, end }
+  if (nonAnalyticalEdgeClasses.has(geometryClass)) {
     return readBezierChainReferenceGeometry(edge, chainPoleBudget)
   }
-  return edge.geomType === "ELLIPSE"
+  return geometryClass === "ELLIPSE"
     ? readEllipticalReferenceGeometry(edge)
-    : readCircularReferenceGeometry(edge)
+    : geometryClass === "CIRCLE"
+      ? readCircularReferenceGeometry(edge)
+      : undefined
 }
 
 function readEdgeDisplayGeometry(
   edge: Edge,
+  geometryClass: Edge["geomType"],
   start: Vector3,
   end: Vector3,
   displayPointBudget: number,
 ) {
   if (displayPointBudget < 2) return undefined
-  return edge.geomType === "LINE"
+  return geometryClass === "LINE"
     ? [start, end]
     : edgeDisplayPolyline(edge, Math.min(1025, displayPointBudget))
 }
@@ -328,12 +333,30 @@ function readEdgeDisplayGeometry(
 type EdgeSampleBudgets = Readonly<{ chainPoles: number; displayPoints: number }>
 
 /** Reads selectable reference and display geometry; singular boundaries publish neither. */
-function readEdgeGeometry(edge: Edge, start: Vector3, end: Vector3, budgets: EdgeSampleBudgets) {
+function readEdgeGeometry(
+  edge: Edge,
+  geometryClass: Edge["geomType"],
+  start: Vector3,
+  end: Vector3,
+  budgets: EdgeSampleBudgets,
+) {
   if (getOC().BRep_Tool.Degenerated(edge.wrapped)) {
     return { chainPoleCount: 0, displayPointCount: 0, geometry: {} }
   }
-  const referenceGeometry = readEdgeReferenceGeometry(edge, start, end, budgets.chainPoles)
-  const edgePolyline = readEdgeDisplayGeometry(edge, start, end, budgets.displayPoints)
+  const referenceGeometry = readEdgeReferenceGeometry(
+    edge,
+    geometryClass,
+    start,
+    end,
+    budgets.chainPoles,
+  )
+  const edgePolyline = readEdgeDisplayGeometry(
+    edge,
+    geometryClass,
+    start,
+    end,
+    budgets.displayPoints,
+  )
   return {
     chainPoleCount:
       referenceGeometry?.kind === "bezier-chain-edge" ? referenceGeometry.poles.length : 0,
@@ -348,36 +371,43 @@ function readEdgeGeometry(edge: Edge, start: Vector3, end: Vector3, budgets: Edg
 function readEdgeSample(edge: Edge, index: number, budgets: EdgeSampleBudgets) {
   const properties = measureShapeLinearProperties(edge)
   try {
-    const direction = normalizedDirection(edge.tangentAt(0.5))
-    const start = readVector(edge.startPoint)
-    const end = readVector(edge.endPoint)
-    // Singular surface boundaries remain topology, but cannot serve as selectable model curves.
-    const { chainPoleCount, displayPointCount, geometry } = readEdgeGeometry(
-      edge,
-      start,
-      end,
-      budgets,
-    )
-    return {
-      endpoints: [start, end] as const,
-      chainPoleCount,
-      displayPointCount,
-      sample: {
-        candidateId: `edge:${index}`,
-        kind: "edge" as const,
-        ownKey: edge.hashCode,
-        boundaryKeys: [],
-        signature: {
+    const curve = edge.curve
+    try {
+      const geometryClass = curve.curveType
+      const direction = normalizedDirection(curve.tangentAt(0.5))
+      const start = readVector(curve.startPoint)
+      const end = readVector(curve.endPoint)
+      // Singular surface boundaries remain topology, but cannot serve as selectable model curves.
+      const { chainPoleCount, displayPointCount, geometry } = readEdgeGeometry(
+        edge,
+        geometryClass,
+        start,
+        end,
+        budgets,
+      )
+      return {
+        endpoints: [start, end] as const,
+        chainPoleCount,
+        displayPointCount,
+        sample: {
+          candidateId: `edge:${index}`,
           kind: "edge" as const,
-          geometryClass: edge.geomType,
-          measure: properties.length,
-          centroid: properties.centerOfMass,
-          bounds: readBounds(edge),
-          ...(direction ? { direction, directionMode: "axis" as const } : {}),
-          boundaryCount: edge.isClosed ? 0 : 2,
+          ownKey: edge.hashCode,
+          boundaryKeys: [],
+          signature: {
+            kind: "edge" as const,
+            geometryClass,
+            measure: properties.length,
+            centroid: properties.centerOfMass,
+            bounds: readBounds(edge),
+            ...(direction ? { direction, directionMode: "axis" as const } : {}),
+            boundaryCount: curve.isClosed ? 0 : 2,
+          },
+          ...geometry,
         },
-        ...geometry,
-      },
+      }
+    } finally {
+      curve.delete()
     }
   } finally {
     properties.delete()
@@ -412,35 +442,43 @@ function vertexSamples(edgeSamples: readonly ReturnType<typeof readEdgeSample>[]
   return [...positions.values()].map(readVertexSample)
 }
 
-function adjacentClasses(sample: TopologySample, samples: TopologySample[]) {
-  if (sample.kind === "face") {
-    const boundaries = new Set(sample.boundaryKeys)
-    return samples
-      .filter(
-        (candidate) =>
-          candidate.kind === "face" &&
-          candidate.candidateId !== sample.candidateId &&
-          candidate.boundaryKeys.some((key) => boundaries.has(key)),
-      )
-      .map((candidate) => candidate.signature.geometryClass)
-      .sort()
+function indexBoundaryFaces(samples: TopologySample[]) {
+  const faces = new Map<number, TopologySample[]>()
+  for (const sample of samples) {
+    if (sample.kind !== "face") continue
+    for (const key of new Set(sample.boundaryKeys)) {
+      const owners = faces.get(key)
+      if (owners) owners.push(sample)
+      else faces.set(key, [sample])
+    }
   }
-  if (sample.ownKey === undefined) return []
-  const ownKey = sample.ownKey
-  return samples
-    .filter((candidate) => candidate.kind === "face" && candidate.boundaryKeys.includes(ownKey))
-    .map((candidate) => candidate.signature.geometryClass)
-    .sort()
+  return faces
+}
+
+function adjacentClasses(sample: TopologySample, faces: Map<number, TopologySample[]>) {
+  if (sample.kind !== "face") {
+    const owners = sample.ownKey === undefined ? [] : (faces.get(sample.ownKey) ?? [])
+    return owners.map((face) => face.signature.geometryClass).sort()
+  }
+  // Two faces can share multiple edges. Preserve distinct faces of the same class.
+  const neighbors = new Set<TopologySample>()
+  for (const key of sample.boundaryKeys) {
+    for (const face of faces.get(key) ?? []) {
+      if (face.candidateId !== sample.candidateId) neighbors.add(face)
+    }
+  }
+  return Array.from(neighbors, (face) => face.signature.geometryClass).sort()
 }
 
 export function createTopologyCandidates(
   samples: TopologySample[],
   annotations: TopologyCandidateAnnotations = {},
 ): TopologyCandidate[] {
+  const faces = indexBoundaryFaces(samples)
   return samples.map((sample) => {
     const signature: TopologySignature = {
       ...sample.signature,
-      adjacentGeometryClasses: adjacentClasses(sample, samples),
+      adjacentGeometryClasses: adjacentClasses(sample, faces),
     }
     const context: TopologyCandidateContext = {
       candidateId: sample.candidateId,
@@ -472,22 +510,79 @@ export function captureReplicadTopologySnapshot(
   shape: Shape3D,
   annotations: TopologyCandidateAnnotations = {},
 ): TopologyCaptureSnapshot {
-  const faces: Face[] = []
+  return captureSnapshot(shape, annotations)
+}
+
+type EdgeSample = ReturnType<typeof readEdgeSample>
+type PatternSamples = {
+  faces: Map<number, { face: Face; sample: TopologySample }>
+  edges: Map<number, { edge: Edge; data: EdgeSample }>
+}
+
+// A compound and its named solids share subshapes. The hash only locates a candidate,
+// IsEqual also checks native identity, location and orientation before sharing measurements.
+export function capturePatternTopology(shape: Shape3D, outputs: readonly { shape: Shape3D }[]) {
+  return nativeScope("Pattern topology", (own) => {
+    const samples: PatternSamples = { faces: new Map(), edges: new Map() }
+    const aggregate = captureSnapshot(shape, {}, samples, own)
+    const bodies = outputs.map((output) => captureSnapshot(output.shape, {}, samples))
+    return { aggregate, bodies }
+  })
+}
+
+function captureEdge(
+  edge: Edge,
+  index: number,
+  budgets: EdgeSampleBudgets,
+  pattern?: PatternSamples,
+  retain?: OwnNative,
+) {
+  const match = pattern?.edges.get(edge.hashCode)
+  if (match && match.data.displayPointCount <= budgets.displayPoints && edge.isEqual(match.edge)) {
+    return { ...match.data, sample: { ...match.data.sample, candidateId: `edge:${index}` } }
+  }
+  const data = readEdgeSample(edge, index, budgets)
+  // Re-evaluate omissions and fitted curves against each body's independent budgets.
+  if (
+    retain &&
+    data.displayPointCount &&
+    !nonAnalyticalEdgeClasses.has(data.sample.signature.geometryClass)
+  ) {
+    pattern?.edges.set(edge.hashCode, { edge, data })
+  }
+  return data
+}
+
+function captureSnapshot(
+  shape: Shape3D,
+  annotations: TopologyCandidateAnnotations,
+  pattern?: PatternSamples,
+  retain?: OwnNative,
+): TopologyCaptureSnapshot {
+  const faces = shape.faces
   const edges: Edge[] = []
   try {
-    faces.push(...shape.faces)
+    if (retain) for (const face of faces) retain(face)
     edges.push(...shape.edges)
+    if (retain) for (const edge of edges) retain(edge)
     let displayPoints = MAX_TOPOLOGY_DISPLAY_POLYLINE_POINTS
     let chainPoles = MAX_TOPOLOGY_BEZIER_CHAIN_POLES
     const capturedEdges = edges.map((edge, index) => {
-      const sample = readEdgeSample(edge, index, { chainPoles, displayPoints })
+      const sample = captureEdge(edge, index, { chainPoles, displayPoints }, pattern, retain)
       displayPoints -= sample.displayPointCount
       chainPoles -= sample.chainPoleCount
       return sample
     })
     const samples = [
       ...vertexSamples(capturedEdges),
-      ...faces.map((face, index) => readFaceSample(face, index)),
+      ...faces.map((face, index) => {
+        const match = pattern?.faces.get(face.hashCode)
+        if (match && face.isEqual(match.face))
+          return { ...match.sample, candidateId: `face:${index}` }
+        const sample = readFaceSample(face, index)
+        if (retain) pattern?.faces.set(face.hashCode, { face, sample })
+        return sample
+      }),
       ...capturedEdges.map(({ sample }) => sample),
     ]
     return {
@@ -499,7 +594,9 @@ export function captureReplicadTopologySnapshot(
       ),
     }
   } finally {
-    for (const face of faces) face.delete()
-    for (const edge of edges) edge.delete()
+    if (!retain) {
+      for (const face of faces) face.delete()
+      for (const edge of edges) edge.delete()
+    }
   }
 }
