@@ -109,6 +109,7 @@ export function SketchPathFields({
             <label key={id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
+                className="size-4 shrink-0 accent-primary"
                 checked={values.entityIds.includes(id)}
                 onChange={(event) =>
                   onChange(togglePathCurve(path, values, id, event.currentTarget.checked))

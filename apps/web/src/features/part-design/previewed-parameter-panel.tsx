@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
 import { ParameterPanel, type ParameterPanelCopy } from "./parameter-panel"
-import { applyOnCreate, TaskPanelFormActions } from "./task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "./task-panel-form-actions"
 
 export type PreviewedParameterPanelCopy = ParameterPanelCopy &
   Readonly<{ parameters: string; submit: string; previewFailed: string }>
@@ -41,7 +41,7 @@ export function PreviewedParameterPanel({
       }
       actions={
         <TaskPanelFormActions
-          acceptLabel={applyOnCreate(mode, copy.submit)}
+          acceptLabel={featureActionLabel(mode, copy.submit, "apply")}
           ariaLabel={copy.title}
           cancelLabel={copy.cancel}
           disabled={disabled || acceptDisabled}

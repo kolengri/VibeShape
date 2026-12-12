@@ -54,14 +54,15 @@ function FieldLabel({
       data-slot="field-label"
       className={cn(
         "flex min-w-0 w-fit items-center gap-0 text-xs font-medium leading-4 wrap-anywhere",
+        required && "block",
         "group-data-[disabled=true]/field:cursor-not-allowed group-data-[disabled=true]/field:opacity-50",
         className,
       )}
     >
       {children}
       {required ? (
-        <span className="ml-0.5 text-destructive" aria-hidden="true">
-          *
+        <span className="text-destructive" aria-hidden="true">
+          {"\u00a0*"}
         </span>
       ) : null}
     </Label>

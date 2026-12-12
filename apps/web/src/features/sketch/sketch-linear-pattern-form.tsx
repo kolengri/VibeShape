@@ -203,6 +203,7 @@ export function SketchLinearPatternForm({
       <form.AppField name="secondDirection">
         {(field) => (
           <field.CheckboxField
+            presentation="switch"
             label={t("secondDirection")}
             onValueChange={(checked) => {
               updatePreview("secondDirection", checked)

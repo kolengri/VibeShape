@@ -121,7 +121,14 @@ export function fdmFormValues(kind: FdmToolKind, mode: FdmFormMode): FdmFormValu
 type FdmParseResult =
   | { ok: true; parameters: FdmFeatureParameters; references: FeatureRecord["references"] }
   | { ok: false; issues: Record<string, string> }
-type FdmParseCopy = { invalidExpression: string; invalidRange: string; unavailable: string }
+type FdmParseCopy = {
+  invalidExpression: string
+  invalidRange: string
+  unavailable: string
+  chooseTarget: string
+  chooseSketch: string
+  chooseLines: string
+}
 
 export function activeFdmFields(kind: FdmToolKind, membraneMode: "sheet" | "bridges") {
   const fields = fdmToolFields[kind].filter(
@@ -193,8 +200,10 @@ function webCandidate(
       .filter((entity) => entity.type === "line" && !entity.construction)
       .map(({ id }) => id),
   )
-  if (!sketch || !values.lineIds.length || values.lineIds.some((id) => !available.has(id)))
+  if (!values.sketchId) issues.sketchId = copy.chooseSketch
+  else if (!sketch || values.lineIds.some((id) => !available.has(id)))
     issues.sketchId = copy.unavailable
+  else if (!values.lineIds.length) issues.lineIds = copy.chooseLines
   return {
     references: sketch?.support ? [sketch.support.reference] : [],
     candidate: {
@@ -254,8 +263,8 @@ export function parseFdmForm(
   const { dimensions, issues } = parsedDimensions(kind, values, variables, units, copy)
   const target = options.find(({ id }) => id === values.targetId)?.body
   if (values.targetId && !target) issues.targetId = copy.unavailable
-  if (!target && kind !== "calibration-coupon" && kind !== "flexible-sleeve")
-    issues.targetId = copy.unavailable
+  if (!values.targetId && kind !== "calibration-coupon" && kind !== "flexible-sleeve")
+    issues.targetId = copy.chooseTarget
   const { references, candidate } =
     kind === "web"
       ? webCandidate(values, dimensions, target, sketches, issues, copy)

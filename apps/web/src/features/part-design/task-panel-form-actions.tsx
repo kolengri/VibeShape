@@ -6,8 +6,13 @@ import { useRegisterTaskSubmission } from "../../editor-session/editor-session-p
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
 import { isFeaturePreviewReady } from "./feature-preview-readiness"
 
-export function applyOnCreate(mode: "create" | "edit", label: string): TaskActionLabel {
-  return mode === "create" ? { apply: label } : label
+export function featureActionLabel(
+  mode: "create" | "edit",
+  label: string,
+  create: "apply" | "specific" = "specific",
+): TaskActionLabel {
+  if (mode === "edit") return { update: label }
+  return create === "apply" ? { apply: label } : label
 }
 
 export function TaskPanelFormActions({

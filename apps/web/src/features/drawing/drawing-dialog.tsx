@@ -178,11 +178,13 @@ function SheetFields({ settings, update }: { settings: DrawingSettings; update: 
       </SelectField>
       <div className="grid gap-1">
         <CheckboxField
+          presentation="switch"
           label={t("hiddenLines")}
           checked={settings.hiddenLines}
           onChange={(event) => update({ hiddenLines: event.currentTarget.checked })}
         />
         <CheckboxField
+          presentation="switch"
           label={t("dimensions")}
           checked={settings.dimensions}
           onChange={(event) => update({ dimensions: event.currentTarget.checked })}

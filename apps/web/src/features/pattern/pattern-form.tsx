@@ -19,7 +19,7 @@ import {
   type FeatureParameterFormProps,
   submitFeatureMutation,
 } from "../part-design/primitive-form"
-import { applyOnCreate, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
@@ -453,7 +453,7 @@ function PatternFormBody({
         )}
         actions={
           <TaskPanelFormActions
-            acceptLabel={applyOnCreate(props.mode.kind, copy.submit)}
+            acceptLabel={featureActionLabel(props.mode.kind, copy.submit, "apply")}
             ariaLabel={copy.title}
             cancelLabel={copy.cancel}
             disabled={!view.canApply}

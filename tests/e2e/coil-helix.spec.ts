@@ -7,20 +7,19 @@ import { invokeModelCommand } from "./model-command-support"
 import { confirmSketchPlane, selectSketchTool } from "./sketch-helpers"
 
 type ScreenMatrix = { a: number; b: number; c: number; d: number; e: number; f: number }
+function sketchProjection(drawing: Locator) {
+  return drawing.locator("[data-sketch-plane-projection]").evaluate((element) => {
+    const geometry = element as unknown as { getScreenCTM?: () => ScreenMatrix | null }
+    const matrix = geometry.getScreenCTM?.()
+    if (!matrix) throw new Error("The sketch must expose its real drawing projection.")
+    const { a, b, c, d, e, f } = matrix
+    return { a, b, c, d, e, f }
+  })
+}
+
 async function clickSketchPoint(page: Page, drawing: Locator, x: number, y: number) {
-  const position = await drawing.locator("[data-sketch-plane-projection]").evaluate(
-    (element, point) => {
-      const geometry = element as unknown as { getScreenCTM?: () => ScreenMatrix | null }
-      const matrix = geometry.getScreenCTM?.()
-      if (!matrix) throw new Error("The sketch must expose its real drawing projection.")
-      return {
-        x: matrix.a * point.x - matrix.c * point.y + matrix.e,
-        y: matrix.b * point.x - matrix.d * point.y + matrix.f,
-      }
-    },
-    { x, y },
-  )
-  await page.mouse.click(position.x, position.y)
+  const { a, b, c, d, e, f } = await sketchProjection(drawing)
+  await page.mouse.click(a * x - c * y + e, b * x - d * y + f)
 }
 
 test("creates a coil, edits it, undoes, redoes and reopens the native project", async ({
@@ -92,6 +91,14 @@ test("sweeps a sketch profile along a helix, undoes, redoes and reopens it", asy
   await confirmSketchPlane(page, "xy")
   const drawing = page.getByRole("img", { name: "Editable sketch geometry" })
   await selectSketchTool(page, "Rectangle tools", "Rectangle G")
+  // Separate both corners of the 3 mm profile from the 10 px origin snap radius.
+  for (let step = 0; step < 3; step++) {
+    const { a, e, f } = await sketchProjection(drawing)
+    if (a >= 8) break
+    await page.mouse.move(e, f)
+    await page.mouse.wheel(0, -500)
+    await expect.poll(async () => (await sketchProjection(drawing)).a).toBeGreaterThan(a)
+  }
   await clickSketchPoint(page, drawing, -1.5, -1.5)
   await clickSketchPoint(page, drawing, 1.5, 1.5)
   await expect(drawing.locator('[data-sketch-entity-type="line"]')).toHaveCount(4)

@@ -42,6 +42,8 @@ describe("PrimitiveParameterPanel", () => {
     expect(progress.closest('[data-slot="task-panel-header"]')).toBeTruthy()
     expect(progress.hasAttribute("aria-valuenow")).toBe(false)
     expect(screen.getByRole("status").textContent).toBe("Building preview…")
+    expect(progress.getAttribute("title")).toBe("Building preview…")
+    expect(progress.parentElement?.classList.contains("absolute")).toBe(true)
     const radius = screen.getByRole<HTMLInputElement>("textbox", { name: "Radius" })
     const user = userEvent.setup()
     await user.clear(radius)

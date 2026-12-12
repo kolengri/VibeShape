@@ -95,7 +95,7 @@ The target reference canvas is 1440 × 900 CSS px. The supported authoring minim
 | Element | Default | Allowed range |
 |---|---:|---:|
 | Application bar | 40 px | 40–44 px |
-| Command toolbar | 36 px; taller when reserving a sketch scrollbar lane | 36–40 px command row plus a separate native scrollbar lane when needed |
+| Command toolbar | 36 px | One row of 32 px controls with equal space above and below |
 | Status bar | 24 px | 24–28 px |
 | Model tree | 240 px | 200–420 px |
 | Task panel | 320 px | 280–480 px |
@@ -105,7 +105,7 @@ The target reference canvas is 1440 × 900 CSS px. The supported authoring minim
 
 Panel sizes are user preferences. Double-clicking a separator restores its default. The thin resize separator has an equivalent keyboard path plus labeled collapse and reset controls that meet the pointer-target baseline. Edge pixels are never the only resize or restore mechanism.
 
-A horizontally scrolling sketch toolbar MUST reserve native scrollbar space below its 32 × 32 px controls. The scrollbar MUST NOT reduce their usable pointer area. The shell row follows the toolbar height. When all commands fit, the scrollbar lane collapses. AI chat reserves its own region beneath the application bar; the toolbar, History, status bar, and work panels fit beside it.
+The sketch toolbar keeps the same height as the model toolbar. Its scrollable row hides the native scrollbar and fades only the edges with additional tools. Wheel, trackpad and keyboard navigation must reach every control without reducing the 32 × 32 px pointer targets. AI chat reserves its own region beneath the application bar; the toolbar, History, status bar, and work panels fit beside it.
 
 Long tool menus (more than six commands) open a bounded searchable picker. Search retains command
 icons, shortcuts, active state, and prerequisite explanations, and invokes the same registered
@@ -396,7 +396,7 @@ Every modeling command follows `Idle -> Preview -> Validating -> Committed` or r
 - A spatial manipulator retains its last valid candidate within the active command while parameter preview is invalidated or debounced. That candidate is interaction state, never an acknowledgement that geometry is current; ending or switching the command removes it. A manipulator gesture must not start camera navigation; releasing or cancelling it does not transfer that pointer gesture to the camera. A completed drag consumes the release coordinates and synchronously publishes its final value before ending the gesture. If capture is lost after the primary button is released, retain the last drag value; capture loss while the button remains held cancels the gesture.
 - Previewed feature forms MUST invalidate the previous exact-preview acknowledgement as soon as any draft value changes. Create, Apply, and Update remain disabled while the latest candidate is idle, loading, invalid, or failed and become available only after the isolated document-worker preview reports ready. A failed preview preserves both the authored form buffer and last committed viewport geometry.
 - Preview geometry is visually distinct from committed geometry.
-- Apply is disabled only when the UI can state why; the reason is available next to the action, not only in a tooltip.
+- Keep validation errors near their fields. Link disabled preview actions to a persistent accessible description and reveal the reason on hover or keyboard focus.
 - Apply creates exactly one domain command and one undo entry.
 - Cancel restores the pre-command UI selection when it still exists and does not change the document.
 - Repeated commands require an explicit repeat or keep-active preference; they are not silently sticky.
@@ -742,7 +742,7 @@ The compact sheet floats above the canvas and grows with its content up to half 
 
 ### Short task windows
 
-A task window pins its lifecycle footer whenever the header, a 64 px field scrollport, and the footer fit its height. The window measures this before paint, from its own height and the header and footer heights only, so the first render is deterministic and does not depend on the form content.
+A task window pins its lifecycle footer whenever the header, the minimum scrollport (64 px for editable fields or 32 px for read-only automation reviews), and the footer fit its height. The window measures this before paint, from its own height and the header and footer heights only, so the first render is deterministic and does not depend on the form content.
 
 When they do not fit, as in the compact sheet at 512 × 384 or 512 × 360 CSS px (a 1024 × 768 or 1024 × 720 window at 200% zoom), the whole task window becomes one scrolling region:
 
@@ -750,7 +750,7 @@ When they do not fit, as in the compact sheet at 512 × 384 or 512 × 360 CSS px
 - The window starts at its top. A bottom fade in the panel color, with an accent rule, marks content below the visible area; it is decorative, does not animate, ignores pointer input, and disappears once the window is scrolled to its end.
 - Apply and Cancel keep their size and labels and become fully visible at the end of the scroll range. A fresh task resets the window to its top.
 
-Sketch, feature, repair, and review task windows share this rule.
+Sketch, feature, repair, and review task windows share this rule. Feature edits show **Update** and keep the operation in the accessible name. Preview progress runs along the bottom edge of the header without moving the title or fields.
 
 At the 1024 px authoring minimum, direct sketch creation, profile features, view controls, and history remain visible. Sketch modification commands collapse into one tooltip-labeled overflow menu and return to direct icon actions when the desktop width permits.
 

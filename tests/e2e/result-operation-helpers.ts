@@ -1,6 +1,6 @@
 export const resultOperationLabels = {
   new: "New body",
-  add: "Add to body",
-  remove: "Remove from body",
-  intersect: "Intersect with body",
+  add: "Add",
+  remove: "Remove",
+  intersect: "Intersect",
 } as const

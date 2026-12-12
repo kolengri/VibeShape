@@ -148,9 +148,7 @@ test("opens saved cards and deep links, imports backups and deletes from the sha
   await confirm.getByRole("button", { name: "Delete project", exact: true }).click()
   await expect(page.getByRole("listitem")).toHaveCount(0)
   await expect(confirm).toHaveCount(0)
-  await expect(
-    page.getByRole("button", { name: "Drop a .vshape project", exact: true }),
-  ).toHaveAttribute("aria-disabled", "false")
+  await expect(page.getByRole("button", { name: "Choose .vshape file", exact: true })).toBeEnabled()
   await page.getByLabel("Choose VibeShape project file").setInputFiles({
     name: backup.filename,
     mimeType: "application/octet-stream",

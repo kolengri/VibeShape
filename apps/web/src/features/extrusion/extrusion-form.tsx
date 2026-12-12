@@ -53,7 +53,7 @@ import {
   submitFeatureMutation,
 } from "../part-design/primitive-form"
 import { profileSelectorsEqual } from "../part-design/profile-feature-selection"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
@@ -1120,7 +1120,7 @@ function ExtrusionFormView({ controller }: { controller: ExtrusionFormController
           previewErrorHandled={controller.previewErrorHandled}
           actions={
             <TaskPanelFormActions
-              acceptLabel={controller.copy.submit}
+              acceptLabel={featureActionLabel(controller.mode.kind, controller.copy.submit)}
               ariaLabel={controller.copy.title}
               cancelLabel={controller.copy.cancel}
               disabled={controller.disabled}

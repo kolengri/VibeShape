@@ -1,7 +1,17 @@
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@vibeshape/ui/components/tooltip"
 import { cn } from "@vibeshape/ui/lib/cn"
 import { type MouseEvent, type ReactElement, useRef, useState } from "react"
 import { ActionAvailability } from "./action-availability"
-import { type TaskActionLabel, TaskPanelLifecycleButton } from "./task-panel-lifecycle-button"
+import {
+  type TaskActionLabel,
+  TaskPanelLifecycleButton,
+  taskActionName,
+} from "./task-panel-lifecycle-button"
 
 export type TaskPanelLifecycleActionsProps = Readonly<{
   acceptDisabled?: boolean
@@ -61,28 +71,44 @@ function TaskPanelAcceptAction({
   onAccept: TaskPanelLifecycleActionsProps["onAccept"]
   renderAccept: TaskPanelLifecycleActionsProps["renderAccept"]
 }) {
+  const hint = disabled ? reason : undefined
   return (
-    <ActionAvailability
-      disabledReason={disabled ? reason : undefined}
-      presentation="persistent"
-      reasonClassName="basis-full break-words"
-    >
-      {({ describedBy }) =>
-        renderAccept ? (
-          renderAccept(describedBy)
-        ) : (
-          <TaskPanelLifecycleButton
-            kind="accept"
-            label={label}
-            presentation="text"
-            aria-describedby={describedBy}
-            disabled={disabled}
-            isLoading={loading}
-            type={type}
-            {...(onAccept ? { onClick: onAccept } : {})}
-          />
-        )
-      }
+    <ActionAvailability disabledReason={hint} presentation="persistent" reasonClassName="sr-only">
+      {({ describedBy }) => (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                // Disabled buttons cannot receive keyboard focus or pointer events.
+                {...(hint && {
+                  role: "group",
+                  "aria-label": taskActionName(label),
+                  "aria-disabled": true,
+                  "aria-describedby": describedBy,
+                  tabIndex: 0,
+                })}
+                className="inline-flex max-w-full rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {renderAccept ? (
+                  renderAccept(describedBy)
+                ) : (
+                  <TaskPanelLifecycleButton
+                    kind="accept"
+                    label={label}
+                    presentation="text"
+                    aria-describedby={describedBy}
+                    disabled={disabled}
+                    isLoading={loading}
+                    type={type}
+                    {...(onAccept ? { onClick: onAccept } : {})}
+                  />
+                )}
+              </span>
+            </TooltipTrigger>
+            {hint ? <TooltipContent side="top">{hint}</TooltipContent> : null}
+          </Tooltip>
+        </TooltipProvider>
+      )}
     </ActionAvailability>
   )
 }
