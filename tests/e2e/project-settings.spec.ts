@@ -26,7 +26,7 @@ for (const width of [1440, 512, 390]) {
       projects.getByRole("heading", { level: 1, name: "Projects", exact: true }),
     ).toBeVisible()
     const openProject = projects.getByRole("button", {
-      name: "Drop a .vshape project",
+      name: "Choose .vshape file",
       exact: true,
     })
     await openProject.scrollIntoViewIfNeeded()

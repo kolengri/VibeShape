@@ -161,6 +161,7 @@ export function SketchCircularPatternForm({
       <form.AppField name="closed">
         {(field) => (
           <field.CheckboxField
+            presentation="switch"
             label={t("closed")}
             onValueChange={(checked) => {
               updatePreview("closed", checked)

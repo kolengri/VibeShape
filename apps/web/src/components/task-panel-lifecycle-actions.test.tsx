@@ -164,7 +164,7 @@ describe("TaskPanelLifecycleActions", () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
-  it("keeps the supplied blocked reason visible and linked to disabled accept", async () => {
+  it("links the disabled action to its reason without adding a persistent footer row", async () => {
     const user = userEvent.setup()
     const onAccept = vi.fn()
     const { rerender } = renderActions({
@@ -175,23 +175,37 @@ describe("TaskPanelLifecycleActions", () => {
     const accept = screen.getByRole("button", { name: "Accept feature" })
     const reason = screen.getByText("Select two faces first.")
     expect(accept.getAttribute("aria-describedby")).toBe(reason.id)
-    expect(reason.classList.contains("sr-only")).toBe(false)
+    expect(reason.classList.contains("sr-only")).toBe(true)
     expect(reason.closest('[role="tooltip"]')).toBeNull()
+    await user.tab()
+    await user.tab()
+    const trigger = screen.getByRole("group", {
+      name: "Accept feature",
+      description: "Select two faces first.",
+    })
+    expect(document.activeElement).toBe(trigger)
+    expect(trigger.getAttribute("aria-disabled")).toBe("true")
+    expect(trigger.getAttribute("aria-describedby")).toBe(reason.id)
+    expect((await screen.findByRole("tooltip")).textContent).toContain("Select two faces first.")
+    await user.keyboard("{Escape}")
 
     await user.click(accept)
     expect(onAccept).not.toHaveBeenCalled()
     rerender(
-      <TaskPanelLifecycleActions
-        acceptDisabled={false}
-        acceptDisabledReason="Select two faces first."
-        acceptLabel="Accept feature"
-        ariaLabel="Feature actions"
-        cancelLabel="Cancel feature"
-        onAccept={onAccept}
-        onCancel={vi.fn()}
-      />,
+      <TooltipProvider delayDuration={0}>
+        <TaskPanelLifecycleActions
+          acceptDisabled={false}
+          acceptDisabledReason="Select two faces first."
+          acceptLabel="Accept feature"
+          ariaLabel="Feature actions"
+          cancelLabel="Cancel feature"
+          onAccept={onAccept}
+          onCancel={vi.fn()}
+        />
+      </TooltipProvider>,
     )
     expect(screen.queryByText("Select two faces first.")).toBeNull()
+    expect(screen.getByRole("button", { name: "Accept feature" })).toBe(accept)
     await user.click(screen.getByRole("button", { name: "Accept feature" }))
     expect(onAccept).toHaveBeenCalledTimes(1)
   })

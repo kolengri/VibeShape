@@ -11,7 +11,7 @@ import { TaskPanelContentProvider } from "../../components/task-panel-layout"
 import { featureEditPreview } from "../part-design/feature-edit-preview"
 import { ParameterPanel, type ParameterPanelCopy } from "../part-design/parameter-panel"
 import type { FeatureParameterFormProps } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { PlacementAlignmentFields } from "./placement-alignment-fields"
 import type { PlacementAlignmentFaces } from "./placement-face-alignment"
@@ -159,7 +159,7 @@ export function PlacementForm(props: PlacementFormProps) {
                 message={state.message ?? (sourceBounds === null ? copy.unavailable : null)}
                 actions={
                   <TaskPanelFormActions
-                    acceptLabel={copy.submit}
+                    acceptLabel={featureActionLabel(mode.kind, copy.submit)}
                     ariaLabel={copy.title}
                     cancelLabel={copy.cancel}
                     disabled={disabled || sourceBounds === null}

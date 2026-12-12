@@ -138,7 +138,8 @@ test("previews a hidden source region and opens its sketch from History", async 
   await renamedSource.hover()
   await expect(viewport).not.toHaveAttribute("data-source-profile-preview", /.+/)
   await renamedSource.click()
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(boxForm.getByRole("alert")).toContainText("Enter a length greater than zero")
+  await expect(page.getByRole("alert").filter({ hasText: "The current edit" })).toHaveText(
     "The current edit could not be saved. Resolve its errors before opening this source sketch.",
   )
   await expect(boxForm).toBeVisible()

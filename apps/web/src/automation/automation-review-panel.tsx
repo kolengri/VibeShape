@@ -351,6 +351,7 @@ function CadReviewPanel({
       className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l bg-panel"
     >
       <TaskPanelLayout
+        contentClassName="min-h-8"
         title={t("title")}
         actions={<ReviewActions commands={commands} review={review} t={t} />}
       >

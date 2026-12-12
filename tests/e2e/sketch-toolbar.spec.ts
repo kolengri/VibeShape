@@ -49,16 +49,19 @@ async function expectAssistantBesideToolbar(page: Page, toolbar: Locator) {
   await expect(assistant).toHaveCount(0)
 }
 
-async function expectSeparateScrollbar(toolbar: Locator, control: Locator) {
+async function expectCompactRail(toolbar: Locator, control: Locator) {
   const [railBounds, buttonBounds, undoBounds] = await Promise.all([
     toolbar.locator(".overflow-x-auto").boundingBox(),
     control.boundingBox(),
     toolbar.getByRole("button", { name: "Undo", exact: true }).boundingBox(),
   ])
   if (!railBounds || !buttonBounds || !undoBounds) {
-    throw new Error("The native scrollbar and control rows must remain measurable.")
+    throw new Error("The scrolling rail and controls must remain measurable.")
   }
-  expect(railBounds.y + railBounds.height - (buttonBounds.y + buttonBounds.height)).toBe(16)
+  expect(railBounds.height).toBe(buttonBounds.height)
+  expect(railBounds.y).toBe(buttonBounds.y)
+  await expect(toolbar).toHaveCSS("height", "36px")
+  await expect(toolbar.locator("[data-sketch-track]")).toHaveCSS("scrollbar-width", "none")
   expect(undoBounds.y).toBe(buttonBounds.y)
 }
 
@@ -75,12 +78,15 @@ async function scrollToolbarAtLowerEdge(page: Page, toolbar: Locator) {
     }
   })
   expect(initial.scrollWidth).toBeGreaterThan(initial.width)
-  // The native scrollbar occupies its own lower strip below the usable control row.
   await page.mouse.move(initial.x, initial.y)
   await page.mouse.wheel(160, 0)
   await expect
     .poll(() => rail.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(initial.scrollLeft)
+  await expect(rail).toHaveAttribute("data-more-left", "")
+  const offset = await rail.evaluate((element) => element.scrollLeft)
+  await page.mouse.wheel(0, -100)
+  await expect.poll(() => rail.evaluate((element) => element.scrollLeft)).toBeLessThan(offset)
   return rail
 }
 
@@ -108,7 +114,7 @@ for (const width of [800, 1280]) {
     await page.keyboard.press("Escape")
     await expect(unavailableReason).not.toBeVisible()
     await expect(drawing).toBeVisible()
-    await expectSeparateScrollbar(toolbar, extrude)
+    await expectCompactRail(toolbar, extrude)
     await expectAssistantBesideToolbar(page, toolbar)
 
     const rail = await scrollToolbarAtLowerEdge(page, toolbar)
@@ -131,6 +137,11 @@ for (const width of [800, 1280]) {
     await normal.press("Home")
     await expect(extrude).toBeFocused()
     await expect.poll(() => rail.evaluate((element) => element.scrollLeft)).toBe(0)
+    await expect(extrude).toHaveCSS("outline-offset", "-2px")
+    await extrude.press("ArrowRight")
+    await expect(rail.locator("button:focus-visible")).toHaveCSS("outline-style", "solid")
+    await page.keyboard.press("Home")
+    await expect(extrude).toBeFocused()
     await extrude.press("Enter")
     await expect(unavailableReason).toBeVisible()
     await expect(form).toHaveCount(0)
@@ -151,7 +162,9 @@ for (const width of [800, 1280]) {
   })
 }
 
-test("reclaims the scrollbar lane when the sketch tools fit after resizing", async ({ page }) => {
+test("fades only overflowing sketch tools without changing the toolbar height on resize", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       "vibeshape.viewer-preferences.v1",
@@ -168,10 +181,12 @@ test("reclaims the scrollbar lane when the sketch tools fit after resizing", asy
   const toolbar = page.getByRole("toolbar", { name: "Model commands" })
   await toolbar.getByRole("button", { name: "Create sketch", exact: true }).click()
   await confirmSketchPlane(page, "xy")
-  const rail = toolbar.locator(".overflow-x-auto")
-  await expect(rail).toHaveCSS("padding-bottom", "16px")
+  const fadingRail = toolbar.locator("[data-sketch-track]:is([data-more-left],[data-more-right])")
+  await expect(fadingRail).toHaveCount(1)
+  await expect(toolbar).toHaveCSS("height", "36px")
   await page.setViewportSize({ width: 2000, height: 900 })
-  await expect(rail).toHaveCSS("padding-bottom", "0px")
+  await expect(fadingRail).toHaveCount(0)
+  await expect(toolbar).toHaveCSS("height", "36px")
   const height = (await toolbar.boundingBox())?.height ?? 0
   expect(height).toBeGreaterThanOrEqual(32)
   expect(height).toBeLessThanOrEqual(42)
@@ -195,7 +210,8 @@ test("reclaims the scrollbar lane when the sketch tools fit after resizing", asy
     "true",
   )
   await page.setViewportSize({ width: 1024, height: 768 })
-  await expect(rail).toHaveCSS("padding-bottom", "16px")
+  await expect(toolbar.locator("[data-sketch-track]")).toHaveAttribute("data-more-right", "")
+  await expect(toolbar).toHaveCSS("height", "36px")
 })
 
 test("keeps focus in model search when it dismisses sketch shortcuts", async ({ page }) => {

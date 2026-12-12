@@ -111,34 +111,36 @@
   z-index: 20;
 }
 
-[data-history-track] {
+/* The rail is exactly one control tall, so an outer focus ring would be clipped. */
+[data-sketch-track] button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+[data-horizontal-track] {
   scrollbar-width: none;
 }
 
-[data-history-track]::-webkit-scrollbar {
+[data-horizontal-track]::-webkit-scrollbar {
   display: none;
 }
 
-[data-history-track][data-more-left] {
-  --history-left: transparent;
+[data-horizontal-track][data-more-left] {
+  --track-left: transparent;
 }
 
-[data-history-track][data-more-right] {
-  --history-right: transparent;
+[data-horizontal-track][data-more-right] {
+  --track-right: transparent;
 }
 
-[data-history-track]:is([data-more-left], [data-more-right]) {
+[data-horizontal-track]:is([data-more-left], [data-more-right]) {
   mask-image: linear-gradient(
     to right,
-    var(--history-left, black),
+    var(--track-left, black),
     black min(18px, 25%),
     black max(calc(100% - 18px), 75%),
-    var(--history-right, black)
+    var(--track-right, black)
   );
-}
-
-.cad-shell:has(nav[data-sketch-mode="true"]) {
-  --command-bar-height: auto;
 }
 
 .cad-shell[data-window-chrome="unified"] {
