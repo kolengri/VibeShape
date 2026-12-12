@@ -3,12 +3,20 @@
 @source "../../../packages/ui/src/components/spinner.tsx";
 
 :root {
-  /* Sampled from the hero video's empty background. */
-  --hero-media-background: rgb(244 246 250);
+  --hero-paper: #f4f7fc;
   font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+:root:not(.dark) {
+  --background: #fff;
+  --foreground: #101d37;
+  --primary: #0759d9;
+  --muted-foreground: #465974;
+  --panel: #eff4fc;
+  --border: #d7e0ed;
 }
 
 body {
@@ -41,27 +49,143 @@ summary:focus-visible {
   background-size: 40px 40px;
 }
 
+.section-label::before {
+  content: "";
+  width: 1.75rem;
+  height: 2px;
+  background: currentColor;
+}
+
+.hero-scroll-section {
+  background: var(--hero-paper);
+  overflow: clip;
+}
+
 .hero-scroll-frame {
   isolation: isolate;
 }
 
-.hero-scroll-section {
-  background: var(--hero-media-background);
+.hero-scroll-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--primary) 1px, transparent 1px),
+    linear-gradient(90deg, var(--primary) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center;
+  opacity: 0.095;
+  mask-image: linear-gradient(90deg, transparent 25%, black 78%);
+}
+
+.hero-title {
+  font-size: clamp(3rem, 7.1vw, 5.85rem);
+  line-height: 1.03;
+  letter-spacing: -0.042em;
+  word-spacing: 0.02em;
+}
+
+.hero-drawing {
+  padding: 2% 0;
 }
 
 .hero-visual {
-  mask-image:
-    linear-gradient(to right, transparent, black 8%, black 92%, transparent),
-    linear-gradient(to bottom, transparent, black 8%, black 92%, transparent);
-  mask-composite: intersect;
+  aspect-ratio: 1.15;
+}
+
+/* Blend the studio backdrop into the drawing sheet without tinting the controls. */
+.hero-media {
+  position: absolute;
+  width: 116%;
+  height: auto;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  max-width: none;
+  mix-blend-mode: multiply;
+  mask-image: radial-gradient(ellipse, black 59%, transparent 71%);
+}
+
+.hero-poster:has(+ [data-ready="true"]) {
+  opacity: 0;
+}
+
+.hero-visual::before,
+.hero-visual::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  color: var(--primary);
+  opacity: 0.4;
+}
+
+.hero-visual::before {
+  inset: 3% 9%;
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+}
+
+.hero-visual::after {
+  --mark: linear-gradient(currentColor, currentColor);
+  inset: 2% 0 auto;
+  height: 15px;
+  background:
+    var(--mark) left 7px top / 1px 15px,
+    var(--mark) left center / 15px 1px,
+    var(--mark) right 7px top / 1px 15px,
+    var(--mark) right center / 15px 1px;
+  background-repeat: no-repeat;
 }
 
 .dark .hero-scroll-section {
-  --hero-media-background: var(--background);
+  --hero-paper: var(--background);
 }
 
-.hero-scroll-content {
-  position: relative;
+.dark .hero-drawing {
+  overflow: clip;
+  border-radius: 1rem;
+  background: #f4f7fc;
+}
+
+@media (width < 48rem) {
+  .hero-title {
+    font-size: clamp(2.75rem, 14.5vw, 4.875rem);
+  }
+
+  .hero-scroll-frame::before {
+    mask-image: linear-gradient(transparent 36%, black 85%);
+  }
+
+  .hero-drawing {
+    margin: 1rem auto;
+    width: min(100%, 30rem);
+  }
+}
+
+@media (width < 64rem) {
+  .hero-actions a {
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+  }
+}
+
+@media (width < 24rem) {
+  .hero-scroll-section .section-label {
+    font-size: 0.625rem;
+  }
+
+  .hero-actions {
+    gap: 0.5rem;
+  }
+
+  .hero-actions a {
+    padding-inline: 0.625rem;
+  }
+}
+
+@media (width < 23rem) {
+  .hero-actions a {
+    width: 100%;
+  }
 }
 
 .construction-planes {

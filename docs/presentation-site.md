@@ -68,7 +68,9 @@ the browser never seeks from the final pose to the reference pose. A separate ei
 The browser plays this loop normally, without per-frame timeline seeks. The hero stays in normal document
 flow at every screen size. Playback pauses while the visual is outside the viewport or the tab is
 hidden; returning resumes the introduction or the floating pose rather than restarting the story.
-Reduced-motion preferences show `media/hero-model.jpg` without fetching the video, and media or
+Visitors can also pause playback manually. A manual pause persists when the hero leaves and
+reenters the viewport or the tab is hidden and restored. Reduced-motion preferences show
+`media/hero-model.jpg` without fetching the video, and media or
 autoplay failures also leave that poster visible.
 
 The original 3DBenchy mesh is CC0; its source and attribution are in `media/NOTICE.txt`. The remaining
@@ -89,6 +91,10 @@ Reduced-motion preferences show completed static illustrations and keep all cont
 These SVG/CSS illustrations use the existing theme tokens and do not load the CAD runtime.
 
 ## Interactive workflow model
+
+The hero links directly to the hosted editor and to the on-page workflow demo. The demo opens on
+Shape. Sketch illustrates the same plate and hole pattern, and Export explains the file choices.
+The editor link opens the regular editor without transferring the demonstration mesh.
 
 The Shape stage lazy-loads the existing `@vibeshape/viewer` viewport once its preview enters the
 viewport. Visitors can orbit a perforated mounting plate, use the editor's orientation inset,

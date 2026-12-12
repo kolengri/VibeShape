@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "landingTitle": "VibeShape — CAD for things you can make",
+    "landingTitle": "VibeShape — Free parametric CAD for 3D printing",
     "articleTitle": "{title} — VibeShape"
   },
   "nav": {
@@ -15,61 +15,72 @@
     "menu": "Toggle navigation"
   },
   "hero": {
-    "eyebrow": "LOCAL-FIRST. OPEN SOURCE. YOURS.",
-    "title": "CAD for things <accent>you can make.</accent>",
-    "description": "Turn a sketch into a precise, editable part. VibeShape brings parametric modeling to your browser, with a workflow built around 3D printing.",
+    "eyebrow": "PARAMETRIC CAD FOR 3D PRINTING",
+    "title": "Design parts <accent>that fit.</accent>",
+    "description": "Sketch a part in your browser and export it for 3D printing. If the fit is off, change a dimension and print again.",
     "primary": "Start designing",
-    "secondary": "Explore the docs",
-    "note": "Free to use · No account required · GPL-3.0-or-later",
-    "illustration": "Illustration of Benchy transforming into an exploded mechanical housing"
+    "secondary": "See how it works",
+    "note": "Free to use. No sign-up or install.",
+    "illustration": "Illustration of Benchy transforming into an exploded mechanical housing",
+    "pause": "Pause animation",
+    "resume": "Resume animation"
+  },
+  "benefits": {
+    "sketch": "Editable dimensions",
+    "sketchBody": "Refine your fit after printing",
+    "privacy": "Local by default",
+    "privacyBody": "Keep projects on your device",
+    "export": "3MF, STL & STEP",
+    "exportBody": "Export to a slicer or CAD tool",
+    "source": "Open source",
+    "sourceBody": "Free under GPL-3.0-or-later"
   },
   "intro": {
-    "label": "LESS BETWEEN YOU AND THE PART",
-    "title": "Make the small thing\nthat makes a difference.",
-    "description": "A bracket that fits. An enclosure that closes. A replacement that keeps something working. Build functional parts with dimensions you can come back and change.",
-    "bracket": "Brackets & mounts",
-    "bracketBody": "Position holes, set clearances, and adapt a part to the space it needs to fit.",
-    "enclosure": "Enclosures & housings",
-    "enclosureBody": "Build solids, hollow them with Shell, and add holes and edge treatments.",
-    "replacement": "Custom & replacement parts",
-    "replacementBody": "Capture dimensions as variables and refine the design through editable history."
+    "label": "PROJECT IDEAS",
+    "title": "What needs to fit?",
+    "description": "Start with the measurements you have. Leave room to adjust the ones you’ll learn from the first print.",
+    "bracket": "Mount a sensor",
+    "bracketBody": "Match the mounting holes to your sensor. Change the spacing when you switch boards.",
+    "enclosure": "Enclose a circuit board",
+    "enclosureBody": "Hollow out a solid with Shell, cut openings for connectors, and round the corners.",
+    "replacement": "Replace a broken knob",
+    "replacementBody": "Measure the shaft, sketch the profile, then adjust the bore after a test print."
   },
   "features": {
-    "label": "PRECISION, WITH ROOM TO CHANGE",
-    "title": "Real geometry.\nUseful control.",
-    "description": "Sketch-based parametric CAD, exact B-Rep solids, and a model history that keeps your intent editable.",
-    "sketch": "Constrain the idea",
+    "label": "MODELING TOOLS",
+    "title": "Change a dimension.\nKeep the design.",
+    "description": "Go back to an earlier sketch or feature and rebuild the parts that depend on it.",
+    "sketch": "Constrain a sketch",
     "sketchBody": "Draw profiles with lines, arcs, circles, and curves. Add dimensions and constraints, then reuse document variables and expressions.",
-    "solid": "Give it shape",
+    "solid": "Build exact solids",
     "solidBody": "Extrude and revolve profiles. Add lofts, sweeps, booleans, holes, fillets, chamfers, and shells through persistent features.",
-    "assembly": "See how it fits",
+    "assembly": "Check the assembly",
     "assemblyBody": "Organize parts, reuse local library components, and explore assemblies with mates, joints, and interference inspection.",
-    "print": "Take it toward the printer",
-    "printBody": "Export 3MF, STEP, or STL. Keep an editable native backup, and use the paired local bridge for supported desktop slicers.",
-    "privacy": "Keep your work close",
+    "print": "Export for printing",
+    "printBody": "Download a 3MF or STL for your slicer, exchange solid geometry with STEP, and save a .vshape file for future edits.",
+    "privacy": "Work locally",
     "privacyBody": "Model computation and browser storage stay on your device by default. Export a native backup to keep a portable copy of your work.",
-    "agent": "Work with your agent",
+    "agent": "Connect an AI agent",
     "agentBody": "Connect an external MCP client to a paired browser session. Discover supported tools, inspect drafts, and control how changes are applied.",
-    "scope": "Capabilities vary between the editor and MCP. See the feature matrix and current release gates.",
+    "scope": "The editor and MCP support different tools. Check the feature matrix for details.",
     "matrix": "Read the feature matrix"
   },
   "workflow": {
-    "label": "FROM A DIMENSION TO A REAL THING",
-    "title": "A short path to your next part.",
-    "description": "Keep the design editable all the way to export.",
+    "label": "INTERACTIVE DEMO",
+    "title": "From sketch to mounting plate",
     "sketch": "Sketch",
     "shape": "Shape",
     "export": "Export",
     "sketchTitle": "Start with what has to fit.",
-    "sketchBody": "Choose a plane, draw a closed profile, and add the dimensions that matter. Use variables for sizes you expect to change.",
-    "shapeTitle": "Build on your design intent.",
-    "shapeBody": "Extrude the profile into an exact solid. Add holes, edge treatments, and other features, then revisit their parameters through history.",
-    "exportTitle": "Bring the model with you.",
-    "exportBody": "Save a native backup for later edits. Export 3MF for a print workflow, STEP for CAD exchange, or STL for a triangle mesh.",
-    "sketchDetail": "Plane → Profile → Dimensions",
-    "shapeDetail": "Profile → Extrude → Features",
+    "sketchBody": "Start with a rectangle and round the corners. Set the center bore to 32 mm and add four 6.5 mm mounting holes.",
+    "shapeTitle": "Inspect the part in 3D.",
+    "shapeBody": "The plate is 8 mm thick with a 32 mm center bore. In the editor, you can change either dimension in the feature history.",
+    "exportTitle": "Take it to your slicer.",
+    "exportBody": "Export a 3MF or STL for slicing, or a STEP file for another CAD tool. Save a .vshape backup so you can edit the original after a test print.",
+    "sketchDetail": "96 × 72 mm  /  R8 corners",
+    "shapeDetail": "96 × 72 × 8 mm",
     "exportDetail": ".vshape → 3MF / STEP / STL",
-    "guide": "Follow the getting-started guide",
+    "guide": "First part guide",
     "diagram": "Modeling workflow",
     "profile": "Closed profile",
     "dimensions": "Dimensions & constraints",
@@ -87,27 +98,30 @@
       "right": "Right view",
       "loading": "Loading 3D preview…",
       "unavailable": "The 3D preview is unavailable on this device."
-    }
+    },
+    "action": "Design your own",
+    "width": "96 mm",
+    "bore": "Ø 32 mm"
   },
   "ai": {
-    "label": "YOUR AGENT. YOUR CAD SESSION.",
-    "title": "Describe the intent.\nStay in control of the model.",
-    "description": "VibeShape exposes supported CAD workflows through MCP. Pair your browser with an external agent, inspect the model, and choose when changes reach your document.",
+    "label": "OPTIONAL AI WORKFLOW",
+    "title": "Give your agent\na part to work on.",
+    "description": "Pair a local MCP client with VibeShape. Ask your agent to inspect a model or draft a change, then review it before it reaches your project.",
     "one": "Pair a session explicitly",
     "two": "Inspect geometry and draft changes",
     "three": "Choose review or session auto-apply",
-    "note": "The editor has no embedded chat. Your MCP client supplies the model and reasoning; editor and MCP feature coverage differ.",
+    "note": "Your MCP client provides the model. Available tools depend on the session.",
     "action": "Connect an MCP client",
     "terminalLabel": "A typical agent-assisted workflow",
-    "prompt": "Create a mounting bracket with editable dimensions.",
+    "prompt": "“Move the mounting holes 4 mm farther apart and keep them centered.”",
     "inspect": "Inspect the current model and available tools",
     "draft": "Prepare a disposable draft",
     "review": "Review and apply, or use authorized session auto-apply",
     "export": "Export the committed model"
   },
   "docs": {
-    "label": "A LITTLE GUIDANCE GOES A LONG WAY",
-    "title": "Know your tools.\nMake better parts.",
+    "label": "DOCUMENTATION",
+    "title": "Guides for your first project",
     "description": "Start with the basics, connect your agent, or go deeper into how VibeShape works.",
     "all": "Browse the documentation",
     "read": "Read guide",
@@ -118,8 +132,8 @@
     "sourceNote": "These introductory guides summarize the current repository documentation. Follow the linked reference for detailed contracts and release gates."
   },
   "downloads": {
-    "label": "CHOOSE HOW YOU WANT TO START",
-    "title": "Your browser is\na good workshop.",
+    "label": "GET VIBESHAPE",
+    "title": "Start in a browser\nor on your desktop.",
     "description": "Open the hosted editor, download the macOS or Windows app, or run from source. No cloud CAD account is required.",
     "browser": "In your browser",
     "browserBody": "Start in the hosted editor. Models are stored in this browser by default; export a native backup for portability.",
@@ -147,13 +161,13 @@
     "security": "Storage & privacy reference"
   },
   "faq": {
-    "title": "A few useful answers.",
+    "title": "Common questions",
     "priceQ": "Is VibeShape free?",
     "priceA": "Yes. VibeShape is free, open source software licensed under GPL-3.0-or-later. External agent providers and other services have their own terms.",
     "offlineQ": "Can I use it locally?",
     "offlineA": "Yes. Run the source checkout with the pinned Bun version or prepare a portable local package. The portable runtime needs Bun installed. Offline web operation and updates have separate release gates; do not assume a first visit works without a network connection.",
     "aiQ": "Do I need an AI subscription?",
-    "aiA": "Manual CAD modeling does not require an AI model. Agent-assisted workflows use a separately configured MCP client; that client supplies its own model access.",
+    "aiA": "No. You can model and export parts without an AI service. If you connect an external agent through MCP, your client supplies its own model access.",
     "filesQ": "What files can I take out?",
     "filesA": "Use the native .vshape format for editable backups. Export committed geometry as 3MF, STEP, or STL, depending on your next tool. The slicer, printer settings, and physical print validation remain separate steps."
   },
@@ -206,7 +220,7 @@
       "title": "Connect your agent with MCP",
       "summary": "Pair a browser session, inspect a model, and apply supported changes.",
       "category": "AUTOMATION",
-      "intro": "VibeShape works with an external MCP client. The browser has no embedded chat: your client supplies the agent and model. Tool discovery is the authority for what that session can do. Remote MCP is not yet enabled at cad.hello-world.cz. For agent workflows, use the local MCP setup below.",
+      "intro": "Use an external MCP client to inspect and edit a project with an agent. The client supplies the model and reports which tools are available. Follow the local setup below to pair a session.",
       "oneTitle": "Start the local MCP bridge",
       "one": "For a source checkout, complete the controlled build prerequisites linked from the MCP quickstart, then run bun ci and bun run prepare:local to build the editor before starting the stdio MCP server. Configure your client according to the quickstart, using Bun with the absolute path to apps/mcp-server/src/index.ts. The bun run mcp:local shortcut requires the checkout working directory.",
       "twoTitle": "Pair the intended browser session",
@@ -224,7 +238,7 @@
       "twoTitle": "Choose the right exchange format",
       "two": "Use STEP for exact CAD exchange, or 3MF and STL for mesh-based downstream workflows. Inspect scale, orientation, clearances, and the result in the receiving tool.",
       "threeTitle": "Hand off to a slicer",
-      "three": "The explicitly paired local Slicer Bridge can launch an allowlisted desktop slicer with the generated 3MF. If pairing or launch is unavailable, the editor falls back to downloading the file. Slicing, G-code, printer operation, and physical validation remain separate."
+      "three": "Download a 3MF or STL, then open it in your slicer. Check orientation, supports, and printer settings before generating G-code. Test the fit of the printed part before relying on it."
     },
     "privacy": {
       "title": "Your files and your device",
@@ -238,5 +252,9 @@
       "threeTitle": "Read the current limits",
       "three": "The security and privacy reference documents import boundaries, storage behavior, paired services, and remaining release gates. Use the current reference when choosing a deployment workflow."
     }
+  },
+  "closing": {
+    "title": "What will you print next?",
+    "action": "Open the free editor"
   }
 }

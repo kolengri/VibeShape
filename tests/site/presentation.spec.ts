@@ -67,6 +67,21 @@ test("the hero plays freely, then floats around the exploded model without pinni
   await expect(video).toHaveAttribute("data-phase", "floating")
 })
 
+test("the hero respects a manual pause across viewport changes", async ({ page }) => {
+  await page.goto("/")
+  const video = page.locator("#overview video")
+  await expect(video).toHaveAttribute("data-active", "true")
+  await page.getByRole("button", { name: "Pause animation" }).click()
+  await expect(video).toHaveJSProperty("paused", true)
+  await page.locator("#features").scrollIntoViewIfNeeded()
+  await expect(video).not.toBeInViewport()
+  await page.locator("#overview").scrollIntoViewIfNeeded()
+  await expect(video).toBeInViewport()
+  await expect(video).toHaveJSProperty("paused", true)
+  await page.getByRole("button", { name: "Resume animation" }).click()
+  await expect(video).toHaveJSProperty("paused", false)
+})
+
 test("the floating hero loads under a deployment path prefix", async ({ page }) => {
   const loopRequests: string[] = []
   await page.route("**/media/hero-float.mp4", async (route) => {
@@ -168,7 +183,7 @@ test("the presentation explains the workflow and links to the real editor", asyn
   page.on("pageerror", (error) => errors.push(error.message))
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
-    "CAD for things you can make.",
+    "Design parts that fit.",
   )
   await expect(page.getByRole("link", { name: "Start designing" })).toHaveAttribute(
     "href",
@@ -182,6 +197,17 @@ test("the presentation explains the workflow and links to the real editor", asyn
     "content",
     "https://vibeshape.hello-world.cz/brand/og-light.png?v=benchy-mesh",
   )
+  await page.getByRole("link", { name: "See how it works" }).click()
+  await expect(page).toHaveURL(/#workflow$/)
+  await expect(page.locator("#workflow h2")).toBeFocused()
+  await expect(page.getByRole("button", { name: "Shape", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
+  await expect(page.getByRole("link", { name: "Design your own" })).toHaveAttribute(
+    "href",
+    "https://cad.hello-world.cz",
+  )
   await page.getByRole("button", { name: "Sketch", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Start with what has to fit." })).toBeVisible()
   await expect(page.getByRole("button", { name: "Sketch", exact: true })).toHaveAttribute(
@@ -189,7 +215,7 @@ test("the presentation explains the workflow and links to the real editor", asyn
     "true",
   )
   await page.getByRole("button", { name: "Export", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Bring the model with you." })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Take it to your slicer." })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -229,8 +255,8 @@ test("every documentation article supports direct links and return navigation", 
   await page.keyboard.press("Enter")
   await expect(page.locator("#documentation")).toBeInViewport()
   await expect(page.locator("#documentation h2")).toBeFocused()
-  await expect(page).toHaveTitle("VibeShape — CAD for things you can make")
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("CAD for things")
+  await expect(page).toHaveTitle("VibeShape — Free parametric CAD for 3D printing")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Design parts")
 })
 
 test("downloads show both platforms with aligned actions and responsive installation guidance", async ({
@@ -638,7 +664,7 @@ test("an unavailable 3D asset keeps workflow navigation usable", async ({ page }
   )
   await expect(model.getByRole("button", { name: "Fit model", exact: true })).toBeDisabled()
   await page.getByRole("button", { name: "Export", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Bring the model with you." })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Take it to your slicer." })).toBeVisible()
 })
 
 test("a failed viewer chunk stays inside the workflow fallback", async ({ page }) => {
@@ -649,7 +675,7 @@ test("a failed viewer chunk stays inside the workflow fallback", async ({ page }
   const model = page.locator("[data-workflow-model]")
   await model.scrollIntoViewIfNeeded()
   await expect(model).toHaveAttribute("data-state", "unavailable")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("CAD for things you can make.")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design parts that fit.")
   await page.getByRole("button", { name: "Sketch", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Start with what has to fit." })).toBeVisible()
   expect(errors).toEqual([])
