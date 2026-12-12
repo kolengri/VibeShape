@@ -234,3 +234,44 @@ export function exportMeshedOcctStl(
     opencascade.BRepTools.Clean(shape.wrapped, true)
   }
 }
+
+export function tessellationPayload(source: ShapeMesh) {
+  const positions = Float32Array.from(source.vertices)
+  const normals = Float32Array.from(source.normals)
+  const indices = Uint32Array.from(source.triangles)
+  const triangleFaceIds = new Uint32Array(indices.length / 3)
+
+  for (const group of source.faceGroups) {
+    const firstTriangle = group.start / 3
+    const triangleCount = group.count / 3
+    triangleFaceIds.fill(group.faceId, firstTriangle, firstTriangle + triangleCount)
+  }
+
+  if (positions.length !== normals.length || indices.length % 3 !== 0) {
+    throw new Error("Replicad returned a malformed tessellation payload.")
+  }
+
+  return { positions, normals, indices, triangleFaceIds }
+}
+
+// Pattern compounds contain the exact same faces as their independently owned named outputs.
+export function joinPatternMeshes(
+  bodies: readonly { mesh: ReturnType<typeof tessellationPayload> }[],
+) {
+  const size = bodies.reduce((sum, { mesh }) => sum + mesh.positions.length, 0)
+  const count = bodies.reduce((sum, { mesh }) => sum + mesh.indices.length, 0)
+  const positions = new Float32Array(size)
+  const normals = new Float32Array(size)
+  const indices = new Uint32Array(count)
+  const triangleFaceIds = new Uint32Array(count / 3)
+  let vertex = 0,
+    index = 0
+  for (const { mesh } of bodies) {
+    positions.set(mesh.positions, vertex)
+    normals.set(mesh.normals, vertex)
+    triangleFaceIds.set(mesh.triangleFaceIds, index / 3)
+    for (const local of mesh.indices) indices[index++] = local + vertex / 3
+    vertex += mesh.positions.length
+  }
+  return { positions, normals, indices, triangleFaceIds }
+}

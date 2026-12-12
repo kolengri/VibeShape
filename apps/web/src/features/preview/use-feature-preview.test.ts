@@ -13,6 +13,7 @@ const { act, cleanup, renderHook } = await import("@testing-library/react")
 const {
   booleanFeatureTypeV2,
   boxFeatureType,
+  chamferFeatureType,
   coneFeatureType,
   createAngleQuantity,
   createLengthQuantity,
@@ -33,6 +34,7 @@ const { scaleFeatureType } = await import("@vibeshape/domain/part-design-scale")
 const { placementFeatureType } = await import("@vibeshape/domain/part-design-placement")
 const { mirrorFeatureTypeV2 } = await import("@vibeshape/domain/part-design-mirror")
 const { draftFeatureType } = await import("@vibeshape/domain/part-design-draft")
+const { shellFeatureTypeV2 } = await import("@vibeshape/domain/part-design-shell")
 const {
   createFeaturePreviewDocument,
   createFeaturePreviewMeshes,
@@ -43,6 +45,7 @@ const {
 afterEach(() => {
   cleanup()
   createSession.mockReset()
+  vi.useRealTimers()
 })
 
 const documentId = documentIdSchema.parse("0195b5ac-b213-7f2c-9c33-67a36a7f2101")
@@ -218,6 +221,10 @@ describe("provisional transform meshes", () => {
   it("shows only the scaled role immediately and requires a fresh exact acknowledgement", async () => {
     vi.useFakeTimers()
     const { result, rebuild, rerender } = preview(scale(2))
+    expect(createSession).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ prewarmKernel: true }),
+    )
     expect(result.current.status).toBe("loading")
     expect(result.current.retained).toBe(true)
     expect(result.current.meshes.map((m) => [m.featureId, m.outputRole])).toEqual([
@@ -291,6 +298,78 @@ describe("provisional transform meshes", () => {
 })
 
 describe("feature preview worker lifetime", () => {
+  it.each([
+    ["Fillet", filletFeatureType.type, "radius", {}],
+    ["Chamfer", chamferFeatureType.type, "distance", {}],
+    [
+      "Shell",
+      shellFeatureTypeV2.type,
+      "thickness",
+      {
+        targetBody: { schemaVersion: 0, featureId: baseId, outputRole: "result" },
+        direction: "inward",
+        sourceContentHash: hash("base"),
+        openings: [],
+      },
+    ],
+  ] as const)(
+    "starts %s immediately and coalesces updates without accepting a stale reply",
+    async (_label, type, field, parameters) => {
+      vi.useFakeTimers()
+      const response = rebuiltResponse([
+        { featureId: candidateId, contentHash: hash("candidate"), geometry: { mesh } },
+      ])
+      const initial = Promise.withResolvers<DocumentWorkerResponse>()
+      const latest = Promise.withResolvers<DocumentWorkerResponse>()
+      const rebuild = vi
+        .fn()
+        .mockReturnValueOnce(initial.promise)
+        .mockReturnValueOnce(latest.promise)
+      const terminate = vi.fn()
+      createSession.mockReturnValue({ rebuild, terminate })
+      const geometry = [] as const
+      const { result, rerender, unmount } = renderHook(
+        ({ value }) => {
+          const candidate = featureRecordSchema.parse({
+            ...feature(candidateId, [baseId]),
+            type,
+            parameters: { ...parameters, [field]: createLengthQuantity(value) },
+          })
+          return useFeaturePreview(snapshot, candidate, geometry)
+        },
+        { initialProps: { value: 1 } },
+      )
+
+      expect(result.current.status).toBe("loading")
+      expect(rebuild).toHaveBeenCalledTimes(1)
+      expect(createSession).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ prewarmKernel: true }),
+      )
+      rerender({ value: 2 })
+      rerender({ value: 3 })
+      await act(() => vi.advanceTimersByTimeAsync(179))
+      expect(rebuild).toHaveBeenCalledTimes(1)
+      await act(async () => initial.resolve(response))
+      expect(result.current.status).toBe("loading")
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(rebuild).toHaveBeenCalledTimes(2)
+      expect(rebuild.mock.calls[1]?.[0].document.features.at(-1)?.parameters[field]).toEqual(
+        createLengthQuantity(3),
+      )
+      await act(async () => latest.resolve(response))
+      expect(result.current.status).toBe("ready")
+
+      rerender({ value: 4 })
+      expect(result.current.status).toBe("loading")
+      unmount()
+      await act(() => vi.advanceTimersByTimeAsync(180))
+      expect(createSession).toHaveBeenCalledTimes(1)
+      expect(rebuild).toHaveBeenCalledTimes(2)
+      expect(terminate).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it("retains the last exact Placement pose while rebuilding and clears it when the draft is invalidated", async () => {
     const response = rebuiltResponse([
       { featureId: baseId, contentHash: hash("base"), geometry: { mesh } },

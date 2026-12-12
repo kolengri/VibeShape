@@ -78,7 +78,13 @@ ordinary document transaction but cannot close a newer sketch edit or a reopened
 History navigation requested during a manual feature save waits for that submission to finish
 without starting another save. Only the latest requested destination opens after the task closes;
 validation or persistence failure retains the current editor.
+Opening a saved project starts its document worker and kernel initialization alongside storage
+recovery. The session adopts that worker on success and releases it on failure. The project
+library alone does not start a geometry worker.
+
 Disposable feature-preview workers exist only while a preview-capable feature tool is active.
+Transforms start kernel initialization during the debounce window. Fillet, Chamfer and Shell
+dispatch the first exact candidate immediately and coalesce later edits over 180 ms.
 Draft changes invalidate exact readiness immediately. Eligible body transforms can display a
 provisional mesh from the current revision and named output while the exact rebuild is debounced.
 Leaving the tool releases the worker. Stale completion or rejection cannot update a newer preview.

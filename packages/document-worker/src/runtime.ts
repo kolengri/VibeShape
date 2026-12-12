@@ -2,7 +2,6 @@ import { AssemblyMaterializationCache } from "@vibeshape/application/assembly-ma
 import {
   type DocumentFeatureRebuildResult,
   type FeatureGeometryEvaluationPort,
-  type FeatureGeometryRecord,
   type FeatureRebuildState,
   rebuildDocumentFeatures,
   resolveDocumentFeatureParameters,
@@ -86,6 +85,10 @@ export type SketchSolvePort = (
 ) => SolveSketchRecordResult | Promise<SolveSketchRecordResult>
 
 type SolveSketchRequest = Extract<DocumentWorkerRequest, { type: "solveSketch" }>
+type RebuildResponseGeometry = Extract<
+  DocumentWorkerResponse,
+  { type: "documentRebuilt" }
+>["geometry"][number]
 type RebuildDocumentSnapshot = Extract<
   DocumentWorkerRequest,
   { type: "rebuildDocument" }
@@ -172,8 +175,19 @@ async function sha256(value: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-function cloneGeometry(record: FeatureGeometryRecord): FeatureGeometryRecord {
-  return structuredClone(record)
+function copyGeometryForTransfer(record: RebuildResponseGeometry) {
+  const { geometry } = record
+  // Clone the meshes together so two views of one backing buffer still share one transfer.
+  const { mesh, bodyMeshes } = structuredClone({
+    mesh: geometry.mesh,
+    bodyMeshes: geometry.bodies?.map((body) => body.mesh) ?? [],
+  })
+  geometry.mesh = mesh
+  for (const [index, body] of geometry.bodies?.entries() ?? []) {
+    const bodyMesh = bodyMeshes[index]
+    if (!bodyMesh) throw new Error("Missing copied body mesh.")
+    body.mesh = bodyMesh
+  }
 }
 
 function transferablesFor(response: DocumentWorkerResponse) {
@@ -769,10 +783,18 @@ export class DocumentWorkerRuntime {
     request: Extract<DocumentWorkerRequest, { type: "rebuildDocument" }>,
     environment: Awaited<ReturnType<GeometryKernelEngine["initialize"]>>,
   ): FeatureGeometryEvaluationPort {
+    const sources = new Map(request.sourceAssets?.map((source) => [source.asset.id, source]))
+    const sourceAssetByFeatureId = new Map(
+      sources.size > 0
+        ? request.document.features.flatMap(({ id, parameters }) =>
+            isString(parameters.sourceAssetId) ? [[id, parameters.sourceAssetId]] : [],
+          )
+        : [],
+    )
     return async (evaluation) => {
-      const sourceAssetId = request.document.features.find(({ id }) => id === evaluation.featureId)
-        ?.parameters.sourceAssetId
-      const source = request.sourceAssets?.find(({ asset }) => asset.id === sourceAssetId)
+      if (this.#isStale(request)) return { ok: false, diagnosticCode: "worker-request-failed" }
+      const sourceAssetId = sourceAssetByFeatureId.get(evaluation.featureId)
+      const source = sourceAssetId === undefined ? undefined : sources.get(sourceAssetId)
       if (
         Object.entries(meshImportFeatureType.type).every(
           ([key, value]) =>
@@ -813,11 +835,10 @@ export class DocumentWorkerRuntime {
   }
 
   async #initializeRebuild(request: Extract<DocumentWorkerRequest, { type: "rebuildDocument" }>) {
+    let document: DocumentSnapshot
     try {
-      await validateRebuildSourceMaterialization(
-        documentSnapshotSchema.parse(request.document),
-        request.sourceAssets ?? [],
-      )
+      document = documentSnapshotSchema.parse(request.document)
+      await validateRebuildSourceMaterialization(document, request.sourceAssets ?? [])
     } catch (error) {
       this.#postFailure(request, "invalid-document-snapshot", errorMessage(error), false)
       return null
@@ -829,7 +850,7 @@ export class DocumentWorkerRuntime {
       this.#postFailure(request, "engine-initialization-failed", errorMessage(error), true)
       return null
     }
-    return engine
+    return { document, engine }
   }
 
   async #rebuild(request: Extract<DocumentWorkerRequest, { type: "rebuildDocument" }>) {
@@ -838,13 +859,14 @@ export class DocumentWorkerRuntime {
       return
     }
 
-    const engine = await this.#initializeRebuild(request)
-    if (!engine) return
+    const initialized = await this.#initializeRebuild(request)
+    if (!initialized) return
+    const { document, engine } = initialized
     const solvedBySketchId: SketchSolveCache = new Map()
     const modelMaterializationCache: ExternalModelMaterializationCache = new Map()
     const sectionPlanarFace = this.engine.sectionPlanarFace?.bind(this.engine)
     const result = await rebuildDocumentFeatures({
-      document: request.document,
+      document,
       generation: request.generation,
       registry: this.registry,
       environment: engine.featureContentEnvironment,
@@ -859,7 +881,8 @@ export class DocumentWorkerRuntime {
       shouldPrepareFeatureContent: shouldPrepareDocumentFeatureContent,
       evaluateGeometry: this.#evaluationPort(request, engine),
       onProgress: (featureId, stage, fraction) => {
-        this.#post({ ...requestEnvelope(request), type: "progress", featureId, stage, fraction })
+        if (!this.#isStale(request))
+          this.#post({ ...requestEnvelope(request), type: "progress", featureId, stage, fraction })
       },
       ...(this.#states.has(request.documentId)
         ? { previous: this.#states.get(request.documentId) as FeatureRebuildState }
@@ -876,7 +899,7 @@ export class DocumentWorkerRuntime {
     }
 
     const modelReferenceEvidence = await inspectExternalModelReferenceHealth(
-      documentSnapshotSchema.parse(request.document),
+      document,
       result.features,
       result.geometry,
       sectionPlanarFace,
@@ -894,7 +917,7 @@ export class DocumentWorkerRuntime {
     }
 
     const sketches = await createSketchDisplayRecords(
-      documentSnapshotSchema.parse(request.document),
+      document,
       this.solveSketch,
       solvedBySketchId,
       result.features,
@@ -918,7 +941,7 @@ export class DocumentWorkerRuntime {
       ...requestEnvelope(request),
       type: "documentRebuilt",
       evaluation: result.evaluation,
-      geometry: result.geometry.map(cloneGeometry),
+      geometry: result.geometry,
       sketches,
       modelReferenceEvidence,
     })
@@ -952,6 +975,8 @@ export class DocumentWorkerRuntime {
 
   #post(input: unknown) {
     const response = documentWorkerResponseSchema.parse(input)
+    // The parsed response owns fresh metadata. Only the mesh buffers still belong to the cache.
+    if (response.type === "documentRebuilt") response.geometry.forEach(copyGeometryForTransfer)
     this.endpoint.postMessage(response, transferablesFor(response))
   }
 }

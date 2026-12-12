@@ -284,7 +284,7 @@ function parsePreviousState(previous: FeatureRebuildState) {
 function geometryMatchesPreviousResult(
   geometry: FeatureGeometryRecord,
   recordsById: ReadonlyMap<FeatureId, FeatureEvaluationRecord>,
-  environment: FeatureContentEnvironment,
+  serializedEnvironment: string,
   mesh: FeatureMeshPolicy,
 ) {
   const record = recordsById.get(geometry.featureId)
@@ -293,7 +293,7 @@ function geometryMatchesPreviousResult(
     record.contentHash === geometry.contentHash &&
     sameMeshPolicy(geometry.meshPolicy, mesh) &&
     serializeFeatureContentEnvironment(geometry.geometry.engine.featureContentEnvironment) ===
-      serializeFeatureContentEnvironment(environment)
+      serializedEnvironment
   )
 }
 
@@ -305,6 +305,7 @@ function indexSnapshotGeometry(
   sourceGraph: FeatureGraph,
 ) {
   const geometryById = new Map<FeatureId, FeatureGeometryRecord>()
+  const serializedEnvironment = serializeFeatureContentEnvironment(environment)
   for (const input of inputs) {
     const parsed = featureGeometryRecordSchema.safeParse(input)
     if (
@@ -314,7 +315,8 @@ function indexSnapshotGeometry(
     ) {
       return null
     }
-    if (!geometryMatchesPreviousResult(parsed.data, recordsById, environment, mesh)) return null
+    if (!geometryMatchesPreviousResult(parsed.data, recordsById, serializedEnvironment, mesh))
+      return null
     geometryById.set(parsed.data.featureId, parsed.data)
   }
   const missingGeometry = [...recordsById.values()].some(
@@ -427,18 +429,14 @@ function detectChangedFeatureIds(
     .map((feature) => feature.id)
 }
 
-function contentFeature(input: CoordinatedFeatureRebuildInput, featureId: FeatureId) {
-  return (
-    input.contentFeatures?.find(({ id }) => id === featureId) ?? input.graph.getFeature(featureId)
-  )
-}
-
 type PreparedFeatureRebuild = Readonly<{
   identity: z.infer<typeof rebuildIdentitySchema>
   environment: FeatureContentEnvironment
+  serializedEnvironment: string
   mesh: FeatureMeshPolicy
   previous: NonNullable<ReturnType<typeof indexPreviousState>>
-}>
+  contentFeaturesById: ReadonlyMap<FeatureId, FeatureRecord> | undefined
+}> & { preparationGeometry: readonly FeatureGeometryRecord[] | undefined }
 
 type FeatureRebuildFailure = Readonly<{
   ok: false
@@ -549,8 +547,13 @@ function prepareFeatureRebuild(input: CoordinatedFeatureRebuildInput): FeatureRe
     prepared: {
       identity: identity.identity,
       environment: policies.policies.environment,
+      serializedEnvironment: serializeFeatureContentEnvironment(policies.policies.environment),
       mesh: policies.policies.mesh,
       previous,
+      contentFeaturesById:
+        input.contentFeatures &&
+        new Map(input.contentFeatures.map((feature) => [feature.id, feature])),
+      preparationGeometry: undefined,
     },
   }
 }
@@ -560,7 +563,7 @@ async function scheduledFeatureContent(
   prepared: PreparedFeatureRebuild,
   context: FeatureEvaluationContext,
 ) {
-  const feature = contentFeature(input, context.feature.id) as FeatureRecord
+  const feature = prepared.contentFeaturesById?.get(context.feature.id) ?? context.feature
   const dependencyIds = new Set(feature.dependencies)
   const dependencies = successfulDependencies(
     feature,
@@ -612,13 +615,15 @@ async function prepareScheduledFeatureContent(
 ) {
   const preparation = input.documentContentPreparation
   if (!preparation || preparation.shouldPrepareFeatureContent?.(feature) === false) return null
+  // Preparers all see the same geometry snapshot until an evaluation updates the index.
+  prepared.preparationGeometry ??= Object.freeze([...prepared.previous.geometryById.values()])
   let result: DocumentFeatureContentPreparationResult | null
   try {
     result = await preparation.prepareFeatureContent({
       document: preparation.document,
       feature,
       features: input.graph.features,
-      geometry: [...prepared.previous.geometryById.values()],
+      geometry: prepared.preparationGeometry,
     })
   } catch {
     return {
@@ -699,7 +704,7 @@ async function requestFeatureGeometry(
   }
   if (
     serializeFeatureContentEnvironment(parsed.data.geometry.engine.featureContentEnvironment) !==
-    serializeFeatureContentEnvironment(prepared.environment)
+    prepared.serializedEnvironment
   ) {
     return failed("org.vibeshape.feature.worker-contract-rejected", {
       reason: "feature-content-environment-mismatch",
@@ -711,7 +716,12 @@ async function requestFeatureGeometry(
     meshPolicy: prepared.mesh,
     geometry: parsed.data.geometry,
   })
+  prepared.preparationGeometry = undefined
   return { status: "succeeded", contentHash: content.contentHash } as const
+}
+
+function discardScheduledFeatureGeometry(prepared: PreparedFeatureRebuild, featureId: FeatureId) {
+  if (prepared.previous.geometryById.delete(featureId)) prepared.preparationGeometry = undefined
 }
 
 async function evaluateScheduledFeature(
@@ -721,19 +731,19 @@ async function evaluateScheduledFeature(
 ) {
   const preflightFailure = input.preflightFailures?.get(context.feature.id)
   if (preflightFailure) {
-    prepared.previous.geometryById.delete(context.feature.id)
+    discardScheduledFeatureGeometry(prepared, context.feature.id)
     return failed(preflightFailure.code, preflightFailure.values)
   }
   const content = await scheduledFeatureContent(input, prepared, context)
   if (!content.ok) {
-    prepared.previous.geometryById.delete(context.feature.id)
+    discardScheduledFeatureGeometry(prepared, context.feature.id)
     return content.result
   }
   if (canReuseScheduledFeature(prepared, context, content.contentHash)) {
     return { status: "succeeded", contentHash: content.contentHash } as const
   }
   const result = await requestFeatureGeometry(input, prepared, context, content)
-  if (result.status !== "succeeded") prepared.previous.geometryById.delete(context.feature.id)
+  if (result.status !== "succeeded") discardScheduledFeatureGeometry(prepared, context.feature.id)
   return result
 }
 

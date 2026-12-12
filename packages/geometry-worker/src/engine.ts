@@ -204,10 +204,19 @@ import { measureOcctInterference } from "./occt-interference"
 import { createOcctLoft } from "./occt-loft"
 import { createOcctLoftPatchNetwork, type LoftEndSupport } from "./occt-loft-filling"
 import { LoftFillingError } from "./occt-loft-residuals"
-import { exportMeshedOcctStl, meshOcctShape } from "./occt-mesh"
+import {
+  exportMeshedOcctStl,
+  joinPatternMeshes,
+  meshOcctShape,
+  tessellationPayload,
+} from "./occt-mesh"
 import { mirrorOcctShape } from "./occt-mirror"
 import { PathPatternError, samplePathPatternPlacements } from "./occt-path-sampling"
-import { patternOcctShape } from "./occt-pattern"
+import {
+  createOcctPatternOperations,
+  type PatternEvaluation,
+  type PatternKernelParameters,
+} from "./occt-pattern"
 import { placeOcctShape } from "./occt-placement"
 import { splitOcctShape } from "./occt-plane-split"
 import { PressPullError, pressPullOcctShape } from "./occt-press-pull"
@@ -243,6 +252,7 @@ import { inspectOcctSourceImport, rebuildOcctSourceImport } from "./occt-source-
 import { createOcctSweep } from "./occt-sweep"
 import { ThickenError, thickenOcctShape } from "./occt-thicken"
 import { threadOcctShape } from "./occt-thread"
+import { TransformMeshes } from "./occt-transform-mesh"
 import { revolveExtentInputsAreValid } from "./revolve-extent-inputs"
 import { revolveProfileCrossesAxis } from "./revolve-profile"
 import { resolveSelectedEdgeKeys } from "./selected-edge-resolver"
@@ -941,25 +951,6 @@ function tessellate(
     angularTolerance: parameters.angularTolerance,
   })
   return tessellationPayload(source)
-}
-
-function tessellationPayload(source: ShapeMesh) {
-  const positions = Float32Array.from(source.vertices)
-  const normals = Float32Array.from(source.normals)
-  const indices = Uint32Array.from(source.triangles)
-  const triangleFaceIds = new Uint32Array(indices.length / 3)
-
-  for (const group of source.faceGroups) {
-    const firstTriangle = group.start / 3
-    const triangleCount = group.count / 3
-    triangleFaceIds.fill(group.faceId, firstTriangle, firstTriangle + triangleCount)
-  }
-
-  if (positions.length !== normals.length || indices.length % 3 !== 0) {
-    throw new Error("Replicad returned a malformed tessellation payload.")
-  }
-
-  return { positions, normals, indices, triangleFaceIds }
 }
 
 function hasEnabledSurfaceTextures(input: DocumentPrintMeshExportInput) {
@@ -3410,11 +3401,12 @@ function createPlacementFeatureShape(
   parameters: PlacementFeatureContentParameters,
   source: Shape3D | undefined,
   validations: TransformValidations,
+  meshes: TransformMeshes,
 ) {
   if (!source) throw new Error("Placement target body is unavailable.")
   if (!isValidSingleSolid(opencascade, source, validations))
     throw new Error("Placement requires one valid positive-volume solid.")
-  return placeOcctShape(opencascade, source, parameters)
+  return placeOcctShape(opencascade, source, parameters, meshes)
 }
 
 function createScaleFeatureShape(
@@ -3422,9 +3414,10 @@ function createScaleFeatureShape(
   feature: Extract<ParsedFeature, { kind: "scale" }>,
   source: Shape3D | undefined,
   validations: TransformValidations,
+  meshes: TransformMeshes,
 ) {
   if (!source) throw new ScaleError("The Scale target body is unavailable. Reselect the body.")
-  return scaleOcctShape(opencascade, source, feature.parameters, validations)
+  return scaleOcctShape(opencascade, source, feature.parameters, validations, meshes)
 }
 
 function createMirrorFeatureShape(
@@ -3435,10 +3428,11 @@ function createMirrorFeatureShape(
     | MirrorFeatureContentParametersV3,
   source: Shape3D | undefined,
   validations: TransformValidations,
+  meshes: TransformMeshes,
 ) {
   if (!source) throw new Error("Mirror target body is unavailable.")
   validateCombinationSources(opencascade, [source], validations)
-  return mirrorOcctShape(opencascade, source, parameters)
+  return mirrorOcctShape(opencascade, source, parameters, meshes)
 }
 
 function validateCombinationSources(
@@ -4582,18 +4576,23 @@ function evaluateOwnedBody(
   opencascade: OpenCascadeInstance,
   output: OwnedBodyCombination["outputs"][number],
   mesh: FeatureEvaluationInput["mesh"],
+  pattern?: PatternEvaluation,
 ) {
-  const metrics = measureShape(opencascade, output.shape)
+  const metrics = measureShape(opencascade, output.shape, pattern?.validations)
   if (!featureResultMetricsAreValid(metrics, 1))
     throw new Error("Named output body geometry is invalid.")
   const snapshot = captureReplicadTopologySnapshot(output.shape)
-  const tessellation = tessellateFeatureGeometry(opencascade, output.shape, mesh)
+  const meshStartedAt = performance.now()
+  const bodyMesh = pattern
+    ? pattern.meshes.mesh(opencascade, output.shape, snapshot.candidates, mesh)
+    : tessellateFeatureGeometry(opencascade, output.shape, mesh).mesh
   return {
     snapshot,
+    tessellationMs: elapsed(meshStartedAt),
     body: {
       outputRole: output.role,
       shape: metrics,
-      mesh: tessellation.mesh,
+      mesh: bodyMesh,
       topologyCandidates: snapshot.candidates,
     },
   }
@@ -4632,7 +4631,7 @@ function aggregateOwnedOutputs(
 function patternKernelParameters(
   opencascade: OpenCascadeInstance,
   parameters: Extract<ParsedFeature, { kind: "pattern" }>["parameters"],
-): Parameters<typeof patternOcctShape>[2] {
+): PatternKernelParameters {
   if (parameters.kind === "path")
     return {
       kind: "placements",
@@ -4660,12 +4659,13 @@ function createGeneratedBodyBundle(
   opencascade: OpenCascadeInstance,
   target: Shape3D | undefined,
   feature: Extract<ParsedFeature, { kind: "split" | "pattern" }>,
+  pattern?: PatternEvaluation,
 ): OwnedBodyCombination {
   if (!target) throw new Error("Exact target body is unavailable.")
   if (feature.kind === "pattern")
     return aggregateOwnedOutputs(
       opencascade,
-      patternOcctShape(
+      createOcctPatternOperations({}, pattern).patternShape(
         opencascade,
         target,
         patternKernelParameters(opencascade, feature.parameters),
@@ -4696,6 +4696,24 @@ function bodyBundleRoles(
   }
 }
 
+function createBodyBundle(
+  opencascade: OpenCascadeInstance,
+  feature: Extract<ParsedFeature, { kind: "compound" | "split" | "pattern" | "imported" }>,
+  source: Extract<FeatureShapeSource, { ok: true; brepHit: false }>,
+  pattern?: PatternEvaluation,
+): OwnedBodyCombination {
+  validateCombinationSources(
+    opencascade,
+    bodyBundleSources(feature, source.dependencies),
+    pattern?.validations,
+  )
+  if (feature.kind === "imported")
+    throw new Error("Imported source materialization did not produce geometry.")
+  if (feature.kind === "split" || feature.kind === "pattern")
+    return createGeneratedBodyBundle(opencascade, source.dependencies[0], feature, pattern)
+  return createOcctBodyCompound(opencascade, source.dependencies, feature.parameters.outputRoles)
+}
+
 async function bodyBundleForEvaluation(
   registry: DocumentFeatureShapeRegistry<Shape3D>,
   input: FeatureEvaluationInput,
@@ -4703,6 +4721,7 @@ async function bodyBundleForEvaluation(
   source: Extract<FeatureShapeSource, { ok: true }>,
   opencascade: OpenCascadeInstance,
   sourceAsset?: SourceAssetMaterialization,
+  pattern?: PatternEvaluation,
 ): Promise<OwnedBodyCombination> {
   if (feature.kind === "imported") {
     if (!sourceAsset) throw new Error("Required immutable source bytes are unavailable.")
@@ -4725,14 +4744,7 @@ async function bodyBundleForEvaluation(
     if (actualHash !== materialized.asset.digest)
       throw new Error("The cached imported source digest does not match its bytes.")
   }
-  if (!source.brepHit) {
-    validateCombinationSources(opencascade, bodyBundleSources(feature, source.dependencies))
-    if (feature.kind === "imported")
-      throw new Error("Imported source materialization did not produce geometry.")
-    if (feature.kind === "split" || feature.kind === "pattern")
-      return createGeneratedBodyBundle(opencascade, source.dependencies[0], feature)
-    return createOcctBodyCompound(opencascade, source.dependencies, feature.parameters.outputRoles)
-  }
+  if (!source.brepHit) return createBodyBundle(opencascade, feature, source, pattern)
   const roles = bodyBundleRoles(feature)
   const outputs = roles.map((role) => {
     const shape = registry.getOutput(input.documentId, input.featureId, input.contentHash, role)
@@ -5082,6 +5094,7 @@ export type GeometryTopologyResolver = (
 
 export class ReplicadGeometryEngine implements GeometryKernelEngine {
   #transformValidations: TransformValidations = new WeakMap()
+  #transformMeshes = new TransformMeshes()
   readonly #ownedShapes = new OwnedShapeRegistry()
   readonly #topologySnapshots = new WeakMap<Shape3D, TopologyCaptureSnapshot>()
   readonly #modifierExtrusionShapes = new WeakSet<Shape3D>()
@@ -5187,7 +5200,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     const feature = parsed.feature
     // Boolean operations can change shared subshape tolerances without replacing the wrapper.
     if (feature.kind !== "scale" && feature.kind !== "placement" && feature.kind !== "mirror")
-      this.#transformValidations = new WeakMap()
+      this.#invalidateTransforms()
     if (isBodyBundleFeature(feature))
       return this.#evaluateBodyBundle(
         input,
@@ -5259,7 +5272,14 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
         this.#modifierExtrusionShapes.add(evaluatedShape.shape)
 
       reportProgress("feature-tessellation", 0.7)
-      const tessellation = tessellateFeatureGeometry(opencascade, evaluatedShape.shape, input.mesh)
+      const meshStartedAt = performance.now()
+      const mesh = this.#transformMeshes.mesh(
+        opencascade,
+        evaluatedShape.shape,
+        evaluation.topologyCandidates,
+        input.mesh,
+      )
+      const tessellation = { mesh, tessellationMs: elapsed(meshStartedAt) }
 
       temporaryShape = cacheFeatureEvaluation(
         this.#featureShapes,
@@ -5292,6 +5312,10 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     reportProgress: ProgressReporter,
     sourceAsset?: SourceAssetMaterialization,
   ): Promise<FeatureEvaluationResult> {
+    const pattern: PatternEvaluation | undefined =
+      feature.kind === "pattern"
+        ? { meshes: new TransformMeshes(), validations: new WeakMap() }
+        : undefined
     return this.#evaluateOwnedBundle(
       input,
       feature,
@@ -5306,6 +5330,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           source,
           opencascade,
           sourceAsset,
+          pattern,
         ),
       (error, cleanupSucceeded) =>
         featureFailure(
@@ -5314,6 +5339,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
             ? bodyBundleFailureMessage(feature, error)
             : "Named body evaluation failed and temporary shape cleanup did not complete.",
         ),
+      pattern,
     )
   }
 
@@ -5328,6 +5354,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
       source: Extract<FeatureShapeSource, { ok: true }>,
     ) => OwnedBodyCombination | Promise<OwnedBodyCombination>,
     failure: (error: unknown, cleanupSucceeded: boolean) => FeatureEvaluationResult,
+    pattern?: PatternEvaluation,
   ): Promise<FeatureEvaluationResult> {
     reportProgress("feature-validation", 0.1)
     const startedAt = performance.now()
@@ -5341,12 +5368,24 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
       const evaluation = evaluateFeatureGeometry(opencascade, shape, feature)
       this.#topologySnapshots.set(shape, evaluation.topologySnapshot)
       reportProgress("feature-tessellation", 0.7)
-      const tessellation = tessellateFeatureGeometry(opencascade, shape, input.mesh)
+      const aggregate = pattern ? null : tessellateFeatureGeometry(opencascade, shape, input.mesh)
+      let bodyMeshMs = 0
       const bodies = outputs.map((output) => {
-        const result = evaluateOwnedBody(opencascade, output, input.mesh)
+        const result = evaluateOwnedBody(
+          opencascade,
+          output,
+          input.mesh,
+          source.brepHit ? undefined : pattern,
+        )
+        bodyMeshMs += result.tessellationMs
         this.#topologySnapshots.set(output.shape, result.snapshot)
         return result.body
       })
+      const meshStartedAt = performance.now()
+      const tessellation = aggregate ?? {
+        mesh: joinPatternMeshes(bodies),
+        tessellationMs: bodyMeshMs + elapsed(meshStartedAt),
+      }
       if (temporary) {
         this.#featureShapes.replace(
           input.documentId,
@@ -5400,6 +5439,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
         feature,
         dependencies[0],
         this.#transformValidations,
+        this.#transformMeshes,
       )
     if (feature.kind === "revolve-extent")
       return this.#createRevolveExtent(opencascade, feature.parameters, dependencies, input)
@@ -5441,6 +5481,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           feature.parameters,
           dependencies[0],
           this.#transformValidations,
+          this.#transformMeshes,
         )
       case "mirror":
         return createMirrorFeatureShape(
@@ -5448,6 +5489,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           feature.parameters,
           dependencies[0],
           this.#transformValidations,
+          this.#transformMeshes,
         )
       case "thread":
         return createThreadFeatureShape(opencascade, feature.parameters, dependencies[0])
@@ -5969,9 +6011,14 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     )
   }
 
+  #invalidateTransforms() {
+    this.#transformValidations = new WeakMap()
+    this.#transformMeshes = new TransformMeshes()
+  }
+
   // Sectioning, export and inspection borrow native shapes outside copy-only transforms.
   #borrowFeatureShapes() {
-    this.#transformValidations = new WeakMap()
+    this.#invalidateTransforms()
     return this.#featureShapes
   }
 

@@ -320,7 +320,7 @@ function isPlacementFeature(feature: FeatureRecord) {
 function isPressPullFeature(feature: FeatureRecord) {
   return readPressPullFeatureParameters(feature) !== null
 }
-function isShellFeature(feature: FeatureRecord) {
+export function isShellFeature(feature: FeatureRecord) {
   return readShellFeatureParameters(feature) !== null
 }
 function isDraftFeature(feature: FeatureRecord) {

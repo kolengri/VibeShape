@@ -89,6 +89,7 @@ function ShellPreview(props: {
 }) {
   useDebouncedFeaturePreview({
     onPreviewChange: props.onPreviewChange,
+    immediate: true,
     preview: shellFormFeature(
       props.mode,
       props.featureId,

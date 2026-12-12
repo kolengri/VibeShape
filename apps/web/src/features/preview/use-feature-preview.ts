@@ -30,6 +30,7 @@ import {
   isCylinderFeature,
   isFilletFeature,
   isPyramidFeature,
+  isShellFeature,
   isSphereFeature,
   isTorusFeature,
 } from "../part-design/part-design-tool"
@@ -42,6 +43,11 @@ import { transformPreview } from "./transform-preview"
 type PreviewSession = Pick<ReturnType<typeof createDocumentWorkerSession>, "rebuild" | "terminate">
 
 type PreviewQueue = { running: boolean; pending: (() => Promise<void>) | null }
+type PreviewWorkerSession = {
+  worker: PreviewSession
+  queue: PreviewQueue
+  featureId: FeatureRecord["id"]
+}
 
 function enqueuePreview(queue: PreviewQueue, task: () => Promise<void>) {
   queue.pending = task
@@ -60,9 +66,8 @@ function enqueuePreview(queue: PreviewQueue, task: () => Promise<void>) {
   })()
 }
 
-function schedulePreview(queue: PreviewQueue, candidate: FeatureRecord, task: () => Promise<void>) {
-  // Transform forms publish immediately so only the exact rebuild needs debouncing.
-  if (isBodyTransformFeature(candidate)) {
+function schedulePreview(queue: PreviewQueue, debounce: boolean, task: () => Promise<void>) {
+  if (debounce) {
     const timer = window.setTimeout(() => enqueuePreview(queue, task), 180)
     return () => window.clearTimeout(timer)
   }
@@ -85,6 +90,29 @@ export type FeaturePreviewKind =
   | "primitive"
   | "revolve"
   | "subtract"
+
+function preparePreviewSession(
+  previous: PreviewWorkerSession | null,
+  previewDocumentId: DocumentSnapshot["id"],
+  candidate: FeatureRecord,
+  kind: FeaturePreviewKind,
+) {
+  const isTransform = isBodyTransformFeature(candidate)
+  const isTreatment = kind === "edge-treatment" || isShellFeature(candidate)
+  // Start the first treatment candidate immediately, while coalescing subsequent edits.
+  const debounce = isTransform || (isTreatment && previous?.featureId === candidate.id)
+  const session: PreviewWorkerSession = previous ?? {
+    worker: createDocumentWorkerSession(previewDocumentId, {
+      prewarmKernel: isTransform || isTreatment,
+      retryRecoverableFailure: false,
+      materializeSourceAssets: materializeActiveDocumentSourceAssets,
+    }),
+    queue: { running: false, pending: null },
+    featureId: candidate.id,
+  }
+  session.featureId = candidate.id
+  return { session, debounce }
+}
 
 export type FeaturePreviewState = Readonly<{
   assistantDraft?: Readonly<{ documentId: string; draftId: string; baseRevision: number }>
@@ -120,10 +148,10 @@ function pendingPreview(
   previous: ExactPreview | null,
   snapshot: DocumentSnapshot,
   candidate: FeatureRecord,
+  kind: FeaturePreviewKind,
   retainPrevious: boolean,
   source: ReturnType<typeof committedTransformSource>,
 ): FeaturePreviewState {
-  const kind = featurePreviewKind(candidate)
   if (source) {
     const provisional = transformPreview(snapshot, candidate, source.response, source.meshes)
     if (provisional) return { status: "loading", kind, retained: true, ...provisional }
@@ -133,11 +161,11 @@ function pendingPreview(
   return { status: "loading", meshes: [], kind }
 }
 
-function failedPreview(candidate: FeatureRecord, error: unknown): FeaturePreviewState {
+function failedPreview(kind: FeaturePreviewKind, error: unknown): FeaturePreviewState {
   return {
     status: "error",
     meshes: [],
-    kind: featurePreviewKind(candidate),
+    kind,
     ...(error instanceof FeaturePreviewFailure && error.diagnostics.length > 0
       ? { diagnostics: error.diagnostics }
       : {}),
@@ -348,7 +376,7 @@ export function useFeaturePreview(
   const [state, setState] = useState<FeaturePreviewState>({ status: "idle", meshes: [] })
   const sequenceRef = useRef(0)
   const lastReadyRef = useRef<ExactPreview | null>(null)
-  const sessionRef = useRef<{ worker: PreviewSession; queue: PreviewQueue } | null>(null)
+  const sessionRef = useRef<PreviewWorkerSession | null>(null)
   const previewDocumentId = useMemo(
     () => (snapshot ? createBrowserDocumentId() : null),
     [snapshot?.id],
@@ -389,25 +417,25 @@ export function useFeaturePreview(
       return
     }
     // An untouched History edit or a debouncing form needs no extra kernel worker.
-    const session = sessionRef.current ?? {
-      worker: createDocumentWorkerSession(previewDocumentId, {
-        retryRecoverableFailure: false,
-        materializeSourceAssets: materializeActiveDocumentSourceAssets,
-      }),
-      queue: { running: false, pending: null },
-    }
-    sessionRef.current = session
     const kind = featurePreviewKind(candidate)
+    const { session, debounce } = preparePreviewSession(
+      sessionRef.current,
+      previewDocumentId,
+      candidate,
+      kind,
+    )
+    sessionRef.current = session
     const pending = pendingPreview(
       lastReadyRef.current,
       snapshot,
       candidate,
+      kind,
       retainPreviousGeometry,
       transformSource,
     )
     if (!pending.retained) lastReadyRef.current = null
     setState(pending)
-    const cancel = schedulePreview(session.queue, candidate, () =>
+    const cancel = schedulePreview(session.queue, debounce, () =>
       rebuildPreview(
         session.worker,
         snapshot,
@@ -431,7 +459,7 @@ export function useFeaturePreview(
         (error: unknown) => {
           if (sequenceRef.current === sequence) {
             lastReadyRef.current = null
-            setState(failedPreview(candidate, error))
+            setState(failedPreview(kind, error))
           }
         },
       ),

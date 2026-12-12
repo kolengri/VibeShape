@@ -555,8 +555,12 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
         release: (input: Parameters<typeof releaseDocumentLease>[1]) =>
           releaseDocumentLease(database, input),
       },
-      createRebuildPort: (documentId: ReturnType<typeof documentIdSchema.parse>) => {
+      createRebuildPort: (
+        documentId: ReturnType<typeof documentIdSchema.parse>,
+        prewarmKernel = false,
+      ) => {
         const worker = createDocumentWorkerSession(documentId, {
+          prewarmKernel,
           materializeSourceAssets: (document) =>
             materializeDocumentSourceAssets(
               database,
@@ -3492,14 +3496,23 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     repository: BrowserProjectRepository,
     documentId: ReturnType<typeof documentIdSchema.parse>,
   ) {
-    return enableAuthoredDocument(
-      await openAuthorityDocumentSession(browserProjectDependencies(database, repository), {
-        documentId,
-        sessionId: currentSessionId(),
-        mesh: PRODUCT_MESH_POLICY,
-        storedAt: new Date().toISOString(),
-      }),
-    )
+    const dependencies = browserProjectDependencies(database, repository)
+    const sessionId = currentSessionId()
+    // Overlap native startup with persisted authority recovery, then hand the same worker to the session.
+    const worker = dependencies.createRebuildPort(documentId, true)
+    let opened = false
+    try {
+      const result = await enableAuthoredDocument(
+        await openAuthorityDocumentSession(
+          { ...dependencies, createRebuildPort: () => worker },
+          { documentId, sessionId, mesh: PRODUCT_MESH_POLICY, storedAt: new Date().toISOString() },
+        ),
+      )
+      opened = result.ok
+      return result
+    } finally {
+      if (!opened) worker.terminate()
+    }
   }
 
   async function deleteLocalProject(

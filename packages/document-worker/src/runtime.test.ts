@@ -861,6 +861,75 @@ describe("DocumentWorkerRuntime", () => {
     })
   })
 
+  it("transfers shared body mesh buffers without detaching or changing the cached mesh", async () => {
+    const { engine, messages, runtime, transfers } = createHarness(null, true)
+    engine.bodyRoles = ["result"]
+    engine.precisePositions = new Float64Array([0.125, 1.5, -2.25])
+
+    await runtime.handle(request("shared-mesh"))
+    const initial = rebuilt(messages, "shared-mesh")
+    const first = initial.geometry[0]?.geometry
+    const precise = first?.mesh.precisePositions
+    if (!first || !precise) throw new Error("Expected transferred geometry with precise positions.")
+    expect(first.bodies?.[0]?.mesh.precisePositions?.buffer).toBe(precise.buffer)
+    expect([...precise]).toEqual([0.125, 1.5, -2.25])
+    expect(transfers.at(-1)).toHaveLength(15)
+    expect(
+      transfers.at(-1)?.every((buffer) => buffer instanceof ArrayBuffer && buffer.byteLength === 0),
+    ).toBe(true)
+    precise[0] = 100
+    first.mesh.positions[0] = 100
+
+    await runtime.handle(request("cached-shared-mesh", { revision: 2 }))
+    const cached = rebuilt(messages, "cached-shared-mesh")
+    expect(cached.evaluation.evaluatedFeatureIds).toEqual([])
+    expect(cached.geometry[0]?.geometry.mesh.precisePositions).toEqual(
+      new Float64Array([0.125, 1.5, -2.25]),
+    )
+    expect(cached.geometry[0]?.geometry.mesh.positions).toEqual(
+      new Float32Array([0.125, 1.5, -2.25]),
+    )
+  })
+
+  it("stops scheduling kernel evaluations when an in-flight rebuild is superseded", async () => {
+    const { engine, messages, runtime } = createHarness()
+    await runtime.handle(request("original"))
+    engine.evaluatedFeatureIds.length = 0
+    const started = Promise.withResolvers<void>()
+    const released = Promise.withResolvers<void>()
+    const evaluate = engine.evaluateFeature.bind(engine)
+    vi.spyOn(engine, "evaluateFeature").mockImplementation(async (input, progress) => {
+      if (engine.evaluatedFeatureIds.length === 0) {
+        started.resolve()
+        await released.promise
+      }
+      return evaluate(input, progress)
+    })
+
+    const stale = runtime.handle(
+      request("stale-kernel", { revision: 2, generation: 2, height: 75 }),
+    )
+    await started.promise
+    const fresh = runtime.handle(request("fresh-kernel", { revision: 3, generation: 3 }))
+    released.resolve()
+    await Promise.all([stale, fresh])
+
+    // The superseded native call replaced the cylinder. Undo needs the original shape again.
+    expect(engine.evaluatedFeatureIds).toEqual([
+      featureIds.cylinder,
+      featureIds.cylinder,
+      featureIds.box,
+      featureIds.boolean,
+    ])
+    expect(messages.filter(({ requestId }) => requestId === "stale-kernel")).toEqual([
+      expect.objectContaining({
+        type: "failure",
+        diagnostic: expect.objectContaining({ code: "stale-generation", retryable: false }),
+      }),
+    ])
+    expect(rebuilt(messages, "fresh-kernel").geometry).toHaveLength(3)
+  })
+
   it("releases native feature content removed from the rebuilt document", async () => {
     const { engine, runtime } = createHarness()
     await runtime.handle(request("before-remove"))

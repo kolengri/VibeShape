@@ -251,6 +251,12 @@ SPK-003 implements policy version `1` with a `0.22` maximum score and `0.035` am
 
 ## Dirty propagation and partial rebuild
 
+Each rebuild indexes authored inputs and source assets once. Content preparers share a frozen
+list of geometry records until the geometry index changes. A superseded generation stops
+dispatching new kernel evaluations and publishing progress. The worker validates the complete
+response, then copies the mesh buffers for transfer, preserving aliases between a root and its
+named bodies. The original buffers stay with the worker for later rebuilds.
+
 Exact topology-reference resolvers index complete geometric signatures within their own validated
 candidate set. Repeated reference projections reuse that index instead of serializing every candidate
 again for each query. Semantic and lineage precedence, duplicate ambiguity, explicit intent and
@@ -372,6 +378,19 @@ Mesh payload:
 - bounding box and revision/hash.
 
 Tessellation runs in the worker. The UI never builds an OCCT mesh. Changing display quality invalidates display mesh cache independently of B-Rep.
+
+Scale, Placement, and Mirror can reuse one private display mesh for a known source wrapper.
+Coordinate, normal, and index buffers in that cache are bounded to 16 MiB. Points stay in double
+precision until projection. The worker uses the OCCT transform matrix and its face history to
+map triangles to the new exact faces, reversing winding for reflections. Missing or ambiguous
+correspondence falls back to native tessellation. Reuse requires compatible angular tolerance
+and a scaled chord tolerance within the requested limit. When enlarging a body, the first
+rebuild can request finer triangles for nearby edits. Exact validation, topology capture and
+export meshing remain independent of this display cache.
+
+Pattern uses a separate cache for one evaluation. It builds the display mesh of the compound
+from its independently selectable bodies in authored order, retaining the native face IDs of
+the constituent shapes. Every copy still owns and validates its own exact solid.
 
 The viewer keeps rendering and picking on the main thread, but prepares display crease edges in one
 reusable viewer-owned worker at the existing 28-degree threshold. For pickable bodies with at least 10,000

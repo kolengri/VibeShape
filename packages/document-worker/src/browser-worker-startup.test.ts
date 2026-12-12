@@ -106,6 +106,27 @@ async function drain() {
 afterEach(() => vi.useRealTimers())
 
 describe("browser worker startup boundary", () => {
+  it("passes launch options without creating a separate queue for prewarmed workers", async () => {
+    const natives: FakeWorker[] = []
+    const construct = vi.fn((_options?: { name: string }) => {
+      const native = new FakeWorker()
+      natives.push(native)
+      return native
+    })
+    const create = createBrowserWorkerStartupFactory(construct)
+    const normal = create()
+    const named = create({ name: "prewarmed" })
+    const queued = create({ name: "next" })
+    await drain()
+    expect(construct.mock.calls).toEqual([[], [{ name: "prewarmed" }]])
+    at(natives, 1).reply(health(at(natives, 1)))
+    await drain()
+    expect(construct.mock.calls[2]).toEqual([{ name: "next" }])
+    for (const native of [at(natives, 0), at(natives, 2)]) native.reply(health(native))
+    for (const worker of [normal, named, queued]) worker.terminate()
+    expect(natives.map(({ terminations }) => terminations)).toEqual([1, 1, 1])
+  })
+
   it("sends only health before readiness, then preserves request identity, order, and event identity", async () => {
     const { create, natives } = setup()
     const port = create()

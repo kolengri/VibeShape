@@ -8,7 +8,8 @@ import {
 } from "@vibeshape/protocol"
 import type { Shape3D } from "replicad"
 import type { OpenCascadeInstance } from "replicad-opencascadejs"
-import { adoptOcctShape, castOcctShape, type OcctShapeCaster } from "./occt-cast"
+import { castOcctShape, type OcctShapeCaster } from "./occt-cast"
+import { adoptTransformedShape, type TransformMeshes } from "./occt-transform-mesh"
 
 function reflectionPlane(
   parameters:
@@ -51,6 +52,7 @@ export function createOcctMirrorOperations(castShape: OcctShapeCaster) {
         | MirrorFeatureContentParameters
         | MirrorFeatureContentParametersV2
         | MirrorFeatureContentParametersV3,
+      meshes?: TransformMeshes,
     ): Shape3D {
       const plane = reflectionPlane(parameters)
       const origin = new opencascade.gp_Pnt_3(...plane.origin)
@@ -70,7 +72,7 @@ export function createOcctMirrorOperations(castShape: OcctShapeCaster) {
               )
               try {
                 if (!builder.IsDone()) throw new Error("OCCT mirror did not complete.")
-                return adoptOcctShape(builder.Shape(), castShape)
+                return adoptTransformedShape(source, builder, transform, castShape, meshes)
               } finally {
                 builder.delete()
               }

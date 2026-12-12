@@ -7,14 +7,23 @@ import {
   createBrowserAssemblyConstraintSolvePort,
   createBrowserSketchSolvePort,
 } from "@vibeshape/sketch-solver/browser"
+import { kernelPrewarmWorkerName } from "./kernel-prewarm-worker-name"
 import { createDocumentWorkerRuntime } from "./runtime"
 
 const workerScope = self as DedicatedWorkerGlobalScope
+const engine = new ReplicadGeometryEngine(
+  resolveSelectedEdgeCandidates,
+  resolveShellOpeningCandidates,
+)
+if (workerScope.name === kernelPrewarmWorkerName) {
+  // The first real request joins initialization or retries it after a failed prewarm.
+  void engine.initialize().catch(() => undefined)
+}
 let sketchSolvePortPromise: ReturnType<typeof createBrowserSketchSolvePort> | null = null
 let assemblySolvePortPromise: ReturnType<typeof createBrowserAssemblyConstraintSolvePort> | null =
   null
 const runtime = createDocumentWorkerRuntime(
-  new ReplicadGeometryEngine(resolveSelectedEdgeCandidates, resolveShellOpeningCandidates),
+  engine,
   {
     postMessage(message, transfer = []) {
       workerScope.postMessage(message, { transfer })
