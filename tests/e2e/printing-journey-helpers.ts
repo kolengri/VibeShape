@@ -49,21 +49,10 @@ export function printingSuccess<Value>(
   return result.value
 }
 
-export function mountingPlateSketches() {
-  let entity = 100
-  let constraint = 200
-  const rectangle = createRectangleSketch({
-    id: plateIds.outline,
-    label: "Plate outline",
-    plane: "xy",
-    width: createLengthQuantity(80, "mm", "#plateWidth"),
-    height: createLengthQuantity(40, "mm", "#plateDepth"),
-    createEntityId: () => sketchEntityIdSchema.parse(id(entity++)),
-    createConstraintId: () => sketchConstraintIdSchema.parse(id(constraint++)),
-  })
+export function positiveRectangleProfile(rectangle: ReturnType<typeof createRectangleSketch>) {
   const profile = rectangleSketchProfileSelector(rectangle)
-  if (!profile) throw new Error("The plate outline must expose a rectangular profile.")
-  // Projected dimensions use first minus second; preserve the authored positive XY placement.
+  if (!profile) throw new Error("The sketch must expose a rectangular profile.")
+  // Projected dimensions use first minus second. Preserve the authored positive XY placement.
   const outline = sketchRecordSchema.parse({
     ...rectangle,
     constraints: rectangle.constraints.map((constraint) =>
@@ -76,6 +65,22 @@ export function mountingPlateSketches() {
         : constraint,
     ),
   })
+  return { outline, profile }
+}
+
+export function mountingPlateSketches() {
+  let entity = 100
+  let constraint = 200
+  const rectangle = createRectangleSketch({
+    id: plateIds.outline,
+    label: "Plate outline",
+    plane: "xy",
+    width: createLengthQuantity(80, "mm", "#plateWidth"),
+    height: createLengthQuantity(40, "mm", "#plateDepth"),
+    createEntityId: () => sketchEntityIdSchema.parse(id(entity++)),
+    createConstraintId: () => sketchConstraintIdSchema.parse(id(constraint++)),
+  })
+  const { outline, profile } = positiveRectangleProfile(rectangle)
   const anchor = sketchEntityIdSchema.parse(id(300))
   const positions = [
     { x: 8, y: 8, xExpression: "#edgeOffset", yExpression: "#edgeOffset" },
@@ -167,7 +172,12 @@ export async function reviewPrintingCommit(page: Page, local: PrintingMcpClient,
   return committed
 }
 
-function inspectStl(bytes: Buffer, expectedVolume: number) {
+export function inspectStl(
+  bytes: Buffer,
+  expectedVolume: number,
+  expectedMin: readonly [number, number, number],
+  expectedMax: readonly [number, number, number],
+) {
   const triangleCount = bytes.readUInt32LE(80)
   expect(triangleCount).toBeGreaterThan(12)
   expect(bytes.length).toBe(84 + triangleCount * 50)
@@ -199,16 +209,16 @@ function inspectStl(bytes: Buffer, expectedVolume: number) {
     }
   }
   expect(Math.abs(Math.abs(volume / 6) - expectedVolume)).toBeLessThan(expectedVolume * 0.002)
-  for (const [axis, expected] of [0, 0, 0].entries()) {
+  for (const [axis, expected] of expectedMin.entries()) {
     expect(min[axis]).toBeCloseTo(expected, 6)
-    expect(max[axis]).toBeCloseTo([90, 40, 4][axis] ?? 0, 6)
+    expect(max[axis]).toBeCloseTo(expectedMax[axis] ?? 0, 6)
   }
   return { triangleCount, volume: Math.abs(volume / 6), bounds: { min, max } }
 }
 
-async function saveMeshExport(
+export async function saveModelExport(
   local: PrintingMcpClient,
-  directory: string,
+  path: string,
   revision: number,
   format: "step" | "stl" | "3mf",
 ) {
@@ -219,11 +229,11 @@ async function saveMeshExport(
   const blob = resource.contents[0]
   if (!blob || !("blob" in blob)) throw new Error(`The ${format} export is not readable.`)
   const bytes = Buffer.from(blob.blob, "base64")
-  await writeFile(resolve(directory, `mounting-plate.${format}`), bytes)
+  await writeFile(path, bytes)
   return bytes
 }
 
-function inspectThreeMf(bytes: Buffer) {
+export function inspectThreeMf(bytes: Buffer) {
   const modelBytes = unzipSync(bytes)["3D/3dmodel.model"]
   if (!modelBytes) throw new Error("The 3MF archive has no core model.")
   const model = new TextDecoder().decode(modelBytes)
@@ -283,14 +293,23 @@ export async function savePrintingArtifacts(
   await mkdir(directory, { recursive: true })
   const measurement = expectPlateGeometry(info.measurements?.data.features, 90, 5.4)
   const revision = info.summary.revision
-  const step = await saveMeshExport(local, directory, revision, "step")
+  const step = await saveModelExport(
+    local,
+    resolve(directory, "mounting-plate.step"),
+    revision,
+    "step",
+  )
   expect(step.toString("utf8")).toContain("ISO-10303-21;")
   expect(step.toString("utf8").match(/CYLINDRICAL_SURFACE/g)).toHaveLength(4)
   const meshEvidence = inspectStl(
-    await saveMeshExport(local, directory, revision, "stl"),
+    await saveModelExport(local, resolve(directory, "mounting-plate.stl"), revision, "stl"),
     measurement.shape.volume,
+    [0, 0, 0],
+    [90, 40, 4],
   )
-  inspectThreeMf(await saveMeshExport(local, directory, revision, "3mf"))
+  inspectThreeMf(
+    await saveModelExport(local, resolve(directory, "mounting-plate.3mf"), revision, "3mf"),
+  )
   await savePlateScreenshot(page, directory)
   const backup = await saveNativeBackup(page, directory, revision)
   await writeFile(

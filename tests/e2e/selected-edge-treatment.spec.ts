@@ -104,7 +104,7 @@ test("fillets a named Pattern output with a variable radius and restores it afte
   await expect(box).toBeVisible({ timeout: 30_000 })
   await saved(page)
   await box.click()
-  await page.getByRole("button", { name: "Pattern", exact: true }).click()
+  await invokeModelCommand(page, "Selected part actions", "Pattern")
   const pattern = page.getByRole("form", { name: "Pattern body", exact: true })
   await expect(pattern).toBeVisible()
   await pattern.getByRole("combobox", { name: "Instance count", exact: true }).fill("2")

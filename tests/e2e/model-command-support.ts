@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
-type ModelCommandMenu = "Create" | "Modify" | "Primitives" | "Inspect"
+type ModelCommandMenu = "Create" | "Modify" | "Primitives" | "Inspect" | "Selected part actions"
 
 export async function openModelCommand(
   page: Page,

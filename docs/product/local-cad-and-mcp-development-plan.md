@@ -68,10 +68,13 @@ export changes. A successful screenshot, build, or isolated retry is not suffici
 
 ### Evidence for the next qualification run
 
+The [December qualification run](../local-cad-qualification.md) covers the turned bushing,
+mounting plate and repaired enclosure through real MCP. Recheck these against the packaged candidate.
+
 | Model | Start with | What still needs end-to-end evidence on the candidate |
 | --- | --- | --- |
 | Bracket | [Editable mounting plate](../../tests/e2e/local-mcp-printing-journey.spec.ts), [selected treatments](../../tests/e2e/selected-edge-treatment.spec.ts) | Run all bracket variants through the same dimension changes and independently check the final exports. |
-| Bushing | [Revolve](../../tests/e2e/revolve.spec.ts), [Chamfer](../../tests/e2e/directional-chamfer.spec.ts) | Confirm axis, bore diameter, wall and volume after regeneration and file exchange. |
+| Bushing | [Bored and chamfered solid](../../tests/e2e/local-mcp-cad.spec.ts), [Revolve](../../tests/e2e/revolve.spec.ts), [Chamfer](../../tests/e2e/directional-chamfer.spec.ts) | Confirm axis, bore diameter, wall and volume after regeneration and file exchange. |
 | Multiple bodies | [Sibling combination](../../tests/e2e/body-combination-sibling-ui.spec.ts), [pattern export](../../tests/e2e/body-pattern-ui.spec.ts) | Compare untouched siblings and exported membership across each upstream edit. |
 | Automation recovery | [Correction and commit](../../tests/e2e/local-mcp.spec.ts), [cancellation](../../tests/e2e/local-mcp-cancellation.spec.ts) | Record revisions around rejection, correction, one approved commit, stale retry and cancellation. |
 | Release recovery | [History recovery](../../tests/e2e/document-history-recovery.spec.ts), [fresh Open](../../tests/e2e/project-file.spec.ts) | Combine upgrade, worker crash, offline reopen and independent restore on the installed build. |
