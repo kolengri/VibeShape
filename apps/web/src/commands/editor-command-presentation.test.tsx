@@ -35,6 +35,7 @@ it("keeps slot construction methods and measuring versus dimensioning distinct",
 it("uses dedicated artwork for operation contexts instead of borrowing nearby tools", () => {
   const expected = {
     generativeDesign: "generative-design",
+    createConnectMounts: "connect-mounts",
     createFdm: "fdm-tools",
     sketchFillet: "sketch-fillet",
     sketchChamfer: "sketch-chamfer",

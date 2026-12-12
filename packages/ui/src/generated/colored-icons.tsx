@@ -3,20 +3,10 @@ import { coloredIcon } from "../components/colored-icon"
 
 export const BoxIcon = /* @__PURE__ */ coloredIcon(
   "box",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M8 17 29 6Q32 4.5 35 6L56 17 32 30Z"
-      fill="var(--icon-geometry-fill, #4c8ee5)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M6 20.5 30 33.5V59L9 48Q6 46.5 6 43Z"
+      d="M10 15 26 6Q32 3 38 6L54 15Q57 16.5 54 18L36 27Q32 29 28 27L10 18Q7 16.5 10 15Z M6 25Q6 21 9 22.5L26.5 31.5Q29.5 33 29.5 37V55Q29.5 60 25 57.75L13 51.5Q6 48 6 40Z M58 25Q58 21 55 22.5L37.5 31.5Q34.5 33 34.5 37V55Q34.5 60 39 57.75L51 51.5Q58 48 58 40Z"
       fill="var(--icon-geometry-ink, #2155c1)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M34 33.5 58 20.5V43Q58 46.5 55 48L34 59Z"
-      fill="var(--icon-geometry-recess, #14367f)"
       fillRule="evenodd"
     />
   </g>,
@@ -24,61 +14,50 @@ export const BoxIcon = /* @__PURE__ */ coloredIcon(
 
 export const ExtrudeIcon = /* @__PURE__ */ coloredIcon(
   "extrude",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M6 39H45V58H10Q6 58 6 54Z"
+      d="M5 36Q5 28 13 28H20V34A12 12 0 0 0 44 34V28H51Q59 28 59 36V47Q59 58 48 58H16Q5 58 5 47Z"
       fill="var(--icon-geometry-ink, #2155c1)"
       fillRule="evenodd"
     />
     <path
-      d="M49 38 59 29V46Q59 48 57 50L49 57Z"
-      fill="var(--icon-geometry-recess, #14367f)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M6 35 17 25H23V35Z M41 25H57L46 35H41Z"
-      fill="var(--icon-geometry-fill, #4c8ee5)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M32 2 48 18H37V34H27V18H16Z"
-      fill="var(--icon-action-fill, #c95100)"
-      fillRule="evenodd"
+      d="M32 34V9M20 21 32 9 44 21"
+      fill="none"
+      stroke="var(--icon-action-fill, #c95100)"
+      strokeLinecap="round"
+      strokeWidth="10.5"
     />
   </g>,
 )
 
 export const FilletIcon = /* @__PURE__ */ coloredIcon(
   "fillet",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M6 53V20H13A31 31 0 0 1 44 51V57H10Q6 57 6 53Z"
+      d="M6 48V27Q6 24 9 24H14A26 26 0 0 1 40 50V55Q40 58 37 58H16Q6 58 6 48Z"
       fill="var(--icon-geometry-ink, #2155c1)"
       fillRule="evenodd"
     />
     <path
-      d="M6 16 17 5H23A36 36 0 0 1 59 41V46L48 57V51A35 35 0 0 0 13 16Z"
-      fill="var(--icon-action-fill, #c95100)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M6 16 17 5H23A36 36 0 0 1 48.46 15.54L37.75 26.25A35 35 0 0 0 13 16Z"
-      fill="var(--icon-action-light, #f18a25)"
-      fillRule="evenodd"
+      d="M12 12H16A36 36 0 0 1 52 48V52"
+      fill="none"
+      stroke="var(--icon-action-fill, #c95100)"
+      strokeLinecap="round"
+      strokeWidth="12"
     />
   </g>,
 )
 
 export const ChamferIcon = /* @__PURE__ */ coloredIcon(
   "chamfer",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M6 53V20H12L44 52V57H10Q6 57 6 53Z"
+      d="M6 48V27Q6 24 9 24H12Q14 24 16 26L38 48Q40 50 40 52V55Q40 58 37 58H16Q6 58 6 48Z"
       fill="var(--icon-geometry-ink, #2155c1)"
       fillRule="evenodd"
     />
     <path
-      d="M6 16 17 5H23L59 41V46L48 57V50L14 16Z"
+      d="M6 10Q6 6 10 6H18Q21 6 24 9L55 40Q58 43 58 46V54Q58 58 54 58H50Q46 58 46 54V48L16 18H10Q6 18 6 14Z"
       fill="var(--icon-action-fill, #c95100)"
       fillRule="evenodd"
     />
@@ -87,14 +66,14 @@ export const ChamferIcon = /* @__PURE__ */ coloredIcon(
 
 export const CircleIcon = /* @__PURE__ */ coloredIcon(
   "circle",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M6 32a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM13 32a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z"
+      d="M5 32a27 27 0 1 0 54 0a27 27 0 1 0 -54 0ZM14.5 32a17.5 17.5 0 1 0 35 0a17.5 17.5 0 1 0 -35 0Z"
       fill="var(--icon-geometry-ink, #2155c1)"
       fillRule="evenodd"
     />
-    <circle cx="32" cy="32" r="5" fill="var(--icon-geometry-ink, #2155c1)" />
-    <circle cx="49" cy="14" r="8" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="32" cy="32" rx="5.5" ry="5.5" fill="var(--icon-geometry-ink, #2155c1)" />
+    <ellipse cx="48" cy="16" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
@@ -177,16 +156,11 @@ export const SettingsIcon = /* @__PURE__ */ coloredIcon(
 
 export const CylinderIcon = /* @__PURE__ */ coloredIcon(
   "cylinder",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx="32" cy="16" rx="24" ry="10" fill="var(--icon-geometry-fill, #4c8ee5)" />
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <ellipse cx="32" cy="15.5" rx="24.5" ry="10.5" fill="var(--icon-geometry-ink, #2155c1)" />
     <path
-      d="M8 24C18 32 46 32 56 24V47A24 10.5 0 0 1 8 47Z"
+      d="M7.5 28Q7.5 25 10.5 27C20 33 44 33 53.5 27Q56.5 25 56.5 28V44C56.5 64 7.5 64 7.5 44Z"
       fill="var(--icon-geometry-ink, #2155c1)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M42 29Q51 28 56 24V47A24 10.5 0 0 1 42 56.55Z"
-      fill="var(--icon-geometry-recess, #14367f)"
       fillRule="evenodd"
     />
   </g>,
@@ -261,182 +235,81 @@ export const TorusIcon = /* @__PURE__ */ coloredIcon(
 
 export const RevolveIcon = /* @__PURE__ */ coloredIcon(
   "revolve",
-  <g transform="scale(4)">
-    <g data-layer="material">
-      <path
-        d="M24.928932 32.892710A10 4.090909 0 1 1 39.071068 32.892710L39.071068 48.892710A10 4.090909 0 1 0 24.928932 48.892710Z M16.443651 36.363961A22 9.000000 0 0 1 10.000000 30.000000L10.000000 46.000000A22 9.000000 0 0 0 16.443651 52.363961Z M54.000000 30.000000A22 9.000000 0 0 1 47.556349 36.363961L47.556349 52.363961A22 9.000000 0 0 0 54.000000 46.000000Z M16.443651 36.363961L24.928932 32.892710 24.928932 48.892710 16.443651 52.363961Z M39.071068 32.892710L47.556349 36.363961 47.556349 52.363961 39.071068 48.892710Z M16.443651 36.363961A22 9.000000 0 1 1 47.556349 36.363961L39.071068 32.892710A10 4.090909 0 1 0 24.928932 32.892710Z"
-        fill="var(--icon-geometry-ink, #2155c1)"
-        fillRule="nonzero"
-      />
-      <path
-        d="M24.928932 32.892710A10 4.090909 0 1 1 39.071068 32.892710L39.071068 48.892710A10 4.090909 0 1 0 24.928932 48.892710Z"
-        fill="var(--icon-geometry-recess, #14367f)"
-        stroke="none"
-        strokeWidth="0"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16.443651 36.363961A22 9.000000 0 0 1 10.000000 30.000000L10.000000 46.000000A22 9.000000 0 0 0 16.443651 52.363961Z"
-        fill="var(--icon-geometry-ink, #2155c1)"
-        stroke="none"
-        strokeWidth="0"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M54.000000 30.000000A22 9.000000 0 0 1 47.556349 36.363961L47.556349 52.363961A22 9.000000 0 0 0 54.000000 46.000000Z"
-        fill="var(--icon-geometry-recess, #14367f)"
-        stroke="none"
-        strokeWidth="0"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16.443651 36.363961L24.928932 32.892710 24.928932 48.892710 16.443651 52.363961Z"
-        fill="var(--icon-geometry-ink, #2155c1)"
-        stroke="none"
-        strokeWidth="0"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16.443651 36.363961A22 9.000000 0 1 1 47.556349 36.363961L39.071068 32.892710A10 4.090909 0 1 0 24.928932 32.892710Z"
-        fill="var(--icon-geometry-fill, #4c8ee5)"
-        stroke="none"
-        strokeWidth="0"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </g>
-    <g data-layer="guide">
-      <path
-        d="M32 13V55"
-        fill="none"
-        stroke="var(--icon-geometry-ink, #2155c1)"
-        strokeWidth="3.33"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="4.5 4.5"
-        strokeOpacity=".86"
-      />
-    </g>
-    <g data-layer="action">
-      <path
-        d="M39.071068 32.892710L47.556349 36.363961 47.556349 52.363961 39.071068 48.892710Z"
-        fill="var(--icon-action-fill, #c95100)"
-        stroke="none"
-        strokeWidth="0"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M7 18C16 5 47 5 57 18m-1-8 1 8-8-1"
-        fill="none"
-        stroke="var(--icon-action-fill, #c95100)"
-        strokeWidth="4.86"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M7 33Q32 48 57 33V45C57 64 7 64 7 45Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <path
+      d="M49 15C34 4 9 10 9 21C9 27 17 30 29 30"
+      fill="none"
+      stroke="var(--icon-action-fill, #c95100)"
+      strokeLinecap="round"
+      strokeWidth="8.5"
+    />
+    <path
+      d="M55 5Q58 4 58 8L58 21Q58 25 54 25L40 23Q36 22 39 19Z"
+      fill="var(--icon-action-fill, #c95100)"
+      fillRule="evenodd"
+    />
   </g>,
 )
 
 export const LoftIcon = /* @__PURE__ */ coloredIcon(
   "loft",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(-2.666667 -2.666667) scale(1.083333)">
-        <path
-          d="M20 13C20 28 8 32 8 49q24 14 48 0C56 32 44 28 44 13Z"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="0.32308"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <ellipse
-          cx="32"
-          cy="13"
-          rx="12"
-          ry="5"
-          fill="var(--icon-geometry-fill, #4c8ee5)"
-          stroke="var(--icon-geometry-fill, #4c8ee5)"
-          strokeWidth="0.32308"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M17 24Q32 29 47 24Q48 31 54 40C72 64 -8 64 10 40Q16 31 17 24Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <ellipse cx="32" cy="13.5" rx="17" ry="7.5" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const SweepIcon = /* @__PURE__ */ coloredIcon(
   "sweep",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(1.84 -4.92) scale(1.04)">
-        <path
-          d="M11 39h10c10 0 4-25 20-25h13v18H43c-8 0-2 25-22 25H11Z"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="0.33654"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <ellipse
-          cx="11"
-          cy="48"
-          rx="7"
-          ry="9"
-          fill="var(--icon-geometry-fill, #4c8ee5)"
-          stroke="var(--icon-geometry-fill, #4c8ee5)"
-          strokeWidth="0.33654"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M25 48C39 47 24 24 49 23"
-          fill="none"
-          stroke="var(--icon-action-fill, #c95100)"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray="4 5"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M21 37Q24 37 24 29Q24 6 47 6H51A10 10 0 0 1 51 26H48Q44 26 44 34Q44 57 21 57Q23 47 21 37Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <ellipse cx="11" cy="47" rx="7" ry="12" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const CoilIcon = /* @__PURE__ */ coloredIcon(
   "coil",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M15 17C15 8 49 4 49 14S15 24 15 34 49 38 49 29 15 37 15 47 49 52 49 44"
+      d="M12 18C12 23 52 21 52 27S12 31 12 37 52 41 52 47 15 51 12 56"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="5.5"
+      strokeLinecap="round"
+      strokeWidth="7.4"
+    />
+    <path
+      d="M12 18C12 12 48 14 52 7"
+      fill="none"
+      stroke="var(--icon-action-fill, #c95100)"
+      strokeLinecap="round"
+      strokeWidth="9"
     />
   </g>,
 )
 
 export const HoleIcon = /* @__PURE__ */ coloredIcon(
   "hole",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M7 17 17 8H56L46 17Z" fill="var(--icon-geometry-fill, #4c8ee5)" fillRule="evenodd" />
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M49 20 58 11V44L49 54Z"
-      fill="var(--icon-geometry-recess, #14367f)"
-      fillRule="evenodd"
-    />
-    <path
-      d="M6 21H45V57H10Q6 57 6 53Z M11.0 39a14.5 14.5 0 1 0 29.0 0a14.5 14.5 0 1 0 -29.0 0Z"
+      d="M21 6H43Q58 6 58 21V43Q58 58 43 58H21Q6 58 6 43V21Q6 6 21 6Z M13.25 32a18.75 18.75 0 1 0 37.5 0a18.75 18.75 0 1 0 -37.5 0Z"
       fill="var(--icon-geometry-ink, #2155c1)"
       fillRule="evenodd"
     />
     <path
-      d="M13.5 39a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM18.5 39a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"
+      d="M18.5 32a13.5 13.5 0 1 0 27 0a13.5 13.5 0 1 0 -27 0ZM25.5 32a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z"
       fill="var(--icon-action-fill, #c95100)"
       fillRule="evenodd"
     />
@@ -693,6 +566,27 @@ export const UnionIcon = /* @__PURE__ */ coloredIcon(
       stroke="var(--icon-action-fill, #c95100)"
       strokeWidth="7"
     />
+  </g>,
+)
+
+export const ConnectMountsIcon = /* @__PURE__ */ coloredIcon(
+  "connect-mounts",
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <g transform="rotate(-38 32 32)">
+      <path
+        d="M12 17H23Q22 32 23 47H12A15 15 0 0 1 12 17Z M5.5 32a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z M52 17H41Q42 32 41 47H52A15 15 0 0 0 52 17Z M45.5 32a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z"
+        fill="var(--icon-geometry-ink, #2155c1)"
+        fillRule="evenodd"
+      />
+      <rect
+        x="26.5"
+        y="17"
+        width="11"
+        height="30"
+        rx="5.5"
+        fill="var(--icon-action-fill, #c95100)"
+      />
+    </g>
   </g>,
 )
 
@@ -1193,128 +1087,54 @@ export const QuickLightweightingIcon = /* @__PURE__ */ coloredIcon(
 
 export const GenerativeDesignIcon = /* @__PURE__ */ coloredIcon(
   "generative-design",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(0.275229 2.899083) scale(0.954128)">
-        <path
-          d="M27 12q5-5 10 0v12q0 7 7 13l10 8-7 10-15-13-15 13-7-10 10-8q7-6 7-13Z"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="0.36683"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="32"
-          cy="12"
-          r="8"
-          fill="var(--icon-geometry-recess, #14367f)"
-          stroke="var(--icon-geometry-recess, #14367f)"
-          strokeWidth="0.36683"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="14"
-          cy="49"
-          r="8"
-          fill="var(--icon-geometry-recess, #14367f)"
-          stroke="var(--icon-geometry-recess, #14367f)"
-          strokeWidth="0.36683"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="50"
-          cy="49"
-          r="8"
-          fill="var(--icon-geometry-recess, #14367f)"
-          stroke="var(--icon-geometry-recess, #14367f)"
-          strokeWidth="0.36683"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="32"
-          cy="12"
-          r="3.1"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="14"
-          cy="49"
-          r="3.1"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="50"
-          cy="49"
-          r="3.1"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <path
-          d="m52 6 2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5Z"
-          fill="var(--icon-action-fill, #c95100)"
-          stroke="none"
-          strokeWidth="0"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M32 22V34L22 42M32 34 42 42"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeLinecap="butt"
+      strokeWidth="12"
+    />
+    <path
+      d="M3 47a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM9.5 47a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <path
+      d="M37 47a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM43.5 47a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <path
+      d="M20 15a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM26.5 15a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z"
+      fill="var(--icon-action-fill, #c95100)"
+      fillRule="evenodd"
+    />
   </g>,
 )
 
 export const DatumPlaneIcon = /* @__PURE__ */ coloredIcon(
   "datum-plane",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(-1.28 -0.24) scale(1.04)">
-        <path
-          d="M7 47 22 20h35L42 47Z"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="0.33654"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M32 56V6"
-          fill="none"
-          stroke="var(--icon-action-fill, #c95100)"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="m26 12 6-6 6 6"
-          fill="none"
-          stroke="var(--icon-action-fill, #c95100)"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M13 34h34"
-          fill="none"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="2.48"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray="3 4"
-          strokeOpacity=".68"
-        />
-      </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M5 20 11 12Q14 8 19 8H33Q41 8 37 15L31 23Q28 27 23 27H9Q1 27 5 20Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <g transform="translate(0 28)">
+      <path
+        d="M5 20 11 12Q14 8 19 8H33Q41 8 37 15L31 23Q28 27 23 27H9Q1 27 5 20Z"
+        fill="var(--icon-geometry-ink, #2155c1)"
+        fillRule="evenodd"
+      />
     </g>
+    <path
+      d="M50 49V15M41 24 50 15 59 24"
+      fill="none"
+      stroke="var(--icon-action-fill, #c95100)"
+      strokeLinecap="round"
+      strokeWidth="8"
+    />
   </g>,
 )
 
@@ -1368,105 +1188,23 @@ export const TransformIcon = /* @__PURE__ */ coloredIcon(
   </g>,
 )
 
-export const SketchIcon = /* @__PURE__ */ coloredIcon("sketch", (instanceId) => (
-  <>
-    <g transform="scale(4)">
-      <defs>
-        <mask
-          id={`${instanceId}-plane-pencil-mask`}
-          maskUnits="userSpaceOnUse"
-          x="0"
-          y="0"
-          width="64"
-          height="64"
-          style={{ maskType: "luminance" }}
-        >
-          <rect width="64" height="64" fill="white" />
-          <g transform="translate(37 26) rotate(34)">
-            <path
-              d="M-5.5-21Q-5.5-23-3.5-23H3.5Q5.5-23 5.5-21V10L0 27-5.5 10Z"
-              fill="black"
-              stroke="black"
-              strokeWidth="3.84"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M-5.5 10H5.5L0 27Z"
-              fill="black"
-              stroke="black"
-              strokeWidth="5.12"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </g>
-        </mask>
-      </defs>
-      <g data-layer="material">
-        <g mask={`url(#${instanceId}-plane-pencil-mask)`}>
-          <path
-            d="M8 32 33 18 55 32 30 45Z"
-            fill="var(--icon-geometry-fill, #4c8ee5)"
-            stroke="none"
-            strokeWidth="0"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </g>
-      </g>
-      <g data-layer="guide">
-        <g mask={`url(#${instanceId}-plane-pencil-mask)`}>
-          <path
-            d="M8 32 33 18 55 32 30 45Z"
-            fill="none"
-            stroke="var(--icon-geometry-ink, #2155c1)"
-            strokeWidth="2.82"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray="5.5 4.5"
-            strokeOpacity=".68"
-          />
-        </g>
-      </g>
-      <g data-layer="action">
-        <g transform="translate(37 26) rotate(34)" opacity="1">
-          <path
-            d="M-5.5-21Q-5.5-23-3.5-23H3.5Q5.5-23 5.5-21V10L0 27-5.5 10Z"
-            fill="var(--icon-action-fill, #c95100)"
-            stroke="none"
-            strokeWidth="0"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M-5.5 10H5.5L0 27Z"
-            fill="var(--icon-action-highlight, #fae5c9)"
-            stroke="none"
-            strokeWidth="0"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M-5.5-21Q-5.5-23-3.5-23H3.5Q5.5-23 5.5-21V10H-5.5Z"
-            fill="var(--icon-action-fill, #c95100)"
-            stroke="none"
-            strokeWidth="0"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M-1.941 21H1.941L0 27Z"
-            fill="var(--icon-text, #52657d)"
-            stroke="none"
-            strokeWidth="0"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </g>
-      </g>
-    </g>
-  </>
-))
+export const SketchIcon = /* @__PURE__ */ coloredIcon(
+  "sketch",
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M24 13H20Q10 13 10 23V44Q10 54 20 54H41Q51 54 51 44V40"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeLinecap="round"
+      strokeWidth="10"
+    />
+    <path
+      d="M20 41 22.5 31.5Q23 29.5 25 27.5L46.5 6A8.1 8.1 0 0 1 58 17.5L36.5 39Q34.5 41 32.5 41.5L23 44Q19 45 20 41Z"
+      fill="var(--icon-action-fill, #c95100)"
+      fillRule="evenodd"
+    />
+  </g>,
+)
 
 export const PointIcon = /* @__PURE__ */ coloredIcon(
   "point",
@@ -1509,10 +1247,16 @@ export const PointIcon = /* @__PURE__ */ coloredIcon(
 
 export const LineIcon = /* @__PURE__ */ coloredIcon(
   "line",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M10 53 54 11" fill="none" stroke="var(--icon-geometry-ink, #2155c1)" strokeWidth="7" />
-    <ellipse cx="10" cy="53" rx="8" ry="8" fill="var(--icon-action-fill, #c95100)" />
-    <ellipse cx="54" cy="11" rx="8" ry="8" fill="var(--icon-action-fill, #c95100)" />
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M11 52 53 12"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeLinecap="round"
+      strokeWidth="9.5"
+    />
+    <ellipse cx="11" cy="52" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="53" cy="12" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
@@ -1555,33 +1299,35 @@ export const MidpointLineIcon = /* @__PURE__ */ coloredIcon(
 
 export const RectangleIcon = /* @__PURE__ */ coloredIcon(
   "rectangle",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M9 51V13H55V51Z"
+      d="M10 23Q10 14 19 14H45Q54 14 54 23V41Q54 50 45 50H19Q10 50 10 41Z"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="7"
+      strokeLinecap="round"
+      strokeWidth="9.5"
     />
-    <path d="M2 44H16V58H2ZM48 6H62V20H48Z" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="10" cy="50" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="54" cy="14" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const CenterRectangleIcon = /* @__PURE__ */ coloredIcon(
   "center-rectangle",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M10 15H54V49H10Z"
+      d="M10 23Q10 14 19 14H45Q54 14 54 23V41Q54 50 45 50H19Q10 50 10 41Z"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="6"
+      strokeWidth="9"
     />
     <path
-      d="M24 32H40M32 24V40"
+      d="M25 32H39M32 25V39"
       fill="none"
       stroke="var(--icon-action-fill, #c95100)"
-      strokeWidth="5.5"
+      strokeWidth="6.5"
     />
-    <circle cx="54" cy="49" r="6" fill="var(--icon-action-fill, #c95100)" />
+    <circle cx="54" cy="50" r="8" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
@@ -1655,61 +1401,32 @@ export const ThreePointCircleIcon = /* @__PURE__ */ coloredIcon(
 
 export const ArcIcon = /* @__PURE__ */ coloredIcon(
   "arc",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M7 39A26 26 0 0 1 57 30"
+      d="M9 43A23 23 0 0 1 55 43"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="7"
+      strokeLinecap="round"
+      strokeWidth="9.5"
     />
-    <circle cx="7" cy="39" r="7" fill="var(--icon-action-fill, #c95100)" />
-    <circle cx="57" cy="30" r="7" fill="var(--icon-action-fill, #c95100)" />
-    <circle cx="33" cy="38" r="5" fill="var(--icon-geometry-ink, #2155c1)" />
+    <ellipse cx="32" cy="43" rx="5.5" ry="5.5" fill="var(--icon-geometry-ink, #2155c1)" />
+    <ellipse cx="9" cy="43" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="55" cy="43" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const ThreePointArcIcon = /* @__PURE__ */ coloredIcon(
   "three-point-arc",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(0.721805 0.233083) scale(0.977444)">
-        <path
-          d="M9 48Q11 1 55 21"
-          fill="none"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="4.29"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="9"
-          cy="48"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="24"
-          cy="17"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="55"
-          cy="21"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M10 49Q11 2 54 21"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeWidth="9"
+    />
+    <circle cx="10" cy="49" r="8" fill="var(--icon-action-fill, #c95100)" />
+    <circle cx="26" cy="17" r="8" fill="var(--icon-action-fill, #c95100)" />
+    <circle cx="54" cy="21" r="8" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
@@ -1813,145 +1530,50 @@ export const EllipticalArcIcon = /* @__PURE__ */ coloredIcon(
 
 export const SplineIcon = /* @__PURE__ */ coloredIcon(
   "spline",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(1.855072 1.855072) scale(0.942029)">
-        <path
-          d="M8 48 20 10M44 54 56 16"
-          fill="none"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="3.26"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M8 48C20 10 44 54 56 16"
-          fill="none"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="4.45"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="8"
-          cy="48"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="56"
-          cy="16"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="20"
-          cy="10"
-          r="3"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="44"
-          cy="54"
-          r="3"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M10 49C10 13 54 51 54 15"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeLinecap="round"
+      strokeWidth="9.5"
+    />
+    <ellipse cx="10" cy="49" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="54" cy="15" rx="9" ry="9" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const InterpolatedSplineIcon = /* @__PURE__ */ coloredIcon(
   "interpolated-spline",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(1.855072 1.855072) scale(0.942029)">
-        <path
-          d="M8 46C7.95 35.25 13.25 18 24 18C34.75 18 29.25 46 40 46C50.75 46 56.05 28.75 56 18"
-          fill="none"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="4.45"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle
-          cx="8"
-          cy="46"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="24"
-          cy="18"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="40"
-          cy="46"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-        <circle
-          cx="56"
-          cy="18"
-          r="3.6"
-          fill="var(--icon-action-fill, #c95100)"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          stroke="none"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M9 47C9 31 16 16 24 16C34 16 30 48 40 48C48 48 55 33 55 17"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeWidth="8.5"
+    />
+    <circle cx="9" cy="47" r="7" fill="var(--icon-action-fill, #c95100)" />
+    <circle cx="24" cy="16" r="7" fill="var(--icon-action-fill, #c95100)" />
+    <circle cx="40" cy="48" r="7" fill="var(--icon-action-fill, #c95100)" />
+    <circle cx="55" cy="17" r="7" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const InscribedPolygonIcon = /* @__PURE__ */ coloredIcon(
   "inscribed-polygon",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(-2.666667 -2.666667) scale(1.083333)">
-        <circle
-          cx="32"
-          cy="32"
-          r="24"
-          fill="none"
-          stroke="var(--icon-action-fill, #c95100)"
-          strokeWidth="4.57"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M32 8 56 32 32 56 8 32Z"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="0.32308"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M4 32a28 28 0 1 0 56 0a28 28 0 1 0 -56 0ZM11 32a21 21 0 1 0 42 0a21 21 0 1 0 -42 0Z"
+      fill="var(--icon-action-fill, #c95100)"
+      fillRule="evenodd"
+    />
+    <path
+      fill="var(--icon-geometry-ink, #2155c1)"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeWidth="4"
+      fillRule="evenodd"
+      d="M32 16 48 32 32 48 16 32Z"
+    />
   </g>,
 )
 
@@ -1989,32 +1611,33 @@ export const CircumscribedPolygonIcon = /* @__PURE__ */ coloredIcon(
 
 export const SlotIcon = /* @__PURE__ */ coloredIcon(
   "slot",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M20 17H44A15 15 0 0 1 44 47H20A15 15 0 0 1 20 17Z"
+      d="M21 16H43A16 16 0 0 1 43 48H21A16 16 0 0 1 21 16Z"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="6"
+      strokeLinecap="round"
+      strokeWidth="8.5"
     />
-    <circle cx="20" cy="32" r="5" fill="var(--icon-action-fill, #c95100)" />
-    <circle cx="44" cy="32" r="5" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="21" cy="32" rx="6.25" ry="6.25" fill="var(--icon-action-fill, #c95100)" />
+    <ellipse cx="43" cy="32" rx="6.25" ry="6.25" fill="var(--icon-action-fill, #c95100)" />
   </g>,
 )
 
 export const CenteredSlotIcon = /* @__PURE__ */ coloredIcon(
   "centered-slot",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M20 17H44A15 15 0 0 1 44 47H20A15 15 0 0 1 20 17Z"
+      d="M21 15H43A17 17 0 0 1 43 49H21A17 17 0 0 1 21 15Z"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="6"
+      strokeWidth="8.5"
     />
     <path
-      d="M24 32H40M32 24V40"
+      d="M25 32H39M32 25V39"
       fill="none"
       stroke="var(--icon-action-fill, #c95100)"
-      strokeWidth="5.5"
+      strokeWidth="6.5"
     />
   </g>,
 )
@@ -3064,14 +2687,32 @@ export const LinkIcon = /* @__PURE__ */ coloredIcon(
 
 export const MeasureIcon = /* @__PURE__ */ coloredIcon(
   "measure",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
-    <g transform="rotate(-32 32 32)">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <g transform="rotate(-38 32 32)">
       <path
-        d="M5 19H13V31H18V19H25V27H30V19H37V31H42V19H49V27H54V19H59V45H5Z"
-        fill="var(--icon-action-fill, #c95100)"
+        d="M3 26Q3 17 12 17H13V28A3.5 3.5 0 0 0 20 28V17H28.5V24A3.5 3.5 0 0 0 35.5 24V17H44V28A3.5 3.5 0 0 0 51 28V17H52Q61 17 61 26V38Q61 47 52 47H12Q3 47 3 38Z"
+        fill="var(--icon-geometry-ink, #2155c1)"
         fillRule="evenodd"
       />
     </g>
+  </g>,
+)
+
+export const InspectIcon = /* @__PURE__ */ coloredIcon(
+  "inspect",
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M4.5 26a21.5 21.5 0 1 0 43 0a21.5 21.5 0 1 0 -43 0ZM13.5 26a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
+    <path
+      d="M41 41 55 55"
+      fill="none"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeLinecap="round"
+      strokeWidth="12"
+    />
   </g>,
 )
 
@@ -3284,64 +2925,16 @@ export const PrintIcon = /* @__PURE__ */ coloredIcon(
 
 export const ModelIcon = /* @__PURE__ */ coloredIcon(
   "model",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <g transform="translate(4.119611 3.757997) scale(0.904033)">
-        <path
-          d="M4 29.5 21.0 21 38 29.5 21.0 38.0Z"
-          fill="var(--icon-geometry-fill, #4c8ee5)"
-          stroke="var(--icon-geometry-fill, #4c8ee5)"
-          strokeWidth="0.38715"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M4 29.5 21.0 38.0v22L4 51.5Z"
-          fill="var(--icon-geometry-ink, #2155c1)"
-          stroke="var(--icon-geometry-ink, #2155c1)"
-          strokeWidth="0.38715"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M21.0 38.0 38 29.5v22L21.0 60.0Z"
-          fill="var(--icon-geometry-recess, #14367f)"
-          stroke="var(--icon-geometry-recess, #14367f)"
-          strokeWidth="0.38715"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <g transform="translate(28 -2) scale(.56)">
-          <path
-            d="M11 17v30c0 6 42 6 42 0V17"
-            fill="var(--icon-geometry-ink, #2155c1)"
-            stroke="var(--icon-geometry-ink, #2155c1)"
-            strokeWidth="0.69135"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <ellipse
-            cx="32"
-            cy="17"
-            rx="21"
-            ry="9"
-            fill="var(--icon-geometry-ink, #2155c1)"
-            stroke="var(--icon-geometry-ink, #2155c1)"
-            strokeWidth="0.69135"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M12 17c0 11 40 11 40 0"
-            fill="none"
-            stroke="var(--icon-geometry-ink, #2155c1)"
-            strokeWidth="6.07"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </g>
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <rect x="6" y="35" width="23" height="23" rx="6" fill="var(--icon-geometry-ink, #2155c1)" />
+    <ellipse cx="47" cy="46.5" rx="12" ry="12" fill="var(--icon-geometry-ink, #2155c1)" />
+    <path
+      fill="var(--icon-geometry-ink, #2155c1)"
+      stroke="var(--icon-geometry-ink, #2155c1)"
+      strokeWidth="6"
+      fillRule="evenodd"
+      d="M32 8 44 26H20Z"
+    />
   </g>,
 )
 
@@ -5519,43 +5112,12 @@ export const FavoriteIcon = /* @__PURE__ */ coloredIcon(
 
 export const ModifyIcon = /* @__PURE__ */ coloredIcon(
   "modify",
-  <g data-layer="material">
-    <g transform="scale(4)">
-      <path
-        d="M7 23 25 13 43 23V44L25 54 7 44Z"
-        fill="var(--icon-geometry-ink, #2155c1)"
-        stroke="none"
-        strokeWidth="0"
-      />
-      <path
-        d="M7 23 25 13 43 23 25 33Z"
-        fill="var(--icon-geometry-fill, #4c8ee5)"
-        stroke="none"
-        strokeWidth="0"
-      />
-      <path
-        d="M25 33 43 23V44L25 54Z"
-        fill="var(--icon-geometry-recess, #14367f)"
-        stroke="none"
-        strokeWidth="0"
-      />
-      <g transform="translate(38 30) rotate(40)">
-        <g transform="translate(2.4 2)">
-          <path
-            d="M-7.5-25H-4.5V-17H4.5V-25H7.5L9.5-20.5Q11.5-13 3.5-9V23.5A3.5 3.5 0 0 1-3.5 23.5V-9Q-11.5-13-9.5-20.5Z"
-            fill="var(--icon-action-fill, #c95100)"
-            stroke="none"
-            strokeWidth="0"
-          />
-        </g>
-        <path
-          d="M-7.5-25H-4.5V-17H4.5V-25H7.5L9.5-20.5Q11.5-13 3.5-9V23.5A3.5 3.5 0 0 1-3.5 23.5V-9Q-11.5-13-9.5-20.5Z"
-          fill="var(--icon-action-fill, #c95100)"
-          stroke="none"
-          strokeWidth="0"
-        />
-      </g>
-    </g>
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
+    <path
+      d="M44 5Q48 5 45 9L38 16Q36 18 37 20L39 25 44 27Q46 28 48 26L55 19Q59 16 59 20A18 18 0 0 1 37 40L20 57A9 9 0 0 1 7 44L24 27A18 18 0 0 1 44 5Z M10.2 50a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z"
+      fill="var(--icon-geometry-ink, #2155c1)"
+      fillRule="evenodd"
+    />
   </g>,
 )
 
@@ -5979,32 +5541,39 @@ export const SplitGenericIcon = /* @__PURE__ */ coloredIcon(
 
 export const SketchFilletIcon = /* @__PURE__ */ coloredIcon(
   "sketch-fillet",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M9 55V35M33 11H55"
+      d="M10 54V36M35 11H54"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="7"
+      strokeLinecap="round"
+      strokeWidth="9.5"
     />
     <path
-      d="M9 35A24 24 0 0 1 33 11"
+      d="M10 36A25 25 0 0 1 35 11"
       fill="none"
       stroke="var(--icon-action-fill, #c95100)"
-      strokeWidth="7"
+      strokeLinecap="round"
+      strokeWidth="9.5"
     />
   </g>,
 )
 
 export const SketchChamferIcon = /* @__PURE__ */ coloredIcon(
   "sketch-chamfer",
-  <g transform="scale(4)" strokeLinecap="round" strokeLinejoin="round">
+  <g transform="scale(4)" strokeLinejoin="round" strokeLinecap="round">
     <path
-      d="M9 55V35M33 11H55"
+      d="M10 54V36L35 11H54"
       fill="none"
       stroke="var(--icon-geometry-ink, #2155c1)"
-      strokeWidth="7"
+      strokeLinecap="round"
+      strokeWidth="9.5"
     />
-    <path d="M9 35 33 11" fill="none" stroke="var(--icon-action-fill, #c95100)" strokeWidth="7" />
+    <path
+      d="M5.25 36Q5.25 34 6.65 32.65L31.65 7.65Q33 6.25 35 6.25V15.75L14.75 36Z"
+      fill="var(--icon-action-fill, #c95100)"
+      fillRule="evenodd"
+    />
   </g>,
 )
 

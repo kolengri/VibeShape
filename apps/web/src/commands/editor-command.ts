@@ -167,6 +167,7 @@ export type EditorCommandIcon =
   | "thread"
   | "compound"
   | "union"
+  | "connect-mounts"
   | "surface-texture"
   | "keyboard"
   | "aligned-rectangle"
