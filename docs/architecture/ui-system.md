@@ -115,7 +115,7 @@ VibeShape is a dense tool, not a marketing dashboard:
 - dark-first with a complete light theme;
 - `new-york` as the initial shadcn density/style with Radix base;
 - neutral or zinc surfaces with one restrained primary accent;
-- compact dimensions: 32–36 px command rows, 28–32 px panel controls, 12–14 px body text; a horizontally scrolling sketch toolbar reserves a separate native scrollbar lane below its controls;
+- compact dimensions: 32–36 px command rows, 28–32 px panel controls, 12–14 px body text; the sketch toolbar shares the History track’s overflow fades and wheel scrolling within the command row;
 - smaller radius than consumer cards, while following one radius scale;
 - panels separated by borders and resizable separators, not nested cards;
 - no gradients or glassmorphism on editor surfaces; status gradients remain confined to their glyphs;

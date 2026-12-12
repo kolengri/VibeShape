@@ -1,6 +1,7 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { geometryExportFormatSchema } from "@vibeshape/protocol"
 import { Button } from "@vibeshape/ui/components/button"
+import { CheckboxField } from "@vibeshape/ui/components/checkbox-field"
 import {
   Dialog,
   DialogBody,
@@ -12,11 +13,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@vibeshape/ui/components/dialog"
-import { fieldVariants } from "@vibeshape/ui/components/field"
 import { Settings as SettingsIcon } from "@vibeshape/ui/components/icons"
 import { SelectField, SelectOption } from "@vibeshape/ui/components/select-field"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@vibeshape/ui/components/tabs"
-import { cn } from "@vibeshape/ui/lib/cn"
 import { useState } from "react"
 import { type DialogOpenProps, useDialogOpen } from "../components/use-dialog-open"
 import { DesktopMcpSettings } from "../desktop/desktop-mcp-settings"
@@ -121,9 +120,14 @@ export function SettingsDialog({
           }}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <TabsList aria-label={t("title")} className="mx-4 mt-4 shrink-0">
+          <TabsList aria-label={t("title")} className="mx-4 mt-3 shrink-0">
             {categories.map(({ value, label }) => (
-              <TabsTrigger key={value} value={value} disabled={pending}>
+              <TabsTrigger
+                className="px-2 py-1.5 text-xs"
+                key={value}
+                value={value}
+                disabled={pending}
+              >
                 {label}
               </TabsTrigger>
             ))}
@@ -156,19 +160,14 @@ export function SettingsDialog({
               className="grid gap-3"
             >
               <h3 className="font-medium">{t("workspace")}</h3>
-              <label
-                className={cn(fieldVariants({ orientation: "horizontal" }), "min-h-8 text-sm")}
-              >
-                <span>{t("autoHideConsumedSketches")}</span>
-                <input
-                  type="checkbox"
-                  className="accent-primary"
-                  checked={preferences.autoHideConsumedSketches}
-                  onChange={(event) =>
-                    preferences.actions.setAutoHideConsumedSketches(event.currentTarget.checked)
-                  }
-                />
-              </label>
+              <CheckboxField
+                presentation="switch"
+                label={t("autoHideConsumedSketches")}
+                checked={preferences.autoHideConsumedSketches}
+                onChange={(event) =>
+                  preferences.actions.setAutoHideConsumedSketches(event.currentTarget.checked)
+                }
+              />
               <p className="text-xs text-muted-foreground">{t("autoHideDescription")}</p>
               <WorkspaceLayoutSettings />
             </TabsContent>

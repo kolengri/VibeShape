@@ -9,9 +9,7 @@ import {
 } from "@vibeshape/protocol"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
-import { fieldVariants } from "@vibeshape/ui/components/field"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
-import { cn } from "@vibeshape/ui/lib/cn"
 import { useEffect, useId, useRef, useState } from "react"
 import {
   type ActiveDocumentExportResult,
@@ -261,19 +259,7 @@ export function PrintPreparationPanel({
             </form.AppField>
           ))}
           <form.AppField name="supports">
-            {(field) => (
-              <label
-                className={cn(fieldVariants({ orientation: "horizontal" }), "min-h-8 text-sm")}
-              >
-                <span>{t("supports")}</span>
-                <input
-                  type="checkbox"
-                  className="accent-primary"
-                  checked={field.state.value}
-                  onChange={(event) => field.handleChange(event.currentTarget.checked)}
-                />
-              </label>
-            )}
+            {(field) => <field.CheckboxField presentation="switch" label={t("supports")} />}
           </form.AppField>
         </fieldset>
         <OptionalActionPortal container={actionContainer}>{prepareAction}</OptionalActionPortal>

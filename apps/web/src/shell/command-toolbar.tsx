@@ -45,6 +45,7 @@ import {
 import { ActionAvailability } from "../components/action-availability"
 import { NativeEditorCommandBridge } from "../desktop/native-editor-commands"
 import { SketchConstraintManagerToolbarSlot } from "../features/sketch/sketch-toolbar-portals"
+import { bindHorizontalTrack } from "./horizontal-track"
 import { useResponsiveToolbar } from "./responsive-toolbar"
 import {
   ToolbarCommandPicker,
@@ -613,22 +614,26 @@ function ModelToolbar({
 function SketchToolbarRail({ children }: { children: ReactNode }) {
   const rail = useRef<HTMLDivElement>(null)
   const row = useRef<HTMLDivElement>(null)
-  const [overflow, setOverflow] = useState(false)
   useLayoutEffect(() => {
     const container = rail.current
     const controls = row.current
     if (!container || !controls) return
-    const measure = () => setOverflow(container.scrollWidth > container.clientWidth)
-    measure()
-    const observer = new ResizeObserver(measure)
+    const { updateEdges, disconnect } = bindHorizontalTrack(container)
+    updateEdges()
+    const observer = new ResizeObserver(updateEdges)
     observer.observe(container)
     observer.observe(controls)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      disconnect()
+    }
   }, [])
   return (
     <div
       ref={rail}
-      className={cn("min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]", overflow && "pb-4")}
+      data-horizontal-track
+      data-sketch-track
+      className="min-w-0 flex-1 overflow-x-auto"
     >
       <div ref={row} className="flex w-max items-center gap-1">
         {children}
@@ -710,7 +715,7 @@ export function CommandToolbar({
       <nav
         aria-label={t("ariaLabel")}
         data-sketch-mode={false}
-        className="flex min-w-0 items-center gap-2 border-b bg-toolbar px-2 py-1"
+        className="flex min-w-0 items-center gap-2 border-b bg-toolbar px-2 py-px"
       >
         <NativeEditorCommandBridge commands={commands} />
         {tools}
@@ -733,7 +738,7 @@ export function CommandToolbar({
       asChild
       aria-label={t("ariaLabel")}
       data-sketch-mode={sketchMode}
-      className={cn("min-w-0 gap-2 border-b bg-toolbar px-2 py-1", sketchMode && "items-start")}
+      className="min-w-0 gap-2 border-b bg-toolbar px-2 py-px"
     >
       <nav>
         <NativeEditorCommandBridge commands={commands} />
@@ -879,6 +884,9 @@ export function CommandToolbar({
               label={t("historyLabel")}
             />
           </div>
+        ) : !sketchMode ? (
+          // Reserve the two history buttons and their gap while a command temporarily hides them.
+          <div aria-hidden="true" className="w-17 shrink-0" />
         ) : null}
       </nav>
     </Toolbar>

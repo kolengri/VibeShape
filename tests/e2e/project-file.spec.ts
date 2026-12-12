@@ -326,7 +326,7 @@ test.describe("native project file", () => {
         [...backupBytes],
       )
       await importedPage
-        .getByLabel("Drop a .vshape project")
+        .getByRole("region", { name: "Open project (.vshape)", exact: true })
         .dispatchEvent("drop", { dataTransfer: transfer })
       await transfer.dispose()
 

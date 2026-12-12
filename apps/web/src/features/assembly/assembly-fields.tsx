@@ -1,8 +1,13 @@
 import { type AssemblyRigidPose, assemblyRigidPoseSchema } from "@vibeshape/domain/assembly"
 import { useTranslations } from "@vibeshape/i18n"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
-import { TanStackTextField, withFieldGroup } from "@vibeshape/ui/integrations/tanstack-form"
-import { type ReactNode, useId } from "react"
+import { TextField } from "@vibeshape/ui/components/text-field"
+import {
+  useFieldContext,
+  useFieldError,
+  withFieldGroup,
+} from "@vibeshape/ui/integrations/tanstack-form"
+import { type ReactNode, useId, useState } from "react"
 import { assemblyEulerDegrees, assemblyPoseFromEuler, identityAssemblyPose } from "./assembly-model"
 
 export function AssemblyNumberField({
@@ -16,8 +21,24 @@ export function AssemblyNumberField({
   max?: number
   description?: ReactNode
 }) {
+  const field = useFieldContext<string>()
+  const error = useFieldError()
+  const [editing, setEditing] = useState(false)
+  const raw = field.state.value
+  // Keep the original value for editing and submission, including tiny nonzero coordinates.
+  const compact = !editing && raw.length > 12 && Number.isFinite(Number(raw))
   return (
-    <TanStackTextField
+    <TextField
+      name={field.name}
+      error={error}
+      value={compact ? String(Number(Number(raw).toPrecision(7))) : raw}
+      title={compact ? raw : undefined}
+      onFocus={() => setEditing(true)}
+      onBlur={() => {
+        setEditing(false)
+        field.handleBlur()
+      }}
+      onChange={(event) => field.handleChange(event.currentTarget.value)}
       label={label}
       description={description}
       type="number"

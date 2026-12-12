@@ -38,7 +38,7 @@ import {
   quantityExpression,
   submitFeatureMutation,
 } from "../part-design/primitive-form"
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { useDebouncedFeaturePreview } from "../part-design/use-debounced-feature-preview"
 import { useParameterFormState } from "../part-design/use-parameter-form-state"
 import type { FeaturePreviewState } from "../preview/use-feature-preview"
@@ -575,6 +575,7 @@ function HolePoints({
         <label key={point.id} className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
+            className="size-4 shrink-0 accent-primary"
             checked={selected.includes(point.id)}
             onChange={(event) =>
               onChange(
@@ -734,7 +735,7 @@ export function HoleForm(props: HoleFormProps) {
               previewStatus={previewStatus}
               actions={
                 <TaskPanelFormActions
-                  acceptLabel={copy.submit}
+                  acceptLabel={featureActionLabel(mode.kind, copy.submit)}
                   ariaLabel={copy.title}
                   cancelLabel={copy.cancel}
                   disabled={disabled}

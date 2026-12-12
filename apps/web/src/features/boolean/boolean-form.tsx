@@ -19,7 +19,7 @@ import {
 
 export type { BooleanFormMode, BooleanInputOption } from "./boolean-form-model"
 
-import { TaskPanelFormActions } from "../part-design/task-panel-form-actions"
+import { featureActionLabel, TaskPanelFormActions } from "../part-design/task-panel-form-actions"
 import { BooleanParameterPanel, type BooleanParameterPanelCopy } from "./boolean-parameter-panel"
 
 type InputField = "targetFeatureId" | "toolFeatureId"
@@ -159,7 +159,7 @@ export function BooleanForm({
           previewStatus={previewStatus}
           actions={
             <TaskPanelFormActions
-              acceptLabel={copy.submit}
+              acceptLabel={featureActionLabel(mode.kind, copy.submit)}
               ariaLabel={copy.title}
               cancelLabel={copy.cancel}
               disabled={disabled || options.length < 2}

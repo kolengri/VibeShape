@@ -207,7 +207,13 @@ export function ApiConfigurationForm({
               </form.AppField>
               {chat && (
                 <form.AppField name="vision">
-                  {(field) => <field.CheckboxField label={t("vision")} disabled={locked} />}
+                  {(field) => (
+                    <field.CheckboxField
+                      presentation="switch"
+                      label={t("vision")}
+                      disabled={locked}
+                    />
+                  )}
                 </form.AppField>
               )}
               <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
@@ -229,6 +235,7 @@ export function ApiConfigurationForm({
                     <form.AppField name="stream">
                       {(field) => (
                         <field.CheckboxField
+                          presentation="switch"
                           label={t("stream")}
                           disabled={locked}
                           onValueChange={rememberCustom}

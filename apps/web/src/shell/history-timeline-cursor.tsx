@@ -13,6 +13,7 @@ import {
   useState,
 } from "react"
 import { useHistoryNavigation } from "./history-navigation"
+import { bindHorizontalTrack } from "./horizontal-track"
 
 export type HistoryTimelineSegment = Readonly<{
   first: number
@@ -156,20 +157,6 @@ function pointerPosition(track: HTMLElement, layout: Layout, clientX: number) {
   )
 }
 
-function scrollHistory(event: WheelEvent) {
-  const track = event.currentTarget
-  if (!(track instanceof HTMLElement) || event.ctrlKey || event.shiftKey || event.deltaX) return
-  const unit =
-    event.deltaMode === WheelEvent.DOM_DELTA_LINE
-      ? 32
-      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-        ? track.clientWidth
-        : 1
-  const before = track.scrollLeft
-  track.scrollLeft += event.deltaY * unit
-  if (track.scrollLeft !== before) event.preventDefault()
-}
-
 function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: readonly Segment[]) {
   const handle = useRef<HTMLHRElement>(null)
   const [layout, setLayout] = useState<Layout>({ anchors: [], segments: [], settling: false })
@@ -180,13 +167,7 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     let disposed = false
     const watched = new Set<Animation>()
     const resize = new ResizeObserver(() => schedule())
-    const updateEdges = () => {
-      track.toggleAttribute("data-more-left", track.scrollLeft > 0.5)
-      track.toggleAttribute(
-        "data-more-right",
-        track.scrollWidth - track.clientWidth - track.scrollLeft > 0.5,
-      )
-    }
+    const { updateEdges, disconnect } = bindHorizontalTrack(track)
     const measure = () => {
       scheduled = null
       updateEdges()
@@ -269,8 +250,6 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     })
     observe()
     measure()
-    track.addEventListener("scroll", updateEdges)
-    track.addEventListener("wheel", scrollHistory, { passive: false })
     const events = [
       "transitionrun",
       "transitionend",
@@ -290,8 +269,7 @@ function useCursorLayout(items: readonly HistoryItemRef[], virtualSegments?: rea
     for (const event of events) track.addEventListener(event, rowAnimation, true)
     return () => {
       disposed = true
-      track.removeEventListener("scroll", updateEdges)
-      track.removeEventListener("wheel", scrollHistory)
+      disconnect()
       resize.disconnect()
       mutations.disconnect()
       for (const event of events) track.removeEventListener(event, rowAnimation, true)

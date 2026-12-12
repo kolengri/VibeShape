@@ -107,6 +107,7 @@ export function HistoryVirtualTrack({
     <div
       ref={track}
       className={trackClassName}
+      data-horizontal-track
       data-history-track
       data-history-virtualized={virtualized}
       onKeyDownCapture={moveFocus}

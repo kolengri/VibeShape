@@ -21,7 +21,11 @@ export function PlanarImportReviewPanel({
       aria-label={t("title")}
       className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l bg-panel"
     >
-      <TaskPanelLayout title={t("title")} actions={<ReviewActions review={review} t={actions} />}>
+      <TaskPanelLayout
+        contentClassName="min-h-8"
+        title={t("title")}
+        actions={<ReviewActions review={review} t={actions} />}
+      >
         <div className="grid min-w-0 content-start gap-3">
           <p className="text-sm">{t("description")}</p>
           <dl className="grid gap-1 text-xs">
