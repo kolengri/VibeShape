@@ -10,13 +10,17 @@ import {
 } from "../../packages/domain/src/topology"
 import type { GeometryWorkerResponse } from "../../packages/protocol/src"
 import { topologySpikeBaselineRoles } from "../../packages/test-models/src"
+import { OCCT_BUILD_INPUTS } from "../../scripts/occt-build-config"
 
 type TopologyResponse = Extract<GeometryWorkerResponse, { type: "topologySpikeCompleted" }>
 type FeatureResponse = Extract<GeometryWorkerResponse, { type: "featureEvaluated" }>
 type ProtocolTopologyCandidate = FeatureResponse["topologyCandidates"][number]
 
 function asDomainCandidates(candidates: readonly ProtocolTopologyCandidate[]) {
-  return candidates.map(({ referenceGeometry: _referenceGeometry, ...candidate }) => candidate)
+  return candidates.map(
+    ({ referenceGeometry: _referenceGeometry, edgePolyline: _edgePolyline, ...candidate }) =>
+      candidate,
+  )
 }
 
 interface TopologyScenarioResult {
@@ -363,6 +367,14 @@ test("records fail-closed stable topology evidence from the local OCCT corpus", 
 
   const baseline = spike.scenarios[0]
   if (!baseline) throw new Error("The topology corpus did not publish a baseline scenario.")
+  const { initializedInMs: _initialization, ...engine } = baseline.result.engine
+  const controlled = process.env.VIBESHAPE_CONTROLLED_OCCT === "1"
+  expect(engine).toMatchObject({
+    adapterVersion: controlled ? "spike-controlled-2" : "spike-3",
+    opencascadeSourceRevision: controlled ? OCCT_BUILD_INPUTS.sources.occt.revision : null,
+  })
+  for (const { result } of [...spike.scenarios, ...spike.featureScenarios])
+    expect(result.engine).toMatchObject(engine)
 
   const baselineCandidates = asDomainCandidates(baseline.result.topologyCandidates)
   const references = topologySpikeBaselineRoles.map((role) =>
@@ -388,6 +400,7 @@ test("records fail-closed stable topology evidence from the local OCCT corpus", 
     schemaVersion: 1,
     recordedAt: new Date().toISOString(),
     browser: `Chromium ${browser.version()}`,
+    engine,
     scenarioCount: spike.scenarios.length,
     featureScenarioCount: spike.featureScenarios.length,
     baselineReferenceCount: references.length,

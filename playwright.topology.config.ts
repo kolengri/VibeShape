@@ -27,7 +27,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "bun run --cwd apps/web dev:e2e",
+    command:
+      process.env.VIBESHAPE_CONTROLLED_OCCT === "1"
+        ? "bun run --cwd apps/web dev:e2e -- --mode controlled-occt"
+        : "bun run --cwd apps/web dev:e2e",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: false,
   },

@@ -92,15 +92,24 @@ Run the evidence locally:
 
 ```bash
 bun run topology:evidence
+VIBESHAPE_CONTROLLED_OCCT=1 bun run topology:evidence
 ```
+
+The second command requires the [controlled package](spk-001-occt-worker.md). Keep a copy of
+`.artifacts/topology-spike/evidence-report.json` between runs. Each run checks the requested
+adapter and source revision and records the engine shared by the corpus and feature scenarios.
+Project the worker candidates into domain candidates before resolving references. Neither the
+display polyline nor the transient reference geometry belongs to the domain identity.
 
 The command uses `playwright.topology.config.ts`, one local Chromium worker, and the actual OCCT WASM adapter. Both the runner and Playwright configuration reject a truthy `CI` environment. No GitHub Actions workflow invokes the command. Reports remain ignored under `.artifacts/topology-spike` and Playwright diagnostics under `.artifacts/playwright`.
 
-The recorded local run used Chromium `151.0.7922.34` and produced:
+On 2026-12-12, Chromium `151.0.7922.34` produced the same counts with `spike-3` and
+`spike-controlled-2` (OCCT `bb368e271e24`):
 
 | Result | Count |
 |---|---:|
 | Scenarios | 12 |
+| Additional primitive and extrusion scenarios | 5 |
 | Baseline semantic references | 12 |
 | Semantic resolutions | 136 |
 | Expected semantic missing results | 8 |
@@ -111,7 +120,7 @@ The recorded local run used Chromium `151.0.7922.34` and produced:
 | Deliberate symmetric ambiguities | 1 |
 | False confident matches | **0** |
 
-The symmetric pair received identical best scores of approximately `0.21350`, inside the accepted threshold and with a zero confidence margin, so the resolver returned `ambiguous`. The real cap signature resolved with score `0` and a confidence margin of approximately `0.41795`.
+The symmetric pair received identical best scores of approximately `0.21350`, inside the accepted threshold and with a zero confidence margin, so the resolver returned `ambiguous`. The real cap signature resolved with score `0`. The JSON report records its confidence margin as `null`.
 
 Suppressed feature outputs returned `semantic-role-missing` or `lineage-missing`. Restoring upstream features resolved every baseline semantic reference again.
 
