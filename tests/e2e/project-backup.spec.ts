@@ -72,6 +72,21 @@ test("native backup worker reads a persisted revision without blocking the page 
         documentId: renamed.snapshot.id,
         revision: renamed.snapshot.revision - 1,
       })
+      const request = {
+        databaseName: database.name,
+        documentId: renamed.snapshot.id,
+        revision: renamed.snapshot.revision,
+      }
+      const key: [typeof request.documentId, number] = [request.documentId, request.revision]
+      const badChecksum = "0".repeat(64)
+      await database.snapshotsV1.update(key, { checksum: badChecksum })
+      const recovered = await client.exportProjectBackup(request)
+      if (!recovered.ok) throw new Error(recovered.diagnostic.message)
+      const replayed = await formats.readVShapeV3(recovered.file)
+      if (!replayed.ok) throw new Error(replayed.diagnostic.message)
+      const untouched = (await database.snapshotsV1.get(key))?.checksum === badChecksum
+      await database.eventsV1.update(key, { checksum: badChecksum })
+      const damaged = await client.exportProjectBackup(request)
       return {
         ticks,
         stages,
@@ -81,6 +96,11 @@ test("native backup worker reads a persisted revision without blocking the page 
         expectedEvents: portable.versionedEvents,
         historyMode: decoded.value.manifest.historyMode,
         stale,
+        recoveredSnapshot: replayed.value.snapshot,
+        recoveredEvents: replayed.value.versionedEvents,
+        recoveredMode: replayed.value.manifest.historyMode,
+        untouched,
+        damaged,
         headUnchanged:
           JSON.stringify(await database.projectsV1.get(renamed.snapshot.id)) ===
           JSON.stringify(headBefore),
@@ -98,5 +118,10 @@ test("native backup worker reads a persisted revision without blocking the page 
     ok: false,
     diagnostic: { code: "project-action-blocked" },
   })
+  expect(report.recoveredSnapshot).toEqual(report.expectedSnapshot)
+  expect(report.recoveredEvents).toEqual(report.expectedEvents)
+  expect(report.recoveredMode).toBe("complete")
+  expect(report.untouched).toBe(true)
+  expect(report.damaged).toMatchObject({ ok: false, diagnostic: { code: "corrupt-history" } })
   expect(report.headUnchanged).toBe(true)
 })

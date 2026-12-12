@@ -307,6 +307,13 @@ repository and format-version writer, then transfers the archive buffer back. A 
 or changed active session rejects the result. Worker errors and timeouts terminate the worker and
 release the existing save-action lock for retry. Export does not change the persisted project head.
 
+If the saved head snapshot is absent or fails validation, backup can use journal recovery without
+an intervening edit. The recovered document must match the requested ID, schema and exact saved
+revision, and the complete export journal must reproduce it. A recovery that stops early, lacks
+a required promotion seed or can only establish a checkpoint cannot replace a missing head.
+The read-only checkpoint path for a valid stored head is unchanged. Backup never rewrites damaged
+records or acquires a writer lease to repair them.
+
 Import decoding and local-copy recovery, replay proof, and identity remapping run in the preparation
 worker. Final repository payload validation, persistence replay, and atomic publication still run on
 the main thread; long journals can therefore retain a publication-time cost.

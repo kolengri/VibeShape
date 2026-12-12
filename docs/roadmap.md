@@ -4,7 +4,11 @@ Reviewed against the repository on **2026-12-12**. The first local release targe
 journey from a parametric sketch to a checked part and a portable export. The editor and paired
 MCP already support that journey in individual workflows. **Release qualification is open.**
 
-This page owns priorities and the release decision. The [CAD and MCP plan](product/local-cad-and-mcp-development-plan.md)
+This page sets priorities and release criteria for the TypeScript/OCCT edition.
+The [Rune edition](../apps/rune/README.md) has its own [Rust architecture](adr/0161-rune-rust-edition.md)
+and [MCP modes](../apps/rune/automation/README.md), including terminal review without a browser.
+
+The [CAD and MCP plan](product/local-cad-and-mcp-development-plan.md)
 defines the reference models and automation criteria. The [feature matrix](product/feature-matrix.md)
 describes individual capabilities. Accepted ADRs govern architecture. Earlier phase estimates and
 dated delivery notes describe the work at the time they were written.
@@ -48,7 +52,8 @@ are distinct from retesting existing features on a release candidate.
 - **Print workflow.** Evaluate adaptive tessellation, validation profiles, progress, cancellation
   and durable reports on representative parts. Keep printer envelope, overhang, unsupported area
   and unknown coverage visible. Verify fallback when an installed slicer cannot be launched.
-- **Local projects.** Verify that a recovered journal can produce a backup without another edit.
+- **Local projects.** Preserve [backup after journal replay](../tests/e2e/project-backup.spec.ts)
+  without requiring another edit.
   Cover draft recovery, ownership loss, external backup reminders and explicit copy or restore
   without overwriting an existing project.
 
@@ -128,7 +133,7 @@ contracts when extending them.
 | Track | Current boundary and next decision |
 | --- | --- |
 | Assemblies and drawings | [Mates](../tests/e2e/assembly-general-mates.spec.ts), assembly export and [derived sheets](../tests/e2e/drawing.spec.ts) exist. Keep additional constraints and drafting features separately scoped. |
-| Automation and AI | [Local MCP](mcp-quickstart.md) and [paired remote access](remote-mcp.md) use browser authority. Headless modeling and independent execution require separate decisions. |
+| Automation and AI | [Local MCP](mcp-quickstart.md) and [paired remote access](remote-mcp.md) use browser authority. Headless modeling with OCCT requires a separate decision. |
 | Authoring and usability | Extend expressions, snapshot comparison, tablet interaction and translated catalogs with compatibility and accessibility tests. |
 | Branching and collaboration | Define command conflicts, merge semantics, privacy and optional synchronization before adding multi-user editing. |
 | Extensions | Require a reviewed modeling ABI, portable memory limits, package integrity, permission revocation, rollback and restricted recovery before an SDK or catalog. |

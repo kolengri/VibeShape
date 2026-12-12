@@ -497,6 +497,10 @@ SPK-004 implements the 3MF writer baseline with strict Zod input and report sche
 - Atomic event, snapshot, project-head, recovery-marker, and writer-lease transactions.
 - Stale revision and quota-failure rollback with no partial record.
 - Latest-snapshot corruption, event replay, bounded-loss fallback, and clean-close status.
+- [Backup after recovery](../tests/e2e/project-backup.spec.ts) must preserve the complete journal
+  and exact revision without rewriting storage. Reject a missing event or an earlier recovered head
+  when the stored head is also damaged. Include [restored revisions](../tests/e2e/document-history-recovery.spec.ts)
+  and the legacy and promoted histories in the local persistence matrix.
 - Forced page termination followed by recovery in a new page using the same browser storage.
 - Live-writer blocking, expired-lease takeover, epoch advancement, and old-writer rejection.
 - OPFS staged write, SHA-256 verification, content-addressed publish, missing-file behavior, engine-build invalidation, and orphan cleanup.

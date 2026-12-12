@@ -1,6 +1,7 @@
 # Local CAD and MCP development plan
 
-**2026-12-12 review.** Core part editing and browser-owned automation are implemented.
+**2026-12-12 review.** The TypeScript/OCCT edition implements core part editing and browser-owned automation.
+For native pairing and standalone terminal review, see [Rune MCP](../../apps/rune/automation/README.md).
 The [roadmap](../roadmap.md) tracks the outstanding release work. Use the stage table for
 scope, the reference models for acceptance, and the [dated records](#delivery-records)
 for the original test runs. A stage can have working code while its release tests remain open.
@@ -36,9 +37,8 @@ Transport must delegate to ordinary registered queries and command/draft handlin
 The implemented first transport is a Bun stdio bridge serving the static application at a stable
 loopback origin, with an explicitly paired browser session retaining document authority.
 [ADR-0043](../adr/0043-local-stdio-mcp-browser-session.md) accepts this reduced subset of ADR-0013;
-the broader module/extension proposal remains open. A closed
-browser produces a clear unavailable-session result. Headless geometry is a separate later
-architecture decision. Do not expose arbitrary script execution, raw kernel handles, or direct
+the broader module/extension proposal remains open. Closing the paired browser makes the session
+unavailable to this bridge. Headless OCCT execution requires a separate architecture decision. Do not expose arbitrary script execution, raw kernel handles, or direct
 IndexedDB mutation as modeling tools.
 
 Consult the [operator guide](../agent-skills.md), [local quickstart](../mcp-quickstart.md)

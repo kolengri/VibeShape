@@ -172,7 +172,12 @@ for (const damage of ["missing-target", "corrupt-target", "all-snapshots-missing
             })
             const importedRecovery = await importedRepository.recover(documentId)
             success(importedRecovery)
+            const readsDuringRecovery = journalReads
+            const backup = await importedRepository.exportPortableProjectV2(documentId)
+            success(backup)
             return {
+              exported: backup.value.snapshot,
+              expected: importedSnapshot,
               forgedAccepted: rejected.ok,
               name: recovered.value.snapshot.name,
               revision: recovered.value.snapshot.revision,
@@ -180,7 +185,7 @@ for (const damage of ["missing-target", "corrupt-target", "all-snapshots-missing
               importedName: importedRecovery.value.snapshot.name,
               importedRevision: importedRecovery.value.snapshot.revision,
               importedLost: importedRecovery.value.lostRevisionCount,
-              journalReads,
+              journalReads: readsDuringRecovery,
             }
           } finally {
             await importedDb.delete()
@@ -195,7 +200,9 @@ for (const damage of ["missing-target", "corrupt-target", "all-snapshots-missing
         persistencePath: `/@fs${process.cwd()}/packages/persistence/src/index.ts`,
       },
     )
-    expect(result).toEqual({
+    const { exported, expected, ...report } = result
+    expect(exported).toEqual(expected)
+    expect(report).toEqual({
       forgedAccepted: false,
       name: "A",
       revision: 4,
