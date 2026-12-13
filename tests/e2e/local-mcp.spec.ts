@@ -58,6 +58,14 @@ test("creates, repairs, reviews, commits and exports a model through real local 
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual(
       [...localToolNameSchema.options, "read_agent_skill"].sort(),
     )
+    expect(await call("read_agent_skill", {})).toMatchObject({
+      ok: true,
+      value: {
+        uri: "vibeshape://agent-skills",
+        mimeType: "application/json",
+        text: expect.stringContaining("vibeshape://agent-skills/vibeshape-use/SKILL.md"),
+      },
+    })
     expectDraftInspectionAnnotations(tools.tools)
     expect(
       tools.tools.find((tool) => tool.name === "preview_draft")?.annotations?.idempotentHint,

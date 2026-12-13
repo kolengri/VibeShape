@@ -224,6 +224,41 @@ The [regression](../packages/geometry-worker/src/pattern-path-engine-kernel.test
 checks face identity, placement, volume, finer tessellation and rotated path copies.
 Incomplete or invalidated mappings still require native meshing.
 
+### Packaged refinement and hardware
+
+The 2026-12-13 portable build from `2ba1b58ee51bc4a56e6b8c8bd8102054a2f954b9`
+has release ID `v1-2ba1b58ee51b-a3c9f579b06eebcd6230be52` and manifest SHA-256
+`c2cd46fe602b38addebb8c5179cd4bf97d10ae63d34e1dd14655ee780644769f`.
+All 81 files verified. Seven distribution cases passed. Firefox and WebKit skipped
+the duplicate packager check. The Firefox migration check passed once after closing
+the final tab. The [intermittent failures](#keyboard-focus-and-startup) remain unexplained.
+
+The oversized 128-sphere repair above passed in Chromium, Firefox and WebKit. Opening
+through Saved took 4.35 s in Firefox, compared with 109.34 s on the previous package,
+one observation each. After editing and reloading, both available parts and the 128
+captured identities survived. The 256-instance box and sphere checks passed in Chromium.
+The largest renderer RSS samples were 1,349 MiB and 1,608 MiB respectively. They include
+rendering and history beyond the per-pattern display payload.
+
+On the same M5, Chromium 151.0.7922.34 reported ANGLE Metal with
+`--enable-gpu --use-angle=metal`. Keep the package server running. Repeat the
+[Scale workflow](#scale-in-the-packaged-editor) and the [reopen check](#navigation-timings)
+in ten fresh browser contexts each. All 20 passed, including the saved factor and center.
+
+| UI interval | Median | Range |
+| --- | ---: | ---: |
+| Scale click to first enabled Apply | 206.2 ms | 200.5–217.3 ms |
+| Factor input to enabled Apply | 76.1 ms | 75.1–77.4 ms |
+| Apply click to Saved with form closed | 55.8 ms | 53.6–60.0 ms |
+| Reopen to Saved with box rendered and Scale enabled | 937.5 ms | 920.5–957.0 ms |
+
+A separate 256-sphere Undo from click initiation to Saved took 10.553 s with SwiftShader
+and 0.298 s with Metal on the same build. These single observations demonstrate sensitivity
+to the renderer. Browser events measure UI state, excluding display scanout.
+
+The [local MCP matrix](product/local-mcp-capability-matrix.md) records successful calls
+to every advertised ID on this package. The 102 checks below refer to the earlier build.
+
 ## CAD, automation and exchange
 
 All 102 extended checks passed, 34 in each of Chromium, Firefox and WebKit. These counts

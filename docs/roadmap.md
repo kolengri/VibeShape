@@ -4,7 +4,9 @@ Reviewed against the repository on **2026-12-13**. The first local release targe
 journey from a parametric sketch to a checked part and a portable export. The
 [portable macOS test run](local-release-candidate.md) covers installed recovery, paired
 MCP, independent file reads and offline slicing. A [follow-up build](local-release-candidate.md#keyboard-focus-and-startup)
-corrects keyboard focus in Firefox. **Public release remains on hold.**
+corrects keyboard focus in Firefox. The [latest portable check](local-release-candidate.md#packaged-refinement-and-hardware)
+covers pattern recovery and hardware rendering. Its [local MCP matrix](product/local-mcp-capability-matrix.md)
+links all 192 advertised tools to successful SDK calls. **Public release remains on hold.**
 
 This page sets priorities and release criteria for the TypeScript/OCCT edition.
 The [Rune edition](../apps/rune/README.md) has its own [Rust architecture](adr/0161-rune-rust-edition.md)
@@ -20,7 +22,7 @@ dated delivery notes describe the work at the time they were written.
 | Order | Work | Evidence needed to close it |
 | --- | --- | --- |
 | 1 | Protect saved work through installation and upgrades | Repeat [installed recovery](#installed-recovery) through native installers and each supported migration path. Preserve the last confirmed revision and a usable backup on every failure path. |
-| 2 | Extend CAD and MCP coverage | Repeat the [reference models](product/local-cad-and-mcp-development-plan.md#acceptance-models) on remaining devices. Compare declared capabilities with real-client coverage and exercise large patterns under memory pressure. |
+| 2 | Extend CAD and MCP coverage | Repeat the [reference models](product/local-cad-and-mcp-development-plan.md#acceptance-models) on remaining devices. Recheck changed MCP schemas against the [versioned matrix](product/local-mcp-capability-matrix.md) and exercise large patterns under memory pressure. |
 | 3 | Verify print and exchange results | Retain the independent reads. Check prepared output, slicing, handoff and calibration for each claimed configuration under [print acceptance](#print-acceptance). |
 | 4 | Set release budgets and check accessibility | Run [production measurements](#production-measurements) on named devices and complete keyboard, compact-layout and assistive-technology checks on the same core flows. |
 | 5 | Make the release decision | Gather the [release evidence](#release-decision) for the exact build. Publish supported configurations and limitations before distribution. |
@@ -115,7 +117,8 @@ The [controlled worker run](local-release-candidate.md#worker-and-allocator) pas
 500 ms p95 limits and the 64 KiB retained allocator limit after the topology and fillet fix.
 These limits apply to the kernel fixture. The [navigation timings](local-release-candidate.md#navigation-timings)
 cover a fresh browser context, one box and saved-project reload with software rendering.
-End-to-end interaction budgets remain open.
+The [Metal run](local-release-candidate.md#packaged-refinement-and-hardware) separates the first
+Scale preview, factor changes and Apply on an M5. End-to-end interaction budgets remain open.
 
 Record the build, operating system, CPU, GPU, browser, model size, cold or warm state and sample
 count. Establish explicit budgets on representative hardware before using them to accept a build.

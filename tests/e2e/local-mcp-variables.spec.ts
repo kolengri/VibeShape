@@ -164,6 +164,23 @@ test("creates and repairs a variable-driven chamfer through real local MCP", asy
       ok: false,
       diagnostic: { code: "stale-query-revision" },
     })
+    const usage = success(
+      localToolOutputs.model_variable_usage.parse(
+        await call("model_variable_usage", { revision: commit.revision, variableId }),
+      ),
+    )
+    expect(usage.variableName).toBe("edgeSize")
+    expect(usage.data.total).toBeGreaterThan(0)
+    const dependencies = success(
+      localToolOutputs.model_dependencies.parse(
+        await call("model_dependencies", {
+          revision: commit.revision,
+          entity: { kind: "feature", id: chamferId },
+          direction: "dependencies",
+        }),
+      ),
+    )
+    expect(dependencies.data.total).toBeGreaterThan(0)
     const entity = success(
       localToolOutputs.model_entity.parse(
         await call("model_entity", {

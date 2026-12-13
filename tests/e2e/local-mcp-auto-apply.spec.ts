@@ -447,6 +447,7 @@ recoveryTest(
       await expect(page.getByText("AI access on · Auto-apply on", { exact: true })).toBeVisible({
         timeout: 30_000,
       })
+      const unfinished = await boxDraft(local, 160, "Recover me")
       await local.close()
       await expect(page.getByText("Reconnecting AI…", { exact: true })).toBeVisible()
       await expect(page.getByRole("button", { name: "Stop AI", exact: true })).toBeVisible()
@@ -458,6 +459,32 @@ recoveryTest(
         localToolOutputs.model_info.parse(await call(local, "model_info", {})),
       )
       expect(recovered.summary.revision).toBe(committed.summary.revision)
+      const list = success(
+        localToolOutputs.list_recoverable_drafts.parse(
+          await call(local, "list_recoverable_drafts", {}),
+        ),
+      )
+      expect(list.items).toMatchObject([{ originalDraftId: unfinished.draftId, commandCount: 1 }])
+      const restored = success(
+        localToolOutputs.restore_draft.parse(
+          await call(local, "restore_draft", {
+            recoveryId: list.items[0]?.recoveryId,
+            baseRevision: recovered.summary.revision,
+          }),
+        ),
+      )
+      const draftId = restored.draft.draftId
+      expect(draftId).not.toBe(unfinished.draftId)
+      const preview = success(
+        localToolOutputs.preview_draft.parse(await call(local, "preview_draft", { draftId })),
+      )
+      expect(preview.geometry.status).toBe("valid")
+      success(localToolOutputs.discard_draft.parse(await call(local, "discard_draft", { draftId })))
+      expect(
+        success(localToolOutputs.model_info.parse(await call(local, "model_info", {}))).summary
+          .revision,
+      ).toBe(recovered.summary.revision)
+
       await expect(page.getByRole("treeitem", { name: "Before restart", exact: true })).toHaveCount(
         1,
       )

@@ -318,6 +318,30 @@ test("authors owned assembly and library drafts through paired MCP, exact previe
       ),
     )
     expect(frozen.version).toBe(1)
+    const renamed = success(
+      localToolOutputs.update_library_metadata.parse(
+        await apply("update_library_metadata", {
+          baseRevision: constrainedReceipt.revision,
+          itemId: frozen.item.id,
+          expectedMetadataRevision: frozen.item.metadataRevision,
+          name: "Library bracket revision",
+          tags: ["updated"],
+        }),
+      ),
+    )
+    expect(renamed.metadataRevision).toBe(frozen.item.metadataRevision + 1)
+    const pinned = success(
+      localToolOutputs.library_version.parse(
+        await call("library_version", {
+          revision: constrainedReceipt.revision,
+          itemId: frozen.item.id,
+          version: frozen.version,
+        }),
+      ),
+    )
+    expect(pinned.item.name).toBe(renamed.name)
+    expect(pinned.contentDigest).toBe(frozen.contentDigest)
+
     expect(frozen.definition).not.toHaveProperty("pinnedModels")
     const library = success(
       localToolOutputs.library_items.parse(
@@ -403,6 +427,110 @@ test("authors owned assembly and library drafts through paired MCP, exact previe
       ok: false,
       diagnostic: { code: "stale-revision" },
     })
+    const revision = redone.revision
+    const bom = success(
+      localToolOutputs.model_assembly_bom.parse(await call("model_assembly_bom", { revision })),
+    )
+    expect(bom.rows.map((row) => row.quantity).sort()).toEqual([1, 2])
+    draft = success(
+      localToolOutputs.create_assembly_draft.parse(
+        await call("create_assembly_draft", { baseRevision: revision }),
+      ),
+    )
+    const study = {
+      schemaVersion: 1,
+      id: id(50),
+      name: "Quarter turn",
+      duration: 2,
+      tracks: [
+        {
+          id: id(51),
+          jointId: id(14),
+          coordinate: "angle",
+          keys: [
+            { time: 0, value: 0 },
+            { time: 2, value: Math.PI / 2 },
+          ],
+        },
+      ],
+    }
+    draft = await stage("create_assembly_motion_study", draft, { study })
+    draft = await stage("update_assembly_motion_study", draft, {
+      study: { ...study, name: "Follower turn" },
+    })
+    const updated = success(
+      localToolOutputs.commit_assembly_draft.parse(
+        await apply("commit_assembly_draft", draftArguments(draft)),
+      ),
+    )
+    const samples = success(
+      localToolOutputs.sample_assembly_motion_study.parse(
+        await call("sample_assembly_motion_study", {
+          revision: updated.revision,
+          studyId: study.id,
+          instanceIds: [id(12)],
+          sampleCount: 3,
+        }),
+      ),
+    )
+    expect(samples.samples.map((sample) => sample.timeSeconds)).toEqual([0, 1, 2])
+    draft = success(
+      localToolOutputs.create_assembly_draft.parse(
+        await call("create_assembly_draft", { baseRevision: updated.revision }),
+      ),
+    )
+    draft = await stage("remove_assembly_motion_study", draft, { studyId: study.id })
+    draft = await stage("remove_assembly_joint", draft, { jointId: id(14) })
+    draft = await stage("remove_assembly_joint", draft, { jointId: id(13) })
+    draft = await stage("relink_library_definition", draft, {
+      definitionId: id(20),
+      itemId: frozen.item.id,
+      version: frozen.version,
+    })
+    draft = await stage("detach_library_definition", draft, { definitionId: id(20) })
+    draft = await stage("remove_assembly_instance", draft, { instanceId: id(21) })
+    draft = await stage("remove_assembly_definition", draft, { definitionId: id(20) })
+    draft = await stage("update_assembly_instance", draft, {
+      instance: {
+        schemaVersion: 2,
+        id: id(12),
+        definitionId: id(10),
+        name: "Moved follower",
+        grounded: true,
+        worldFrame: { ...pose, translation: [30, 0, 0] },
+      },
+    })
+    draft = await stage("relink_assembly_definition", draft, {
+      definition: {
+        schemaVersion: 1,
+        id: id(10),
+        name: "New pin",
+        sources: [
+          { kind: "part", partId: part.id, body: part.body, contentHash: body.contentHash },
+        ],
+        sourceFrame: pose,
+      },
+    })
+    draft = await stage("update_assembly_definition", draft, {
+      definitionId: id(10),
+      name: "New name",
+    })
+    const edited = success(
+      localToolOutputs.preview_assembly_draft.parse(
+        await call("preview_assembly_draft", draftArguments(draft)),
+      ),
+    )
+    expect(edited.assembly.definitions).toMatchObject([{ name: "New name" }])
+    expect(edited.assembly.joints).toHaveLength(0)
+    expect(edited.inspection.occurrences).toHaveLength(2)
+    expect(await call("discard_assembly_draft", draftArguments(draft))).toMatchObject({ ok: true })
+    expect(
+      success(
+        localToolOutputs.model_assembly.parse(
+          await call("model_assembly", { revision: updated.revision }),
+        ),
+      ).instances,
+    ).toHaveLength(3)
   } finally {
     await local.close()
   }
