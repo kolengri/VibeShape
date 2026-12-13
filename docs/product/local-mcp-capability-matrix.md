@@ -12,6 +12,9 @@ before pairing. This snapshot covers the browser-owned TypeScript edition on one
 It does not qualify every parameter combination, third-party client, desktop policy,
 remote transport or Rune.
 
+The [repeat run on `d2da5199`](../local-release-candidate.md#portable-verification-on-d2da5199)
+matched this catalog byte for byte and confirmed successful calls for all 192 IDs in Chromium.
+
 ## Reading the matrix
 
 Use the tool name as the stable wire ID. Discover the current schemas with `tools/list`

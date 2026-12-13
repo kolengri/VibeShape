@@ -4,9 +4,11 @@ Reviewed against the repository on **2026-12-13**. The first local release targe
 journey from a parametric sketch to a checked part and a portable export. The
 [portable macOS test run](local-release-candidate.md) covers installed recovery, paired
 MCP, independent file reads and offline slicing. A [follow-up build](local-release-candidate.md#keyboard-focus-and-startup)
-corrects keyboard focus in Firefox. The [latest portable check](local-release-candidate.md#packaged-refinement-and-hardware)
-covers pattern recovery and hardware rendering. Its [local MCP matrix](product/local-mcp-capability-matrix.md)
-links all 192 advertised tools to successful SDK calls. **Public release remains on hold.**
+corrects keyboard focus in Firefox. Later builds verified
+[pattern recovery and hardware rendering](local-release-candidate.md#packaged-refinement-and-hardware)
+and [Retry from Projects](local-release-candidate.md#retry-from-projects) after an interrupted upgrade.
+The [local MCP matrix](product/local-mcp-capability-matrix.md) links all 192 advertised tools
+to successful SDK calls. **Public release remains on hold.**
 
 This page sets priorities and release criteria for the TypeScript/OCCT edition.
 The [Rune edition](../apps/rune/README.md) has its own [Rust architecture](adr/0161-rune-rust-edition.md)
@@ -81,12 +83,16 @@ offline reopen, failed integrity checks, a waiting update, copy isolation and sa
 in Chromium, Firefox and WebKit. The [installed rehearsal](local-release-candidate.md#installed-recovery)
 also passed with two portable packages. The [schema 3 to 4 rehearsal](local-release-candidate.md#interrupted-writes-and-schema-upgrade)
 preserved the journal after an aborted upgrade and accepted an intact older backup.
+Test both a direct project URL and the editor root. After a load failure, use **Retry**
+in the same tab and verify the saved revision before editing. The
+[library regression](../tests/e2e/project-file.spec.ts) covers rollback and retry on an older database.
 The [packaged regression](../tests/distribution/write-recovery.spec.ts) covers interrupted
 writes, retry, Undo and rejection of the former writer after lease expiry. Investigate
 the [Firefox last-tab stall and intermittent project creation timeout](local-release-candidate.md#keyboard-focus-and-startup).
 The [local desktop packages](local-release-candidate.md#local-desktop-packages) passed
 archive checks. The extracted Mac app preserved a project through window closure and
-restart with the update check offline. Repeat the [update flow](deployment.md#offline-and-update-flow) through
+restart with the update check offline. Packaged macOS fullscreen is outside this assessment.
+Repeat the [update flow](deployment.md#offline-and-update-flow) through
 the native macOS and Windows installers. Keep browser caches separate from
 [semantic storage](architecture/local-first-storage.md#service-worker-and-updates).
 

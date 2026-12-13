@@ -8,8 +8,9 @@ editor and local stdio MCP. Desktop installers and Rune have separate delivery p
 
 The [December 13 follow-up](#keyboard-focus-and-startup) identifies a second build with a
 sketch focus fix. The [pattern follow-up](#source-follow-up-after-the-packaged-runs)
-covers a later package and the subsequent refinement change. Unless stated otherwise,
-the measurements below apply to `51a1103f`.
+covers a later package and the subsequent refinement change. The latest
+[Projects retry check](#retry-from-projects) covers recovery after an interrupted upgrade.
+Unless stated otherwise, the measurements below apply to `51a1103f`.
 
 ## Build identity
 
@@ -68,6 +69,52 @@ directory. The container ran with networking disabled. Both outputs matched the 
 values in `evidence/build-report.json`. The JavaScript module was 14,889 bytes and the
 253,725-byte WASM matched the distributed asset byte for byte. This check covers the
 solver independently of the OCCT comparison above.
+
+## Portable verification on d2da5199
+
+The December 13 package from `d2da5199527d384f37717e9b549a7d4f8372927a` has release ID
+`v1-d2da5199527d-29f736a556c120c4095b620d` and manifest SHA-256
+`3eb488eeee80612a0cd0aaff5f7785ceccf1afcb2b08c98bc0f3cdb07b5d10d2`.
+The launcher verified all 81 files. Seven distribution checks passed and two duplicate
+filesystem checks were skipped. All three engines passed the packaged
+[Extrude diagnostic](#sharing-an-extrude-preview-error) and repeated the
+[installed recovery](#installed-recovery) from `2e569655`.
+
+All 57 Chromium MCP cases passed without retries. Successful SDK calls in 55 cases
+covered all 192 advertised IDs. The catalog matched the
+[previous matrix](product/local-mcp-capability-matrix.md) byte for byte.
+
+For the [schema 3 upgrade](#interrupted-writes-and-schema-upgrade), start with a direct
+project URL. After the abort, choose **Retry** and open the saved project at revision 4.
+Chromium, Firefox and WebKit preserved the original journal, rejected the corrupted
+archive and opened the intact backup under a new ID. Firefox also passed after reloading
+the tab and after restarting the browser with the same profile. Closing its last tab
+and opening another timed out after 300 seconds following rollback. Chromium and WebKit
+passed that path. The [Firefox stall](#keyboard-focus-and-startup) remains unresolved.
+
+## Retry from Projects
+
+Starting at the editor root exposed a different failure. On `d2da5199` Chromium kept
+showing the library error after **Retry**. A [version-one database fixture](../tests/e2e/project-file.spec.ts)
+reproduced the failure in all three engines. A direct project URL exercised a different
+startup path. The library reused the failed database connection on subsequent reads.
+
+The December 13 build from `742e36d6fe1206ed79741168e85da97ba03c4bfb` resets a failed
+connection only when the user chooses **Retry** in the library. It leaves active editing
+sessions alone. The launcher verified all 81 files in `v1-742e36d6fe12-78f79e1b6ddc921e325d67d2`.
+The manifest SHA-256 is `e8fd9a34fbafc56fe5d024a3d496f4c24423543e50c7720ab009caa4d77b3c3d`.
+
+Repeat the [schema 3 upgrade](#interrupted-writes-and-schema-upgrade) twice, once from the
+editor root and once from a direct project URL. Choose **Retry** without reloading and open
+the original project. On both paths Chromium, Firefox and WebKit preserved revision 4 and
+its events, rejected the damaged backup without changing stored records and opened the
+intact backup as a separate project. All three also passed the [installed lifecycle](#installed-recovery)
+from `2e569655`. Seven distribution checks passed and two duplicate checks were skipped.
+
+All 24 development browser cases in `project-file` and `projects-landing` passed. The packaged
+[MCP project check](../tests/e2e/local-mcp-projects.spec.ts) passed in Chromium, including
+denied and granted access to the project list. The full 192-tool run belongs to `d2da5199`.
+Safari WebDriver declined to open a session because remote automation was disabled.
 
 ## Installed recovery
 
@@ -476,6 +523,6 @@ in a native modal dialog. On retry a process-local proxy denied the connection t
 4.9 seconds, including window closure, reopening and a full app restart. This run
 does not verify online updates or migration of an existing profile.
 
-With the display locked, the extracted app reported the initial window state but
-`data-full-screen` stayed false after the entry request. Repeat this test on an unlocked
-desktop. The successful development-host run above covers a different executable.
+Packaged macOS fullscreen is excluded from this assessment. In the earlier attempt
+with the display locked, `data-full-screen` stayed false after the entry request.
+That result is inconclusive. The successful development-host run covers a different executable.
