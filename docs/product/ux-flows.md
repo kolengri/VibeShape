@@ -295,11 +295,19 @@ is focused opens the same revision-checked rename dialog as Rename project in th
 is unavailable for read-only documents or while project actions are blocked. Closing the dialog
 restores focus to its originating tab or the application-menu trigger.
 
-If the project still has its original default name, **Suggest a name with AI** fills the rename
-field with an editable suggestion. **Set up AI name suggestions** configures a Direct API model
-when needed. Desktop uses the operating system's preferred language, and the web editor uses the
-browser's preferred language. Only the explicit suggestion action sends a short list of part,
-feature, sketch and variable labels to the selected endpoint. **Rename project** saves the name.
+The rename dialog selects the current name for replacement. For an originally untitled project,
+**Suggest with Codex** (or the connected external agent) fills in an editable suggestion.
+Desktop runs the same adapter and selected model in a separate read-only session without
+attaching the project MCP server or adding a turn to the project chat. It uses the system language.
+The adapter can retain its own session history and local configuration. An agent failure never
+retries through Direct API. Agents without a read-only mode, including Jev, use the separate
+Direct API controls instead.
+
+The web editor uses the browser language and the configured Direct API model. **Set up AI** opens
+model settings when needed. Only an explicit suggestion request sends a short list of part,
+feature, sketch and variable labels. Typing or closing discards pending suggestions. **Rename**
+or Enter saves the edited name.
+
 The packaged editor and Cloudflare Pages allow the built-in Ollama, LM Studio and OpenAI endpoint
 presets. The rename dialog shows the receiving origin before sending labels. All providers must
 allow requests from the editor origin through CORS. For a local LM Studio server, enable CORS.

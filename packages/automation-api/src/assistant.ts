@@ -5,6 +5,14 @@ import { assistantAgentPresets, assistantExternalAgentSchema } from "./assistant
 export { assistantExternalAgentSchema } from "./assistant-agents"
 
 import { assistantJevAgentSchema, assistantJevCredentialsSchema } from "./assistant-jev"
+import { projectNameContextSchema, suggestedNameSchema } from "./assistant-project-name"
+
+export {
+  type ProjectNameContext,
+  projectNamePrompt,
+  suggestedNameSchema,
+} from "./assistant-project-name"
+
 import { utf8StringBytes } from "./query-byte-budget"
 
 export const ASSISTANT_REQUEST_CHANNEL = "vibeshape:assistant:request"
@@ -226,6 +234,8 @@ export const assistantConnectSchema = assistantConnectionTestSchema.safeExtend({
   resumeSessionId: id.optional(),
 })
 export const assistantScopeSchema = z.strictObject(scope)
+const nameRequest = z.strictObject({ ...scope, requestId: id })
+const suggestProjectName = nameRequest.extend({ context: projectNameContextSchema })
 export const assistantPromptSchema = z
   .strictObject({
     ...scope,
@@ -321,12 +331,15 @@ export const assistantResultSchema = z.discriminatedUnion("ok", [
   z.strictObject({
     ok: z.literal(true),
     value: assistantSnapshotSchema,
+    suggestedName: suggestedNameSchema.optional(),
     steerOutcome: z.enum(["injected", "startedNewTurn"]).optional(),
   }),
   z.strictObject({ ok: z.literal(false), code: assistantErrorCodeSchema }),
 ])
 export const assistantRequestSchema = z.discriminatedUnion("operation", [
   z.strictObject({ operation: z.literal("connect"), input: assistantConnectSchema }),
+  z.strictObject({ operation: z.literal("suggestProjectName"), input: suggestProjectName }),
+  z.strictObject({ operation: z.literal("cancelProjectName"), input: nameRequest }),
   z.strictObject({ operation: z.literal("prompt"), input: assistantPromptSchema }),
   z.strictObject({ operation: z.literal("steer"), input: assistantSteerSchema }),
   z.strictObject({ operation: z.literal("cancel"), input: assistantScopeSchema }),
@@ -391,6 +404,8 @@ export type AssistantBridge = Readonly<{
   testConnection?(
     input: z.infer<typeof assistantConnectionTestSchema>,
   ): Promise<AssistantConnectionTestResult>
+  suggestProjectName?(input: z.infer<typeof suggestProjectName>): Promise<AssistantResult>
+  cancelProjectName?(input: z.infer<typeof nameRequest>): Promise<AssistantResult>
   prompt(input: z.input<typeof assistantPromptSchema>): Promise<AssistantResult>
   steer?(input: z.input<typeof assistantSteerSchema>): Promise<AssistantResult>
   cancel(input: z.infer<typeof assistantScopeSchema>): Promise<AssistantResult>

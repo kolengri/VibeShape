@@ -64,6 +64,8 @@ export function exposeAssistantBridge(
         return { ok: false, code: "request-failed", stage: "agent" }
       }
     },
+    suggestProjectName: (input) => invoke({ operation: "suggestProjectName", input }),
+    cancelProjectName: (input) => invoke({ operation: "cancelProjectName", input }),
     prompt: (input) => invoke({ operation: "prompt", input }),
     steer: (input) => invoke({ operation: "steer", input }),
     cancel: (input) => invoke({ operation: "cancel", input }),

@@ -71,6 +71,7 @@ export function DocumentRenameDialog({
     fieldLabel: t("fieldLabel"),
     invalidName: t("invalidName"),
     save: t("save"),
+    shortSave: t("shortSave"),
     saveFailed: t("saveFailed"),
     staleRevision: t("staleRevision"),
     title: t("title"),

@@ -24,6 +24,7 @@ import { prepareCodexMcpLaunch, supportsCodexMcpRuntimeConfig } from "./assistan
 import { createAssistantConnectionTests } from "./assistant-connection-test"
 import type { createAssistantLaunchResolver } from "./assistant-jev-runtime"
 import { createAssistantPermissions } from "./assistant-permissions"
+import { requestProjectName } from "./assistant-project-name"
 import { assistantPromptContent } from "./assistant-prompt-content"
 import { createAssistantQuestions } from "./assistant-questions"
 import {
@@ -55,6 +56,8 @@ type ThreadStatus = NonNullable<ReturnType<typeof assistantSteeringThreadStatus>
 type TerminalThreadStatus = Exclude<ThreadStatus, "active">
 type Owner = {
   snapshot: AssistantSnapshot
+  namingLaunch?: AssistantProcessLaunch
+  naming?: { id: string; controller: AbortController; done: Promise<string> }
   preferencesKey: string
   toolTargets: ReturnType<typeof createAssistantToolTargetTracker>
   process: ChildProcessWithoutNullStreams | null
@@ -249,6 +252,8 @@ export function createAssistantService(options: AssistantServiceOptions) {
     return value
   }
   function releaseAssistantResources(owner: Owner) {
+    owner.naming?.controller.abort()
+    delete owner.namingLaunch
     owner.toolTargets.clear()
     owner.externalTurn = null
     clearTimeout(owner.externalTimer)
@@ -270,6 +275,7 @@ export function createAssistantService(options: AssistantServiceOptions) {
         options.whenMcpClientReleased?.(owner.snapshot.projectId) ?? Promise.resolve()
       const pending = Promise.all([
         killAssistantProcess(child),
+        owner.naming?.done.catch(() => undefined),
         settleShutdown(released, options.shutdownTimeoutMs ?? 2000),
       ])
       owner.stopping = Promise.all([owner.stopping, pending]).then(() => undefined)
@@ -432,11 +438,10 @@ export function createAssistantService(options: AssistantServiceOptions) {
     input: Extract<AssistantRequest, { operation: "connect" }>["input"],
   ) {
     if (!isCurrent(owner) || disposed) throw new AssistantFailure("stale-session")
-    const prepared = prepareCodexMcpLaunch(
-      resolveLaunch(input),
-      owner.mcp,
-      options.env ?? process.env,
-    )
+    const launch = resolveLaunch(input)
+    // Jev is a CAD-only agent and requires the project MCP server.
+    if ("command" in input.agent) owner.namingLaunch = launch
+    const prepared = prepareCodexMcpLaunch(launch, owner.mcp, options.env ?? process.env)
     const child = spawnAssistantProcess({ ...options, ...prepared.launch }, (code) => {
       if (owner.process) stop(owner, code)
     })
@@ -1018,7 +1023,41 @@ export function createAssistantService(options: AssistantServiceOptions) {
       return { ok: true, value: { ...owner.snapshot } }
     }
     if (!owner.process || !owner.connection) return failure("agent-exited")
+    if (request.operation === "suggestProjectName") return suggestProjectName(owner, request.input)
+    if (request.operation === "cancelProjectName") {
+      if (owner.naming?.id === request.input.requestId) owner.naming.controller.abort()
+      return { ok: true, value: { ...owner.snapshot } }
+    }
     return dispatchConnectedRequest(owner, request)
+  }
+  async function suggestProjectName(
+    owner: Owner,
+    input: Extract<AssistantRequest, { operation: "suggestProjectName" }>["input"],
+  ): Promise<AssistantResult> {
+    if (!owner.namingLaunch) return failure("unsupported")
+    const ready = preparePrompt(owner, [])
+    if (!ready.ok) return failure(ready.code)
+    if (owner.naming) return failure("agent-busy")
+    const controller = new AbortController()
+    const model = owner.snapshot.currentModelId
+    const done = requestProjectName(
+      options,
+      owner.namingLaunch,
+      model,
+      input.context,
+      controller.signal,
+    )
+    owner.naming = { id: input.requestId, controller, done }
+    try {
+      const suggestedName = await done
+      if (controller.signal.aborted || owner.snapshot.currentModelId !== model)
+        return failure("stale-session")
+      return { ok: true, value: { ...owner.snapshot }, suggestedName }
+    } catch {
+      return failure(controller.signal.aborted ? "stale-session" : "request-failed")
+    } finally {
+      delete owner.naming
+    }
   }
   function dispatchConnectedRequest(
     owner: Owner,
