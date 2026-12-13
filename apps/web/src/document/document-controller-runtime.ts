@@ -3436,10 +3436,13 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
   }
 
   async function listLocalProjects(
-    options?: Parameters<BrowserProjectRepository["listProjects"]>[0],
+    options?: Parameters<BrowserProjectRepository["listProjects"]>[0] & { retryOpen?: boolean },
   ): Promise<LocalProjectListResult> {
     if (!activeRepository || (state.status !== "ready" && state.status !== "library"))
       return unavailableProjectFileResult()
+    // Dexie retains a failed open. Let the next catalog read reopen it on explicit Retry.
+    if (options?.retryOpen && state.status === "library" && activeDatabase?.hasFailed())
+      activeDatabase.close({ disableAutoOpen: false })
     const result = await activeRepository.listProjects(options)
     return result.ok
       ? { ok: true, projects: result.value }
