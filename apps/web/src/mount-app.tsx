@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client"
 import { App } from "./app"
 import { i18n } from "./i18n"
 import { ApplicationNoticesProvider } from "./shell/application-notices"
+import { OfflineInstallation } from "./shell/offline-installation"
 import "./styles.css"
 
 const rootElement = document.getElementById("root")
@@ -35,7 +36,9 @@ createRoot(rootElement).render(
         <TooltipProvider delayDuration={500} skipDelayDuration={100}>
           <ActivityProvider>
             <ApplicationNoticesProvider>
-              <App />
+              <OfflineInstallation>
+                <App />
+              </OfflineInstallation>
             </ApplicationNoticesProvider>
           </ActivityProvider>
         </TooltipProvider>

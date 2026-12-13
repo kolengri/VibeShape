@@ -367,14 +367,18 @@ function replayPortableEvents(events: readonly DocumentEvent[]) {
   return snapshot
 }
 
-function validatePortableProject(snapshot: DocumentSnapshot, events: readonly DocumentEvent[]) {
+function validatePortableProject(
+  snapshot: DocumentSnapshot | null,
+  events: readonly DocumentEvent[],
+) {
   const replayed = replayPortableEvents(events)
-  if (canonicalJson(replayed) !== canonicalJson(snapshot)) {
+  if (snapshot && canonicalJson(replayed) !== canonicalJson(snapshot)) {
     throw persistenceInvariantError(
       "corrupt-history",
       "The portable event history does not reproduce its document snapshot.",
     )
   }
+  return snapshot ?? replayed
 }
 
 function importedProjectRecord(input: z.output<typeof portableProjectImportSchema>): ProjectRecord {
@@ -771,13 +775,7 @@ export class LocalDocumentRepository {
         documentId.data,
         project.headRevision,
       ])
-      const snapshot = snapshotRecord ? await validStoredSnapshot(snapshotRecord) : null
-      if (!snapshot) {
-        throw persistenceInvariantError(
-          "corrupt-history",
-          "The persisted project head snapshot is invalid.",
-        )
-      }
+      const stored = snapshotRecord ? await validStoredSnapshot(snapshotRecord) : null
       const eventRecords = await this.database.events
         .where("[documentId+revision]")
         .between([documentId.data, 1], [documentId.data, project.headRevision], true, true)
@@ -799,7 +797,12 @@ export class LocalDocumentRepository {
         }
         events.push(event)
       }
-      validatePortableProject(snapshot, events)
+      const snapshot = validatePortableProject(stored, events)
+      if (snapshot.id !== project.documentId || snapshot.revision !== project.headRevision)
+        throw persistenceInvariantError(
+          "corrupt-history",
+          "The legacy journal does not reach the saved head.",
+        )
       return { ok: true, value: { snapshot, events } }
     } catch (error) {
       return { ok: false, diagnostic: classifyPersistenceError(error) }

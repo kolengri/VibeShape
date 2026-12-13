@@ -23,7 +23,7 @@ export const stepProducerReportSchema = z.strictObject({
   protocolVersion: z.literal(GEOMETRY_PROTOCOL_VERSION),
   producer: z.strictObject({
     adapter: z.literal("replicad"),
-    adapterVersion: z.literal("spike-controlled-1"),
+    adapterVersion: z.literal("spike-controlled-2"),
     replicadVersion: z.literal("0.23.1"),
     opencascadePackageVersion: z.literal(
       `controlled-${OCCT_BUILD_INPUTS.sources.occt.revision.slice(0, 12)}`,

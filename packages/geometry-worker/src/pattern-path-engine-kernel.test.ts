@@ -3,6 +3,7 @@ import { featureEvaluationInputSchema } from "@vibeshape/protocol"
 import { getOC } from "replicad"
 import { vi } from "../../../tests/unit/support/bun-test"
 import { type FeatureEvaluationInput, ReplicadGeometryEngine } from "./engine"
+import { PatternMeshBudget, PatternMeshLimitError } from "./occt-mesh"
 
 const engine = new ReplicadGeometryEngine()
 const documentId = "path-pattern-engine"
@@ -174,6 +175,134 @@ function supportedPathPattern(): FeatureEvaluationInput {
   })
 }
 
+describe("Pattern display mesh budget", () => {
+  function sphere(radius: number) {
+    return featureInput({
+      id: boxId,
+      typeId: "sphere",
+      schemaVersion: 1,
+      contentHash: boxHash,
+      parameters: { radius, origin: [0, 0, 0] },
+    })
+  }
+  function pattern(count: number, contentHash = patternHash) {
+    return featureInput({
+      id: patternId,
+      typeId: "pattern",
+      schemaVersion: 1,
+      contentHash,
+      dependency: { featureId: boxId, contentHash: boxHash, outputRole: "result" },
+      parameters: { kind: "linear", count, axis: "X", spacing: 250 },
+    })
+  }
+
+  it("refines cached copies from one fresh seed without retaining the coarse display mesh", async () => {
+    try {
+      await evaluate(sphere(20))
+      const input = pattern(4)
+      const preview = await evaluate({
+        ...input,
+        mesh: { chordTolerance: 0.5, angularTolerance: 0.5 },
+      })
+      const calls = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+      try {
+        const refined = await evaluate(input)
+        expect(refined.cache.brepHit).toBe(true)
+        expect(refined.mesh.indices.length).toBeGreaterThan(preview.mesh.indices.length)
+        expect(refined.shape.volume).toBeCloseTo(preview.shape.volume, 5)
+        expect(refined.bodies).toHaveLength(4)
+        for (const [index, body] of (refined.bodies ?? []).entries()) {
+          expect(body.mesh.indices.length * 4).toBe(refined.mesh.indices.length)
+          expect(new Set(body.mesh.triangleFaceIds)).toEqual(
+            new Set(
+              body.topologyCandidates
+                .filter((c) => c.kind === "face")
+                .map((c) => c.meshFaceId ?? -1),
+            ),
+          )
+          expect(Math.max(...body.mesh.positions.filter((_, i) => i % 3 === 0))).toBeCloseTo(
+            index * 250 + 20,
+            1,
+          )
+        }
+        expect(calls).toHaveBeenCalledTimes(1)
+      } finally {
+        calls.mockRestore()
+      }
+    } finally {
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+
+  it("counts face IDs, normals, aggregate and transfer copies up to exactly 256 MiB", () => {
+    const budget = new PatternMeshBudget()
+    // Positions and normals occupy 48 MiB. Indices and face IDs occupy the remaining 16 MiB.
+    budget.reserve(2 ** 21, 0)
+    budget.reserve(0, 2 ** 20)
+    expect(() => budget.reserve(0, 1)).toThrow(PatternMeshLimitError)
+  })
+
+  it("rejects oversized projected copies without replacing an earlier exact pattern", async () => {
+    try {
+      await evaluate(sphere(100))
+      const small = pattern(2)
+      const original = await evaluate(small)
+      const owned = engine.getHealth().ownedShapeCount
+      const failed = await engine.evaluateFeature(pattern(256, "f".repeat(64)), vi.fn())
+      expect(failed).toMatchObject({
+        ok: false,
+        diagnostic: {
+          code: "invalid-feature-geometry",
+          userActionable: true,
+          message: expect.stringContaining("Reduce the instance count"),
+        },
+      })
+      expect(engine.getHealth().ownedShapeCount).toBe(owned)
+      // Borrowing a body for export invalidates projection history. Native fallback still charges the budget.
+      await engine.exportDocument({
+        documentId,
+        features: [
+          { featureId: patternId, contentHash: patternHash, outputRole: "pattern.instance.1" },
+        ],
+        format: "stl",
+      })
+      const reserve = vi.spyOn(PatternMeshBudget.prototype, "reserve")
+      try {
+        reserve.mockImplementationOnce(() => {
+          throw new PatternMeshLimitError()
+        })
+        expect(await engine.evaluateFeature(small, vi.fn())).toMatchObject({
+          ok: false,
+          diagnostic: {
+            userActionable: true,
+            message: expect.stringContaining("Reduce the instance count"),
+          },
+        })
+        expect(engine.getHealth().ownedShapeCount).toBe(owned)
+      } finally {
+        reserve.mockRestore()
+      }
+      const reads = vi.spyOn(getOC().BRep_Tool, "Triangulation")
+      try {
+        const reused = await evaluate(small)
+        expect(reused.cache.brepHit).toBe(true)
+        expect(reused.shape.volume).toBeCloseTo(original.shape.volume, 5)
+        expect(reused.bodies?.map((body) => body.outputRole)).toEqual([
+          "pattern.instance.0",
+          "pattern.instance.1",
+        ])
+        expect(reads).toHaveBeenCalledTimes(2)
+      } finally {
+        reads.mockRestore()
+      }
+    } finally {
+      engine.disposeDocument(documentId)
+      expect(engine.getHealth().ownedShapeCount).toBe(0)
+    }
+  })
+})
+
 describe("path Pattern engine evaluation", () => {
   it("meshes one seed and joins the exact per-copy faces in authored order", async () => {
     await evaluate(boxInput())
@@ -210,6 +339,11 @@ describe("path Pattern engine evaluation", () => {
         offset += body.mesh.positions.length / 3
       }
       expect(Math.max(...result.mesh.indices)).toBe(offset - 1)
+      reads.mockClear()
+      const cached = await evaluate(pathPattern({ mode: "equal" }))
+      expect(cached.cache.brepHit).toBe(true)
+      expect(reads).toHaveBeenCalledTimes(6)
+      expect(cached.mesh).toEqual(result.mesh)
     } finally {
       clock.mockRestore()
       reads.mockRestore()

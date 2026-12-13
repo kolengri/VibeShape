@@ -4,7 +4,7 @@ import type { treeInputs } from "./unit-test-files"
 type Input = Awaited<ReturnType<typeof treeInputs>>[number]
 const engine = "packages/geometry-worker/src/engine.ts"
 export const reviewedGeometryEngineHash =
-  "07ae4f4eda96c56f5c63fdd0d7d8cbf92acf82ebc6531b25a0b2df89668429c7"
+  "0b6b536206e6b32f32d3957ed50569ba2fd8b13520850dacba47e671d8142f73"
 const reflectedGlobals = new Map([
   ["tests/unit/support/dom.ts", "6ea7655949bb970b91af80fa86b8961f920bffe3e21c6fc848327223aecd26f7"],
   [

@@ -1,6 +1,5 @@
 import {
   canonicalJson,
-  type DocumentId,
   type DocumentSnapshotV2,
   type DocumentSnapshotV3,
   type DocumentSnapshotV4,
@@ -21,13 +20,14 @@ import {
   storeAuthoritySnapshot,
   validAuthoritySnapshot,
 } from "./authority-records"
-import { authorityEventsThrough } from "./authority-recovery"
+import { authorityEventsThrough, recoverAuthoritySnapshot } from "./authority-recovery"
 import {
   type PortableProjectV3,
   type PortableProjectV4,
   type PortableProjectV5,
   type PortableProjectV6,
   type PortableProjectV7,
+  type ProjectAuthorityRecord,
   type ProjectRecordV2,
   type ProjectRecordV3,
   type ProjectRecordV4,
@@ -161,20 +161,22 @@ function validatePortableAuthority(
   return legacySnapshot
 }
 
-async function exactSnapshot(
-  database: VibeShapeDatabase,
-  documentId: DocumentId,
-  revision: number,
-) {
-  const snapshot = await validAuthoritySnapshot(
-    await database.snapshotsV1.get([documentId, revision]),
+export async function portableHead(database: VibeShapeDatabase, project: ProjectAuthorityRecord) {
+  const stored = await validAuthoritySnapshot(
+    await database.snapshotsV1.get([project.documentId, project.headRevision]),
   )
-  if (!snapshot)
+  // Recovery may return an earlier usable revision. Export must preserve the exact saved head.
+  const snapshot = stored ?? (await recoverAuthoritySnapshot(database, project)).snapshot
+  if (
+    snapshot.id !== project.documentId ||
+    snapshot.revision !== project.headRevision ||
+    snapshot.schemaVersion !== project.schemaVersion
+  )
     throw persistenceInvariantError(
       "corrupt-history",
-      "The exact authority snapshot is missing or invalid.",
+      "The saved project head cannot be reproduced.",
     )
-  return snapshot
+  return { snapshot, recovered: !stored }
 }
 
 async function checkpoint(
@@ -321,13 +323,19 @@ export async function exportDocumentAuthority(
         "invalid-input",
         "Authored export requires a V2 or V3 document.",
       )
-    const snapshot = await exactSnapshot(database, project.documentId, project.headRevision)
+    const { snapshot, recovered } = await portableHead(database, project)
     if (snapshot.schemaVersion === 1)
       throw persistenceInvariantError(
         "corrupt-history",
         "The authority head and snapshot versions disagree.",
       )
-    return { ok: true, value: await assembleComplete(database, project, snapshot) }
+    const value = await assembleComplete(database, project, snapshot)
+    if (recovered && value.historyMode !== "complete")
+      throw persistenceInvariantError(
+        "corrupt-history",
+        "A recovered head requires a complete journal.",
+      )
+    return { ok: true, value }
   } catch (error) {
     return { ok: false, diagnostic: classifyPersistenceError(error) }
   }

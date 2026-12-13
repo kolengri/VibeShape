@@ -190,11 +190,11 @@ function useProjectLibrary(status: DocumentControllerState["status"]) {
   const [library, setLibrary] = useState<ProjectLibraryState>({ status: "loading", projects: [] })
   const listRequestRef = useRef(0)
   const recoveringRef = useRef(false)
-  const loadProjects = useCallback(async () => {
+  const loadProjects = useCallback(async (retryOpen = false) => {
     const request = listRequestRef.current + 1
     listRequestRef.current = request
     setLibrary((current) => ({ status: "loading", projects: current.projects }))
-    const result = await listLocalProjects().catch(() => ({ ok: false as const }))
+    const result = await listLocalProjects({ retryOpen }).catch(() => ({ ok: false as const }))
     if (listRequestRef.current !== request) return
     setLibrary(
       result.ok
@@ -205,7 +205,7 @@ function useProjectLibrary(status: DocumentControllerState["status"]) {
 
   const retryProjects = async () => {
     if (recoveringRef.current) return
-    if (status !== "error") return loadProjects()
+    if (status !== "error") return loadProjects(true)
     recoveringRef.current = true
     const request = ++listRequestRef.current
     setLibrary({ status: "loading", projects: [] })

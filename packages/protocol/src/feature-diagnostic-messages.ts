@@ -15,6 +15,7 @@ export function featureForwardsDiagnosticMessage(
     case "org.vibeshape.feature.part-design.fillet":
     case "org.vibeshape.feature.part-design.draft":
     case "org.vibeshape.feature.part-design.scale":
+    case "org.vibeshape.feature.part-design.pattern":
     case "org.vibeshape.feature.part-design.thicken":
       return true
     default:

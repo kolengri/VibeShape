@@ -40,7 +40,7 @@ describe("independent STEP evidence contract", () => {
       protocolVersion: GEOMETRY_PROTOCOL_VERSION,
       producer: {
         adapter: "replicad",
-        adapterVersion: "spike-controlled-1",
+        adapterVersion: "spike-controlled-2",
         replicadVersion: "0.23.1",
         opencascadePackageVersion: `controlled-${OCCT_BUILD_INPUTS.sources.occt.revision.slice(0, 12)}`,
         opencascadeSourceRevision: OCCT_BUILD_INPUTS.sources.occt.revision,
@@ -60,12 +60,14 @@ describe("independent STEP evidence contract", () => {
     } as const
 
     expect(stepProducerReportSchema.safeParse(producerReport).success).toBe(true)
-    expect(
-      stepProducerReportSchema.safeParse({
-        ...producerReport,
-        producer: { ...producerReport.producer, adapterVersion: "spike-2" },
-      }).success,
-    ).toBe(false)
+    for (const adapterVersion of ["spike-controlled-1", "spike-2", "spike-3"]) {
+      expect(
+        stepProducerReportSchema.safeParse({
+          ...producerReport,
+          producer: { ...producerReport.producer, adapterVersion },
+        }).success,
+      ).toBe(false)
+    }
   })
 
   it("accepts only passing finite FreeCAD evidence", () => {

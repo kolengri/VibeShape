@@ -14,6 +14,9 @@ describe("featureForwardsDiagnosticMessage", () => {
     ["fillet", 3],
     ["draft", 1],
     ["scale", 1],
+    ["pattern", 1],
+    ["pattern", 2],
+    ["pattern", 3],
     ["thicken", 1],
     ["press-pull", 2],
   ] as const)("forwards %s v%s kernel messages", (name, version) => {

@@ -32,7 +32,8 @@ test("the native update menu downloads a verified image once and releases its ac
     ],
   }
   const bootstrap = `
-const {dialog, Menu} = require('electron');
+const {app, dialog, Menu} = require('electron');
+app.getVersion = () => '0.1.0';
 globalThis.desktopUpdateFixture = {dialogs: [], apiCalls: 0, downloads: 0, saves: 0, choice: 1};
 dialog.showMessageBox = async options => {
   const receipt = globalThis.desktopUpdateFixture;
@@ -75,6 +76,12 @@ require(${JSON.stringify(join(root, "apps/desktop/dist/main.cjs"))});
         ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("check-for-updates")?.enabled,
       )
     const receipt = () => native.evaluate(() => Reflect.get(globalThis, "desktopUpdateFixture"))
+    // Source launches check only on request. Decline the first offer before testing download.
+    await expect.poll(enabled).toBe(true)
+    expect(await receipt()).toMatchObject({ apiCalls: 0, dialogs: [] })
+    await native.evaluate(({ Menu }) => {
+      Menu.getApplicationMenu()?.getMenuItemById("check-for-updates")?.click()
+    })
     await expect.poll(receipt).toMatchObject({
       apiCalls: 1,
       downloads: 0,

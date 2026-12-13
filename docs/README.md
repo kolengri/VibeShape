@@ -1,7 +1,7 @@
 # VibeShape documentation
 
-Current delivery priorities: [Local CAD and MCP development plan](product/local-cad-and-mcp-development-plan.md)
-(working-tree audit, 2026-09-04).
+Start with the [release roadmap](roadmap.md) for priorities and the
+[CAD and MCP plan](product/local-cad-and-mcp-development-plan.md) for acceptance models and dated evidence.
 
 Native application delivery: [macOS](desktop-macos.md) and [Windows x64](desktop-windows.md).
 
@@ -54,7 +54,10 @@ The documents use these terms:
 - Product functionality follows a microkernel plus cohesive first-party module model; modularity does not make trusted kernel services installable extensions.
 - MCP is a local external adapter over bounded resources and the ordinary draft/command path, not a privileged document mutation API.
 
-## Decisions to confirm in Phase 0
+## Historical Phase 0 decisions
+
+These summaries describe the original experiments. Version numbers, estimates and open items
+below belong to those experiments. Follow the [roadmap](roadmap.md) for current delivery status.
 
 SPK-001 is **Pass — Phase 0 stop/go gate cleared**. Its controlled package is built from verified archives with the reviewed destructor correction; all 1,000-operation lifecycle blocks retain zero bytes, post-warmup live allocation drifts by 448 bytes across four further full batches, worker initialization p95 is 178.5 ms, and complete-fixture p95 is 278.8 ms on the declared Apple M1 baseline. Headless FreeCAD 1.1.3 imports the exact browser STEP output as one valid solid with matching volume and bounds. The controlled artifact remains quarantined until the production facade and extended corpus are reviewed.
 

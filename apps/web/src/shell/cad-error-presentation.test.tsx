@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { documentSnapshotSchema } from "@vibeshape/domain"
 import { modelDiagnosticEntrySchema } from "@vibeshape/domain/model-diagnostics"
 import { I18nProvider } from "@vibeshape/i18n/provider"
+import { TooltipProvider } from "@vibeshape/ui/components/tooltip"
 import { i18n } from "../i18n"
 import { CadErrorPresentation, cadErrorKind } from "./cad-error-presentation"
 
@@ -27,10 +28,17 @@ const entry = (code: string, values = {}) =>
   })
 afterEach(cleanup)
 
-function show(diagnostic: ReturnType<typeof entry>) {
+function show(diagnostic: ReturnType<typeof entry>, rawDiagnostic?: string) {
   return render(
     <I18nProvider i18n={i18n} initialLocale="en">
-      <CadErrorPresentation diagnostics={[diagnostic]} snapshot={snapshot} />
+      <TooltipProvider>
+        <CadErrorPresentation
+          diagnostics={[diagnostic]}
+          snapshot={snapshot}
+          rawDiagnostic={rawDiagnostic}
+          contextLabels={["Private section"]}
+        />
+      </TooltipProvider>
     </I18nProvider>,
   )
 }
@@ -44,6 +52,22 @@ describe("CAD error presentation", () => {
       "Restore a closed region in the sketch, or select another profile.",
     )
     expect(screen.getAllByRole("alert")).toHaveLength(1)
+  })
+
+  it("excludes arbitrary codes, nested values, labels and raw messages from the shareable summary", () => {
+    show(
+      entry("org.vibeshape.private.project", { reason: "secret", path: { token: "sensitive" } }),
+      "/private/file.step",
+    )
+    const alert = screen.getByRole("alert")
+    expect(alert.textContent).toContain("Private section")
+    const raw = alert.querySelector("pre")?.textContent
+    expect(raw).toContain("/private/file.step")
+    expect(raw).toContain("sensitive")
+    expect(raw).toContain(featureId)
+    const field = screen.getByLabelText("CAD summary")
+    expect(field).toBeInstanceOf(HTMLTextAreaElement)
+    expect(field.textContent).toBe("VibeShape CAD/1 feature unknown inspect-feature")
   })
 
   it("distinguishes an unreachable extrusion end from missing sketch support", () => {

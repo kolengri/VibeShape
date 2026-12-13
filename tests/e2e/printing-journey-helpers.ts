@@ -49,21 +49,10 @@ export function printingSuccess<Value>(
   return result.value
 }
 
-export function mountingPlateSketches() {
-  let entity = 100
-  let constraint = 200
-  const rectangle = createRectangleSketch({
-    id: plateIds.outline,
-    label: "Plate outline",
-    plane: "xy",
-    width: createLengthQuantity(80, "mm", "#plateWidth"),
-    height: createLengthQuantity(40, "mm", "#plateDepth"),
-    createEntityId: () => sketchEntityIdSchema.parse(id(entity++)),
-    createConstraintId: () => sketchConstraintIdSchema.parse(id(constraint++)),
-  })
+export function positiveRectangleProfile(rectangle: ReturnType<typeof createRectangleSketch>) {
   const profile = rectangleSketchProfileSelector(rectangle)
-  if (!profile) throw new Error("The plate outline must expose a rectangular profile.")
-  // Projected dimensions use first minus second; preserve the authored positive XY placement.
+  if (!profile) throw new Error("The sketch must expose a rectangular profile.")
+  // Projected dimensions use first minus second. Preserve the authored positive XY placement.
   const outline = sketchRecordSchema.parse({
     ...rectangle,
     constraints: rectangle.constraints.map((constraint) =>
@@ -76,6 +65,22 @@ export function mountingPlateSketches() {
         : constraint,
     ),
   })
+  return { outline, profile }
+}
+
+export function mountingPlateSketches() {
+  let entity = 100
+  let constraint = 200
+  const rectangle = createRectangleSketch({
+    id: plateIds.outline,
+    label: "Plate outline",
+    plane: "xy",
+    width: createLengthQuantity(80, "mm", "#plateWidth"),
+    height: createLengthQuantity(40, "mm", "#plateDepth"),
+    createEntityId: () => sketchEntityIdSchema.parse(id(entity++)),
+    createConstraintId: () => sketchConstraintIdSchema.parse(id(constraint++)),
+  })
+  const { outline, profile } = positiveRectangleProfile(rectangle)
   const anchor = sketchEntityIdSchema.parse(id(300))
   const positions = [
     { x: 8, y: 8, xExpression: "#edgeOffset", yExpression: "#edgeOffset" },
@@ -135,6 +140,83 @@ export function mountingPlateSketches() {
   return { outline, profile, centers, pointIds }
 }
 
+export async function createPlateDraft(
+  call: (name: string, args: Record<string, unknown>) => Promise<unknown>,
+  base: number,
+) {
+  const mutate = async (
+    name: "create_variable" | "create_sketch" | "create_extrude" | "create_hole",
+    args: Record<string, unknown>,
+  ) => printingSuccess(localToolOutputs[name].parse(await call(name, args))).revision
+  const draft = printingSuccess(
+    localToolOutputs.create_draft.parse(await call("create_draft", { baseRevision: base })),
+  )
+  let revision = draft.revision
+  const definitions = [
+    { id: plateIds.width, name: "plateWidth", expression: "80 mm" },
+    { id: plateIds.depth, name: "plateDepth", expression: "40 mm" },
+    { id: plateIds.thickness, name: "plateThickness", expression: "4 mm" },
+    { id: plateIds.diameter, name: "screwDiameter", expression: "4.4 mm" },
+    { id: plateIds.offset, name: "edgeOffset", expression: "8 mm" },
+  ]
+  for (const [index, variable] of definitions.entries()) {
+    revision = await mutate("create_variable", {
+      draftId: draft.draftId,
+      baseRevision: revision,
+      commandId: printingCommand(500 + index),
+      variable: { schemaVersion: 0, ...variable },
+    })
+  }
+  const sketches = mountingPlateSketches()
+  revision = await mutate("create_sketch", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(510),
+    sketch: sketches.outline,
+  })
+  revision = await mutate("create_extrude", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(511),
+    featureId: plateIds.extrusion,
+    label: "Mounting plate",
+    dependencies: [],
+    references: [],
+    suppressed: false,
+    parameters: {
+      profile: sketches.profile,
+      distance: createLengthQuantity(4, "mm", "#plateThickness"),
+      symmetric: false,
+      operation: "new",
+    },
+  })
+  revision = await mutate("create_sketch", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(512),
+    sketch: sketches.centers,
+  })
+  revision = await mutate("create_hole", {
+    draftId: draft.draftId,
+    baseRevision: revision,
+    commandId: printingCommand(513),
+    featureId: plateIds.holes,
+    label: "Four screw clearance holes",
+    dependencies: [plateIds.extrusion],
+    references: [],
+    suppressed: false,
+    parameters: {
+      sketchId: plateIds.centers,
+      pointIds: sketches.pointIds,
+      targetBody: { schemaVersion: 0, featureId: plateIds.extrusion, outputRole: "result" },
+      diameter: createLengthQuantity(4.4, "mm", "#screwDiameter"),
+      direction: "forward",
+      extent: "through-all",
+    },
+  })
+  return { draft, revision, definitions, sketches }
+}
+
 export function expectPlateGeometry(
   entries: readonly ModelMeasurementEntry[] | undefined,
   width: number,
@@ -167,7 +249,12 @@ export async function reviewPrintingCommit(page: Page, local: PrintingMcpClient,
   return committed
 }
 
-function inspectStl(bytes: Buffer, expectedVolume: number) {
+export function inspectStl(
+  bytes: Buffer,
+  expectedVolume: number,
+  expectedMin: readonly [number, number, number],
+  expectedMax: readonly [number, number, number],
+) {
   const triangleCount = bytes.readUInt32LE(80)
   expect(triangleCount).toBeGreaterThan(12)
   expect(bytes.length).toBe(84 + triangleCount * 50)
@@ -199,31 +286,35 @@ function inspectStl(bytes: Buffer, expectedVolume: number) {
     }
   }
   expect(Math.abs(Math.abs(volume / 6) - expectedVolume)).toBeLessThan(expectedVolume * 0.002)
-  for (const [axis, expected] of [0, 0, 0].entries()) {
+  for (const [axis, expected] of expectedMin.entries()) {
     expect(min[axis]).toBeCloseTo(expected, 6)
-    expect(max[axis]).toBeCloseTo([90, 40, 4][axis] ?? 0, 6)
+    expect(max[axis]).toBeCloseTo(expectedMax[axis] ?? 0, 6)
   }
   return { triangleCount, volume: Math.abs(volume / 6), bounds: { min, max } }
 }
 
-async function saveMeshExport(
+export async function saveModelExport(
   local: PrintingMcpClient,
-  directory: string,
+  path: string,
   revision: number,
   format: "step" | "stl" | "3mf",
+  partId?: string,
 ) {
-  const response = await local.callTool({ name: "export_model", arguments: { revision, format } })
+  const response = await local.callTool({
+    name: "export_model",
+    arguments: { revision, format, partId },
+  })
   const link = response.content.find((item) => item.type === "resource_link")
   if (link?.type !== "resource_link") throw new Error(`The ${format} export has no resource link.`)
   const resource = await local.client.readResource({ uri: link.uri })
   const blob = resource.contents[0]
   if (!blob || !("blob" in blob)) throw new Error(`The ${format} export is not readable.`)
   const bytes = Buffer.from(blob.blob, "base64")
-  await writeFile(resolve(directory, `mounting-plate.${format}`), bytes)
+  await writeFile(path, bytes)
   return bytes
 }
 
-function inspectThreeMf(bytes: Buffer) {
+export function inspectThreeMf(bytes: Buffer) {
   const modelBytes = unzipSync(bytes)["3D/3dmodel.model"]
   if (!modelBytes) throw new Error("The 3MF archive has no core model.")
   const model = new TextDecoder().decode(modelBytes)
@@ -283,14 +374,23 @@ export async function savePrintingArtifacts(
   await mkdir(directory, { recursive: true })
   const measurement = expectPlateGeometry(info.measurements?.data.features, 90, 5.4)
   const revision = info.summary.revision
-  const step = await saveMeshExport(local, directory, revision, "step")
+  const step = await saveModelExport(
+    local,
+    resolve(directory, "mounting-plate.step"),
+    revision,
+    "step",
+  )
   expect(step.toString("utf8")).toContain("ISO-10303-21;")
   expect(step.toString("utf8").match(/CYLINDRICAL_SURFACE/g)).toHaveLength(4)
   const meshEvidence = inspectStl(
-    await saveMeshExport(local, directory, revision, "stl"),
+    await saveModelExport(local, resolve(directory, "mounting-plate.stl"), revision, "stl"),
     measurement.shape.volume,
+    [0, 0, 0],
+    [90, 40, 4],
   )
-  inspectThreeMf(await saveMeshExport(local, directory, revision, "3mf"))
+  inspectThreeMf(
+    await saveModelExport(local, resolve(directory, "mounting-plate.3mf"), revision, "3mf"),
+  )
   await savePlateScreenshot(page, directory)
   const backup = await saveNativeBackup(page, directory, revision)
   await writeFile(

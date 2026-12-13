@@ -13,6 +13,27 @@ const hashCodeUpperBound = 2_147_483_647
 interface OcctMeshOptions {
   tolerance: number
   angularTolerance: number
+  budget?: PatternMeshBudget | undefined
+}
+
+export class PatternMeshLimitError extends Error {
+  constructor() {
+    super(
+      "Pattern display mesh exceeds the memory limit. Reduce the instance count or simplify the source body.",
+    )
+  }
+}
+
+// Each named mesh also occurs in the aggregate. Both are cloned for document transfer.
+export class PatternMeshBudget {
+  #remaining = 256 * 1024 * 1024
+
+  reserve(nodes: number, triangles: number) {
+    // Three position and three normal floats per node, three indices and one face ID per triangle.
+    const bytes = 4 * (nodes * 24 + triangles * 16)
+    if (bytes > this.#remaining) throw new PatternMeshLimitError()
+    this.#remaining -= bytes
+  }
 }
 
 interface FaceMeshTarget {
@@ -134,6 +155,7 @@ function appendFaceMesh(
   opencascade: OpenCascadeInstance,
   face: TopoDS_Face,
   target: FaceMeshTarget,
+  budget?: PatternMeshBudget,
 ) {
   const location = new opencascade.TopLoc_Location_1()
   let triangulationHandle: Handle_Poly_Triangulation | undefined
@@ -143,10 +165,12 @@ function appendFaceMesh(
       return false
     }
 
+    const triangulation = triangulationHandle.get()
+    budget?.reserve(triangulation.NbNodes(), triangulation.NbTriangles())
     const transformation = location.IsIdentity() ? null : location.Transformation()
 
     try {
-      const nodeOffset = appendFaceNodes(triangulationHandle.get(), transformation, target)
+      const nodeOffset = appendFaceNodes(triangulation, transformation, target)
       appendFaceNormals(opencascade, face, triangulationHandle, transformation, target)
       appendFaceTriangles(opencascade, face, triangulationHandle, nodeOffset, target)
       return true
@@ -183,7 +207,7 @@ export function meshOcctShape(
       const groupStart = mesh.triangles.length
 
       try {
-        if (appendFaceMesh(opencascade, face, mesh)) {
+        if (appendFaceMesh(opencascade, face, mesh, options.budget)) {
           mesh.faceGroups.push({
             start: groupStart,
             count: mesh.triangles.length - groupStart,

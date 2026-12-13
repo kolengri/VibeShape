@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { DocumentControllerState } from "../document/document-controller"
 import { ApplicationHeader } from "../shell/application-header"
 import { ApplicationMenu } from "../shell/application-menu"
+import { OfflineStatus } from "../shell/offline-installation"
 
 export function ProjectLibraryPageLayout({
   controller,
@@ -26,6 +27,7 @@ export function ProjectLibraryPageLayout({
           <div className="grid gap-2">
             <h1 className="text-2xl font-semibold">{title}</h1>
             <p className="text-sm text-muted-foreground">{description}</p>
+            <OfflineStatus />
           </div>
           {children}
         </div>

@@ -35,7 +35,24 @@ mock.module("replicad", () => ({
       },
     },
   }),
-  measureShapeLinearProperties: () => ({ length: 10, centerOfMass: [5, 0, 0], delete: vi.fn() }),
+  measureShapeLinearProperties: () => ({
+    length: 10,
+    wrapped: { CentreOfMass: () => ({ X: () => 5, Y: () => 0, Z: () => 0, delete: vi.fn() }) },
+    delete: vi.fn(),
+  }),
+}))
+const samples = { ...(await import("./occt-topology-samples")) }
+mock.module("./occt-topology-samples", () => ({
+  ...samples,
+  collectTopology: ({ edges }: Shape3D, own: (edge: unknown) => unknown) => ({
+    faces: [],
+    edges: edges.map(own),
+  }),
+  edgeFrame: (curve: { startPoint: number[]; endPoint: number[] }) => ({
+    direction: [1, 0, 0],
+    start: curve.startPoint,
+    end: curve.endPoint,
+  }),
 }))
 mock.module("./edge-display-polyline", () => ({
   edgeDisplayPolyline: vi.fn((_edge, budget: number) =>
@@ -47,7 +64,6 @@ const { captureReplicadTopologySnapshot } = await import("./topology-signatures"
 const { edgeDisplayPolyline } = await import("./edge-display-polyline")
 
 function testEdges(count: number) {
-  const vector = (point: number[]) => ({ toTuple: () => point, delete: vi.fn() })
   return Array.from({ length: count }, (_, i) => ({
     wrapped: { bounds: [0, i, 0, 10, i, 0] },
     hashCode: i + 1,
@@ -55,9 +71,8 @@ function testEdges(count: number) {
       curveType: "BSPLINE",
       delete: vi.fn(),
       isClosed: false,
-      tangentAt: () => vector([1, 0, 0]),
-      startPoint: vector([0, i, 0]),
-      endPoint: vector([10, i, 0]),
+      startPoint: [0, i, 0],
+      endPoint: [10, i, 0],
     },
     delete: vi.fn(),
   }))

@@ -160,6 +160,7 @@ export function PatternTaskPanel(
         pickingRequest={props.patternPathPickRequest}
         onPickingContextChange={props.onPatternPathPickingContextChange}
         {...featureTaskFormProps(props, mode)}
+        previewDiagnostic={props.featurePreviewDiagnostic}
         variables={report.snapshot.variables}
       />
     </TaskPanelSurface>

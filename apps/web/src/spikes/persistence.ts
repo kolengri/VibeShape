@@ -260,7 +260,17 @@ async function verifyRecovery(
     ),
     "The valid event did not recover the corrupted latest snapshot.",
   )
+  const backup = requirePersistenceValue(await repository.exportPortableProject(documentId))
+  requireCondition(
+    canonicalJson(backup.snapshot) === canonicalJson(replayed.snapshot),
+    "The legacy backup did not reproduce the recovered head.",
+  )
   await database.events.update([documentId, 2], { checksum: "0".repeat(64) })
+  requirePersistenceFailure(
+    await repository.exportPortableProject(documentId),
+    "corrupt-history",
+    "The legacy backup accepted a lost revision.",
+  )
   const boundedLoss = requirePersistenceValue(await repository.recover(documentId))
   requireCondition(
     [boundedLoss.recoveredRevision === 1, boundedLoss.lostRevisionCount === 1].every(Boolean),
@@ -657,7 +667,17 @@ async function verifyVersionedRecovery(
     replayed.recoveredRevision === 3 && replayed.corruptRecords.includes("snapshot-v1:3"),
     "Versioned recovery did not replay a valid suffix after snapshot corruption.",
   )
+  const backup = requirePersistenceValue(await repository.exportPortableProjectV2(documentId))
+  requireCondition(
+    canonicalJson(backup.snapshot) === canonicalJson(replayed.snapshot),
+    "The promoted backup did not reproduce the recovered head.",
+  )
   await database.eventsV1.update([documentId, 3], { checksum: "0".repeat(64) })
+  requirePersistenceFailure(
+    await repository.exportPortableProjectV2(documentId),
+    "corrupt-history",
+    "The promoted backup accepted a lost revision.",
+  )
   const boundedLoss = requirePersistenceValue(await repository.recover(documentId))
   requireCondition(
     [boundedLoss.recoveredRevision === 2, boundedLoss.lostRevisionCount === 1].every(Boolean),

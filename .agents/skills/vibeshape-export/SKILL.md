@@ -21,6 +21,10 @@ Use [vibeshape-use](../vibeshape-use/SKILL.md) for session setup. Establish the 
 | Colored mesh for DCC tools that read Wavefront OBJ | OBJ: ZIP holding `model.obj` and `model.mtl`, millimeters, Z up |
 | Editable TypeScript recipe of supported modeling History | `export_design_recipe` at the exact committed revision, or **Scripts and macros… → Export design as script** |
 
+For browser-managed TypeScript/OCCT projects, if the latest snapshot is damaged, retry the
+`.vshape` backup at the saved revision without editing the project. Recovery requires a complete journal that reproduces that exact revision.
+If recovery stops earlier, preserve the original and report the failed backup.
+
 Native backups of projects with disconnected History inputs use `.vshape` V6 and retain the original repair recipes, downstream items, and suspended Part identities. Open them in a V6-capable editor; older readers reject this authority rather than silently dropping repair state. Geometry exports require a successfully rebuilt model.
 
 TypeScript recipe export is read-only on local and paired remote MCP, returning at most 128 KiB

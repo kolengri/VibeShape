@@ -29,7 +29,8 @@ test("native update failures use catalog copy and keep diagnostics out of dialog
     ],
   }
   const bootstrap = `
-const {dialog} = require('electron');
+const {app, dialog} = require('electron');
+app.getVersion = () => '0.1.0';
 globalThis.desktopUpdateErrors = {mode: 'network', dialogs: [], apiCalls: 0, downloads: 0};
 dialog.showMessageBox = async options => {
   globalThis.desktopUpdateErrors.dialogs.push(options);
@@ -65,8 +66,8 @@ require(${JSON.stringify(join(root, "apps/desktop/dist/main.cjs"))});
       native.evaluate(
         ({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("check-for-updates")?.enabled,
       )
-    await expect.poll(receipt).toMatchObject({ apiCalls: 1, dialogs: [] })
     await expect.poll(enabled).toBe(true)
+    expect(await receipt()).toMatchObject({ apiCalls: 0, dialogs: [] })
     const cases = [
       {
         mode: "network",
@@ -115,7 +116,7 @@ require(${JSON.stringify(join(root, "apps/desktop/dist/main.cjs"))});
           item?.click()
         }, scenario.mode)
         await expect.poll(receipt).toMatchObject({
-          apiCalls: index + 2,
+          apiCalls: index + 1,
           dialogs: expect.arrayContaining([
             expect.objectContaining({
               type: "error",

@@ -43,6 +43,11 @@ A full revolution has no duplicate endpoint: eight equally spaced instances over
 angle and the increment is span / (count - 1). Verify these semantics against the advertised schema.
 Use variables for count, radius/offset, spacing and span where the contract supports expressions.
 
+All body patterns count the seed toward the 2–256 instance range. The exact preview also
+limits display buffers to 256 MiB per pattern, including the combined mesh and transfer
+copies. If the preview exceeds that limit, reduce the count or simplify the source body
+and preview again before committing.
+
 For repeated cuts: create one exact seed cutter, pattern it with the intended parameters, inspect
 its current body roles, then subtract those patterned cutters from the intended exact target.
 Use a supported multi-tool operation only when discovery actually exposes it. Otherwise perform

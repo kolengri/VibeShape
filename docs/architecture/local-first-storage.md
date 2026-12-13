@@ -296,7 +296,13 @@ True multi-writer merge is not simulated and remains P2.
 - Rolling back the application shell never rolls back storage schema automatically.
 - Migrations are forward-safe; destructive migrations are backup-first.
 
-SPK-005 proves cached-shell offline reopen with a spike-only service worker and records the dirty-document activation decision. A real two-build waiting-worker upgrade remains an installed production release gate; the spike service worker is not the product PWA implementation.
+The [production worker](../../apps/web/offline-worker.js) installs a complete, integrity-checked
+[build inventory](../../scripts/offline-shell.ts) with one atomic cache operation. Each version owns
+a separate cache. Only activation removes obsolete shell caches. The worker never calls
+`skipWaiting`, opens IndexedDB or caches a project URL. Navigating to a project reuses the root
+HTML without its query. The [two-build test](../../apps/web/offline-editor.spec.ts) exercises
+failed installation, a pending update, offline reopen, backup import and same-schema rollback.
+SPK-005 remains an isolated storage experiment.
 
 ## Backup policy
 
@@ -306,6 +312,13 @@ the database name, document ID, and expected committed revision; the worker reus
 repository and format-version writer, then transfers the archive buffer back. A revision mismatch
 or changed active session rejects the result. Worker errors and timeouts terminate the worker and
 release the existing save-action lock for retry. Export does not change the persisted project head.
+
+If the saved head snapshot is absent or fails validation, backup can use journal recovery without
+an intervening edit. The recovered document must match the requested ID, schema and exact saved
+revision, and the complete export journal must reproduce it. A recovery that stops early, lacks
+a required promotion seed or can only establish a checkpoint cannot replace a missing head.
+The read-only checkpoint path for a valid stored head is unchanged. Backup never rewrites damaged
+records or acquires a writer lease to repair them.
 
 Import decoding and local-copy recovery, replay proof, and identity remapping run in the preparation
 worker. Final repository payload validation, persistence replay, and atomic publication still run on

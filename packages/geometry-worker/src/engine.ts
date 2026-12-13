@@ -208,6 +208,7 @@ import {
   exportMeshedOcctStl,
   joinPatternMeshes,
   meshOcctShape,
+  PatternMeshLimitError,
   tessellationPayload,
 } from "./occt-mesh"
 import { mirrorOcctShape } from "./occt-mirror"
@@ -252,7 +253,7 @@ import { inspectOcctSourceImport, rebuildOcctSourceImport } from "./occt-source-
 import { createOcctSweep } from "./occt-sweep"
 import { ThickenError, thickenOcctShape } from "./occt-thicken"
 import { threadOcctShape } from "./occt-thread"
-import { TransformMeshes } from "./occt-transform-mesh"
+import { type PatternCopyHistory, TransformMeshes } from "./occt-transform-mesh"
 import { revolveExtentInputsAreValid } from "./revolve-extent-inputs"
 import { revolveProfileCrossesAxis } from "./revolve-profile"
 import { resolveSelectedEdgeKeys } from "./selected-edge-resolver"
@@ -5101,6 +5102,7 @@ export type GeometryTopologyResolver = (
 export class ReplicadGeometryEngine implements GeometryKernelEngine {
   #transformValidations: TransformValidations = new WeakMap()
   #transformMeshes = new TransformMeshes()
+  #patternCopies: PatternCopyHistory = new WeakMap()
   readonly #ownedShapes = new OwnedShapeRegistry()
   readonly #topologySnapshots = new WeakMap<Shape3D, TopologyCaptureSnapshot>()
   readonly #modifierExtrusionShapes = new WeakSet<Shape3D>()
@@ -5207,7 +5209,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     const feature = parsed.feature
     // Boolean operations can change shared subshape tolerances without replacing the wrapper.
     if (feature.kind !== "scale" && feature.kind !== "placement" && feature.kind !== "mirror")
-      this.#invalidateTransforms()
+      this.#invalidateTransforms(feature.kind !== "pattern" && input.dependencies.length > 0)
     if (isBodyBundleFeature(feature))
       return this.#evaluateBodyBundle(
         input,
@@ -5330,7 +5332,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
   ): Promise<FeatureEvaluationResult> {
     const pattern: PatternEvaluation | undefined =
       feature.kind === "pattern"
-        ? { meshes: new TransformMeshes(), validations: new WeakMap() }
+        ? { meshes: new TransformMeshes(this.#patternCopies), validations: new WeakMap() }
         : undefined
     return this.#evaluateOwnedBundle(
       input,
@@ -5348,13 +5350,16 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           sourceAsset,
           pattern,
         ),
-      (error, cleanupSucceeded) =>
-        featureFailure(
+      (error, cleanupSucceeded) => {
+        if (cleanupSucceeded && error instanceof PatternMeshLimitError)
+          return actionableFeatureFailure("invalid-feature-geometry", error.message)
+        return featureFailure(
           "invalid-feature-geometry",
           cleanupSucceeded
             ? bodyBundleFailureMessage(feature, error)
             : "Named body evaluation failed and temporary shape cleanup did not complete.",
-        ),
+        )
+      },
       pattern,
     )
   }
@@ -5397,7 +5402,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
           opencascade,
           output,
           input.mesh,
-          source.brepHit ? undefined : pattern,
+          pattern,
           evaluation.bodySnapshots?.[index],
         )
         bodyMeshMs += result.tessellationMs
@@ -6034,7 +6039,8 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     )
   }
 
-  #invalidateTransforms() {
+  #invalidateTransforms(invalidatePatternCopies = true) {
+    if (invalidatePatternCopies) this.#patternCopies = new WeakMap()
     this.#transformValidations = new WeakMap()
     this.#transformMeshes = new TransformMeshes()
   }

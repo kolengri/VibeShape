@@ -134,19 +134,11 @@ async function writerLeaseCount(page: Page) {
   )
 }
 
-test.describe("native project file", () => {
-  test("adds the preview store without replacing version-one browser data", async ({ page }) => {
-    await seedVersionOneDatabase(page)
-    await page.goto("/")
-    await expect(
-      page
-        .getByRole("status", { name: "Project save status", exact: true })
-        .filter({ hasText: /^Saved$/ }),
-    ).toBeVisible()
-
-    const migration = await page.evaluate(
-      () =>
-        new Promise<{ cacheEntries: number; hasPreviewStore: boolean }>((resolve, reject) => {
+async function migrationState(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<{ cacheEntries: number; hasPreviewStore: boolean; hasAssetStore: boolean }>(
+        (resolve, reject) => {
           const request = (globalThis as unknown as BrowserGlobal).indexedDB.open(
             "vibeshape-product-v0",
           )
@@ -159,12 +151,69 @@ test.describe("native project file", () => {
             count.onerror = () => reject(count.error)
             count.onsuccess = () => {
               database.close()
-              resolve({ cacheEntries: count.result, hasPreviewStore })
+              resolve({
+                cacheEntries: count.result,
+                hasPreviewStore,
+                hasAssetStore: database.objectStoreNames.contains("assetBlobs"),
+              })
             }
           }
-        }),
-    )
-    expect(migration).toEqual({ cacheEntries: 1, hasPreviewStore: true })
+        },
+      ),
+  )
+}
+
+test.describe("interrupted local upgrade", () => {
+  test.use({ autoCreateProject: false })
+
+  test("rolls back version-one data and retries the upgrade in the same tab", async ({ page }) => {
+    await seedVersionOneDatabase(page)
+    await page.addInitScript(`(() => {
+      const create = IDBDatabase.prototype.createObjectStore
+      IDBDatabase.prototype.createObjectStore = function (...args) {
+        const store = create.apply(this, args)
+        if (this.name === "vibeshape-product-v0" && store.name === "assetBlobs") {
+          IDBDatabase.prototype.createObjectStore = create
+          store.transaction.abort()
+        }
+        return store
+      }
+    })()`)
+    await page.goto("/")
+    await expect(
+      page.getByText("Local projects could not be loaded. Try again.", { exact: true }),
+    ).toBeVisible()
+    expect(await migrationState(page)).toEqual({
+      cacheEntries: 1,
+      hasPreviewStore: false,
+      hasAssetStore: false,
+    })
+
+    await page.getByRole("button", { name: "Retry", exact: true }).click()
+    await createEditorProject(page)
+    expect(await migrationState(page)).toEqual({
+      cacheEntries: 1,
+      hasPreviewStore: true,
+      hasAssetStore: true,
+    })
+  })
+})
+
+test.describe("native project file", () => {
+  test("adds the preview store without replacing version-one browser data", async ({ page }) => {
+    await seedVersionOneDatabase(page)
+    await page.goto("/")
+    await expect(
+      page
+        .getByRole("status", { name: "Project save status", exact: true })
+        .filter({ hasText: /^Saved$/ }),
+    ).toBeVisible()
+
+    expect(await migrationState(page)).toEqual({
+      cacheEntries: 1,
+      hasPreviewStore: true,
+      hasAssetStore: true,
+    })
   })
 
   test("backs up and opens a configurable model in fresh browser storage", async ({

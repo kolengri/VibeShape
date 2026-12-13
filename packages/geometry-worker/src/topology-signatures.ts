@@ -12,12 +12,17 @@ import {
   measureShapeLinearProperties,
   measureShapeSurfaceProperties,
   type Shape3D,
-  type Vector,
 } from "replicad"
 
 import { fitEdgeBezierChain } from "./edge-bezier-chain"
 import { edgeDisplayPolyline } from "./edge-display-polyline"
 import { nativeScope, type OwnNative } from "./occt-native-scope"
+import {
+  collectTopology,
+  edgeFrame,
+  faceBoundaryKeys,
+  faceDirection,
+} from "./occt-topology-samples"
 
 type Vector3 = [number, number, number]
 type ReferenceGeometry = NonNullable<TopologyCandidate["referenceGeometry"]>
@@ -47,23 +52,6 @@ export interface TopologyCaptureSnapshot {
   candidates: TopologyCandidate[]
   // Shape keys exist only long enough to join one OCCT evaluation's history to its candidates.
   transientShapeKeys: ReadonlyMap<string, number>
-}
-
-function readVector(vector: Vector): Vector3 {
-  try {
-    return vector.toTuple()
-  } finally {
-    vector.delete()
-  }
-}
-
-function normalizedDirection(vector: Vector): Vector3 | undefined {
-  const tuple = readVector(vector)
-  const magnitude = Math.hypot(...tuple)
-  if (!Number.isFinite(magnitude) || magnitude <= Number.EPSILON) {
-    return undefined
-  }
-  return tuple.map((component) => component / magnitude) as Vector3
 }
 
 function readBounds(shape: Face | Edge) {
@@ -258,13 +246,12 @@ function readAnalyticFaceGeometry(
 }
 function readFaceSample(face: Face, index: number): TopologySample {
   const properties = measureShapeSurfaceProperties(face)
-  const edges = face.edges
   try {
     const geometryClass = face.geomType
-    const direction = normalizedDirection(face.normalAt())
-    const centroid = properties.centerOfMass
+    const direction = faceDirection(face)
+    const centroid = readOcctCoordinate(properties.wrapped.CentreOfMass())
     const referenceGeometry = readAnalyticFaceGeometry(face, geometryClass, direction, centroid)
-    const boundaryKeys = edges.map((edge) => edge.hashCode)
+    const boundaryKeys = faceBoundaryKeys(face)
     return {
       candidateId: `face:${index}`,
       kind: "face",
@@ -282,7 +269,6 @@ function readFaceSample(face: Face, index: number): TopologySample {
       },
     }
   } finally {
-    for (const edge of edges) edge.delete()
     properties.delete()
   }
 }
@@ -374,9 +360,7 @@ function readEdgeSample(edge: Edge, index: number, budgets: EdgeSampleBudgets) {
     const curve = edge.curve
     try {
       const geometryClass = curve.curveType
-      const direction = normalizedDirection(curve.tangentAt(0.5))
-      const start = readVector(curve.startPoint)
-      const end = readVector(curve.endPoint)
+      const { direction, start, end } = edgeFrame(curve)
       // Singular surface boundaries remain topology, but cannot serve as selectable model curves.
       const { chainPoleCount, displayPointCount, geometry } = readEdgeGeometry(
         edge,
@@ -398,7 +382,7 @@ function readEdgeSample(edge: Edge, index: number, budgets: EdgeSampleBudgets) {
             kind: "edge" as const,
             geometryClass,
             measure: properties.length,
-            centroid: properties.centerOfMass,
+            centroid: readOcctCoordinate(properties.wrapped.CentreOfMass()),
             bounds: readBounds(edge),
             ...(direction ? { direction, directionMode: "axis" as const } : {}),
             boundaryCount: curve.isClosed ? 0 : 2,
@@ -559,12 +543,8 @@ function captureSnapshot(
   pattern?: PatternSamples,
   retain?: OwnNative,
 ): TopologyCaptureSnapshot {
-  const faces = shape.faces
-  const edges: Edge[] = []
-  try {
-    if (retain) for (const face of faces) retain(face)
-    edges.push(...shape.edges)
-    if (retain) for (const edge of edges) retain(edge)
+  return nativeScope("Topology capture", (own) => {
+    const { faces, edges } = collectTopology(shape, retain ?? own)
     let displayPoints = MAX_TOPOLOGY_DISPLAY_POLYLINE_POINTS
     let chainPoles = MAX_TOPOLOGY_BEZIER_CHAIN_POLES
     const capturedEdges = edges.map((edge, index) => {
@@ -593,10 +573,5 @@ function captureSnapshot(
         ),
       ),
     }
-  } finally {
-    if (!retain) {
-      for (const face of faces) face.delete()
-      for (const edge of edges) edge.delete()
-    }
-  }
+  })
 }

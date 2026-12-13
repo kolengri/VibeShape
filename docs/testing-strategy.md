@@ -430,6 +430,12 @@ two-point split preview, while the Chromium, Firefox, and WebKit product flow ex
 Undo, exact solver status, and non-tangent Extend. Round and ellipse boundaries remain outside this
 slice until their exact intersection and persistent endpoint-constraint contracts are implemented.
 
+The [pattern kernel tests](../packages/geometry-worker/src/pattern-path-engine-kernel.test.ts)
+check the inclusive 256 MiB display limit, oversized projected copies, cached native
+tessellation, retention of the previous result and ownership after disposal. The
+[browser test](../tests/e2e/body-pattern-ui.spec.ts) requires actionable preview feedback,
+disabled Apply, recovery after reducing the count and unchanged history after Cancel and reload.
+
 The Linear Pattern slice adds pure domain coverage for bounded one/two-direction transform grids,
 shared-point cloning, internal-constraint identity remapping, rotation-compatible orientation intent,
 and fixed-constraint omission. Component coverage proves variable-aware TanStack Form parsing,
@@ -497,6 +503,10 @@ SPK-004 implements the 3MF writer baseline with strict Zod input and report sche
 - Atomic event, snapshot, project-head, recovery-marker, and writer-lease transactions.
 - Stale revision and quota-failure rollback with no partial record.
 - Latest-snapshot corruption, event replay, bounded-loss fallback, and clean-close status.
+- [Backup after recovery](../tests/e2e/project-backup.spec.ts) must preserve the complete journal
+  and exact revision without rewriting storage. Reject a missing event or an earlier recovered head
+  when the stored head is also damaged. Include [restored revisions](../tests/e2e/document-history-recovery.spec.ts)
+  and the legacy and promoted histories in the local persistence matrix.
 - Forced page termination followed by recovery in a new page using the same browser storage.
 - Live-writer blocking, expired-lease takeover, epoch advancement, and old-writer rejection.
 - OPFS staged write, SHA-256 verification, content-addressed publish, missing-file behavior, engine-build invalidation, and orphan cleanup.
@@ -510,6 +520,23 @@ SPK-004 implements the 3MF writer baseline with strict Zod input and report sche
 SPK-005 implements this boundary through `bun run persistence:evidence`. The runner and `playwright.persistence.config.ts` reject truthy `CI`, exercise Chromium, Firefox, and WebKit serially, and write reports only under `.artifacts/persistence-spike`. The recorded WebKit runtime keeps semantic IndexedDB recovery operational while reporting OPFS unavailable. No GitHub Actions workflow invokes the persistence evidence command. See [SPK-005 evidence](spikes/spk-005-local-first.md).
 
 Durable navigation additionally requires `bun run --bun playwright test --config packages/persistence/playwright.config.ts`. Its real IndexedDB matrix covers more than 100 saved boundaries, atomic navigation/model rollback on quota and stale lease/head failures, on-demand replay when historical snapshots are absent, source-byte corruption, legacy/import baselines, deletion, and a full browser-process close/relaunch followed by saved Redo. Quota failure is injected as `QuotaExceededError` inside a real transaction; it is not a disk-exhaustion measurement. Full-snapshot cache eviction must preserve compact navigation references, and large ranges must avoid JavaScript argument-count limits. Historical-loading regression tests must bound event reads for nested restore baselines without intermediate snapshots, including V1 and mixed authority; a timeout alone cannot establish bounded replay work. See [ADR-0125](adr/0125-durable-saved-change-navigation.md).
+
+## Browser update evidence
+
+Run `bun run structural:prepare` and `bun run --bun playwright test --config scripts/offline.config.ts`
+locally. Two production builds with distinct HTML and JavaScript identities exercise the actual
+loopback server and service worker. The test stops the server for offline navigation, returns a
+wrong WASM payload during installation, then verifies activation only after both tabs close.
+It checks native backup and copy isolation, original dimensions after rollback, source notices,
+cache ownership and automation route exclusion. Results go to `artifacts/offline/results`.
+These builds share a storage schema and use the development kernel. For a built package, run
+`bun run test:distribution` with `VIBESHAPE_DISTRIBUTION_ROOT` pointing to the verified package.
+The [recovery test](../tests/distribution/write-recovery.spec.ts) aborts a pending commit, checks
+the backup after reload, retries once and verifies Undo. It advances the clock past the writer
+lease and checks that the previous owner cannot overwrite a second tab's revision.
+The [two-package migration rehearsal](local-release-candidate.md#interrupted-writes-and-schema-upgrade)
+separately covers schema 3 to 4, aborted upgrade and old backup import. Repeat it with the
+source-matched release build. Native platform updates require their own installation checks.
 
 ## Extension sandbox evidence
 
@@ -639,7 +666,7 @@ Planar Extrusion-side support coverage resolves a persisted line-source semantic
 
 Production Vite build, the Chromium/Firefox/WebKit shell and OCCT E2E suite, controlled native builds, memory and performance evidence, FreeCAD STEP validation, compliance bundles, topology, slicer, persistence, and extension corpora are local pre-merge gates. Generated evidence stays under `.artifacts`. Heavy entry points reject a truthy `CI` environment and have no GitHub Actions workflow.
 
-The current executable evidence covers the foundation shell; the document-worker-owned graph rebuild and 3MF/STEP/STL export coordinator, remembered-slicer fallback and authenticated loopback handoff, in-memory worker replacement and semantic recovery, and real-browser OCCT path; the application persisted-session contract and persistence-backed page reload plus clean save/reopen rebuilds; deterministic `.vshape` v0 semantic round-trip and fresh-storage browser import; additive IndexedDB preview-store migration with prior-data retention; deterministic bounded terminal-mesh SVG previews; new-project creation, local-project switching with semantic rebuild, replay-verified duplication with variable/source and preview preservation, and confirmed inactive-project deletion across reload; document protocol v17 with project display units, authored variables, analytical sketches, exact-revision committed and transient-draft solving, deterministic profile results, and export; production sketch schema and replay; exact SolveSpace runtime hashes; variable-backed dimensions and signed connected-line Offset; stable-ID continuation and drag precedence; worker recovery; and a real-WASM variable-driven rectangular profile plus 1,000-point browser budget; the geometry-protocol-v12 explicitly positioned box, cylinder, and dependency-aware Boolean/Subtract boundary; SPK-001 worker ownership, operations, memory, performance, exchange, and restart; SPK-003 semantic and composed topology resolution; SPK-004 deterministic 3MF and slicer invariants; SPK-005 transactional recovery and offline fallback; and the reduced-scope SPK-006 package and isolation boundary. It does not yet prove general interior-intersection splitting, stable persisted profile selectors, document-integrated topology repair, a complete production CAD workflow, active-project deletion UX, a real two-build service-worker update, `.vshape` migrations or same-ID restore, persistent derived-cache promotion, signed slicer-bridge distribution, installed-build release behavior, configurable print-quality export profiles and reports, interactive placement manipulators or primitive rotation, or production extension execution.
+The current executable evidence covers the foundation shell; the document-worker-owned graph rebuild and 3MF/STEP/STL export coordinator, remembered-slicer fallback and authenticated loopback handoff, in-memory worker replacement and semantic recovery, and real-browser OCCT path; the application persisted-session contract and persistence-backed page reload plus clean save/reopen rebuilds; deterministic `.vshape` v0 semantic round-trip and fresh-storage browser import; additive IndexedDB preview-store migration with prior-data retention; deterministic bounded terminal-mesh SVG previews; new-project creation, local-project switching with semantic rebuild, replay-verified duplication with variable/source and preview preservation, and confirmed inactive-project deletion across reload; document protocol v17 with project display units, authored variables, analytical sketches, exact-revision committed and transient-draft solving, deterministic profile results, and export; production sketch schema and replay; exact SolveSpace runtime hashes; variable-backed dimensions and signed connected-line Offset; stable-ID continuation and drag precedence; worker recovery; and a real-WASM variable-driven rectangular profile plus 1,000-point browser budget; the geometry-protocol-v12 explicitly positioned box, cylinder, and dependency-aware Boolean/Subtract boundary; SPK-001 worker ownership, operations, memory, performance, exchange, and restart; SPK-003 semantic and composed topology resolution; SPK-004 deterministic 3MF and slicer invariants; SPK-005 transactional recovery and offline fallback; and the reduced-scope SPK-006 package and isolation boundary. It does not yet prove general interior-intersection splitting, stable persisted profile selectors, document-integrated topology repair, a complete production CAD workflow, active-project deletion UX, a cross-schema service-worker update, `.vshape` migrations or same-ID restore, persistent derived-cache promotion, signed slicer-bridge distribution, installed-build release behavior, configurable print-quality export profiles and reports, interactive placement manipulators or primitive rotation, or production extension execution.
 
 Extended OCCT lifecycle runs are parameterized without slowing the normal PR matrix:
 

@@ -1836,6 +1836,9 @@ describe("remote MCP in workerd", () => {
   })
 
   it("caps pairing attempts per IP while preserving the global daily budget", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const midnight = Date.UTC(2026, 11, 13)
+    vi.setSystemTime(midnight - 1)
     const admission = bindings.ADMISSION.getByName("global")
     const ipHash = "a".repeat(64)
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -1843,9 +1846,12 @@ describe("remote MCP in workerd", () => {
     }
     expect(await admission.admit("session", ipHash)).toBe(false)
     expect(await admission.admit("session", "b".repeat(64))).toBe(false)
+    vi.setSystemTime(midnight)
+    expect(await admission.admit("session", ipHash)).toBe(true)
   })
 
   it("caps unauthenticated registration before SDK KV writes and active tabs before per-tab allocation", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
     const allocatedBefore = (await listDurableObjectIds(bindings.TAB_SESSIONS)).length
     const payload = JSON.stringify({ redirect_uris: ["https://client.example/callback"] })
     for (let count = 0; count < 12; count++) {
@@ -1907,6 +1913,7 @@ describe("remote MCP in workerd", () => {
   })
 
   it("allows twelve OAuth consent pages per IP and preserves the global budget before SDK writes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
     const client = await registeredClient()
     const query = new URLSearchParams({
       response_type: "code",

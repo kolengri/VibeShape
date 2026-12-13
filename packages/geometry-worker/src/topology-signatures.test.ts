@@ -1,7 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import type { Shape3D } from "replicad"
-import { vi } from "../../../tests/unit/support/bun-test"
-import { captureReplicadTopologySnapshot, createTopologyCandidates } from "./topology-signatures"
+import { createTopologyCandidates } from "./topology-signatures"
 
 function sample(
   candidateId: string,
@@ -92,20 +90,5 @@ describe("createTopologyCandidates", () => {
       { kind: "line-edge", start: [0, 0, 0], end: [1, 0, 0] },
     ])
     expect(JSON.stringify(candidates)).not.toContain("ownKey")
-  })
-
-  it("releases acquired wrappers when a later topology accessor fails", () => {
-    const face = { delete: vi.fn() }
-    const shape = {
-      get faces() {
-        return [face]
-      },
-      get edges(): never {
-        throw new Error("edge access failed")
-      },
-    } as unknown as Shape3D
-
-    expect(() => captureReplicadTopologySnapshot(shape)).toThrow("edge access failed")
-    expect(face.delete).toHaveBeenCalledTimes(1)
   })
 })

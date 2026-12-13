@@ -17,6 +17,7 @@ import {
   distributionInventory,
   verifyDistribution,
 } from "./local-distribution-files"
+import { writeOfflineShell } from "./offline-shell"
 
 const maximumAssetBytes = 25 * 1024 * 1024
 const sourcePartBytes = 20 * 1024 * 1024
@@ -153,10 +154,12 @@ export function prepareCloudflareSite(
     const archives = prepareSources(site, source, manifest)
     const config = resolve(import.meta.dirname, "../deployment/cloudflare")
     cpSync(join(config, "404.html"), join(site, "404.html"))
-    writeFileSync(
-      join(site, "_headers"),
-      remoteEditorHeaders(readFileSync(join(config, "_headers"), "utf8"), remoteMcpUrl),
+    const headers = remoteEditorHeaders(
+      readFileSync(join(config, "_headers"), "utf8"),
+      remoteMcpUrl,
     )
+    writeFileSync(join(site, "_headers"), headers)
+    if (existsSync(join(site, "offline.js"))) writeOfflineShell(site, headers)
     const files = distributionInventory(site)
     if (files.length >= 20_000 || files.some(({ bytes }) => bytes > maximumAssetBytes))
       throw new Error("The Cloudflare site exceeds the static asset limits.")

@@ -3,6 +3,7 @@ import { Edge, Face, getOC, makeCylinder, setOC } from "replicad"
 import initializeOpenCascade from "replicad-opencascadejs"
 import { vi } from "../../../tests/unit/support/bun-test"
 import { createOcctCompound } from "./occt-compound"
+import { trackNativeWrappers } from "./occt-native-tracking.test-support"
 import { capturePatternTopology, captureReplicadTopologySnapshot } from "./topology-signatures"
 
 beforeAll(async () => {
@@ -74,4 +75,37 @@ describe("exact topology signatures", () => {
       outer.delete()
     }
   })
+})
+
+it("releases topology handles on a complete capture and an interrupted capture", () => {
+  const original = getOC()
+  const shape = makeCylinder(2, 4)
+  const tracked = trackNativeWrappers(original)
+  try {
+    setOC(tracked.kernel)
+    const result = captureReplicadTopologySnapshot(shape)
+    expect(result.candidates.filter((c) => c.kind === "face")).toHaveLength(3)
+    expect(tracked.leaks()).toEqual([])
+    expect(() =>
+      captureReplicadTopologySnapshot(shape, {
+        semanticRole() {
+          throw new Error("Interrupted")
+        },
+      }),
+    ).toThrow("Interrupted")
+    expect(tracked.live()).toBe(0)
+    // The explorer has already acquired the faces when the first edge downcast fails.
+    const cast = vi.spyOn(original.TopoDS, "Edge_1").mockImplementationOnce(() => {
+      throw new Error("edge access failed")
+    })
+    try {
+      expect(() => captureReplicadTopologySnapshot(shape)).toThrow("edge access failed")
+      expect(tracked.live()).toBe(0)
+    } finally {
+      cast.mockRestore()
+    }
+  } finally {
+    setOC(original)
+    shape.delete()
+  }
 })

@@ -4,6 +4,7 @@ import { readPlacementFeatureParameters } from "../../packages/domain/src/part-d
 import { openApplicationMenuItem } from "./application-menu-support"
 import { createSolids, openProject, saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
+import { invokeModelCommand } from "./model-command-support"
 
 function required<T>(value: T | undefined, message: string): T {
   if (value === undefined) throw new Error(message)
@@ -14,6 +15,37 @@ async function startPattern(page: Page, name = "Box 1") {
   await page.getByRole("button", { name: "Pattern", exact: true }).click()
   return page.getByRole("form", { name: "Pattern body", exact: true })
 }
+
+test("refuses an oversized pattern preview and keeps the seed editable", async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.goto("/")
+  await saved(page)
+  await invokeModelCommand(page, "Primitives", "Sphere")
+  const sphere = page.getByRole("form", { name: "Create sphere" })
+  await sphere.getByRole("combobox", { name: "Radius", exact: true }).fill("100 mm")
+  await sphere.getByRole("button", { name: "Create sphere", exact: true }).click()
+  await expect(page.getByRole("treeitem", { name: "Part Sphere 1", exact: true })).toBeVisible()
+  await saved(page)
+  const before = (await saveProject(page)).project
+  const form = await startPattern(page, "Sphere 1")
+  const count = form.getByRole("combobox", { name: "Instance count", exact: true })
+  const apply = form.getByRole("button", { name: "Apply feature", exact: true })
+  await form.getByRole("combobox", { name: "Spacing", exact: true }).fill("250 mm")
+  await count.fill("256")
+  await expect(form.getByRole("alert")).toContainText("Reduce the instance count", {
+    timeout: 30_000,
+  })
+  await expect(apply).toBeDisabled()
+  await count.fill("2")
+  await expect(apply).toBeEnabled({ timeout: 30_000 })
+  await form.getByRole("button", { name: "Cancel", exact: true }).click()
+  await page.reload()
+  await saved(page)
+  const restored = (await saveProject(page)).project
+  expect(restored.snapshot).toEqual(before.snapshot)
+  expect(restored.versionedEvents).toEqual(before.versionedEvents)
+})
+
 async function renameInstance(page: Page, part: { id: string; name: string }, name: string) {
   await page
     .locator(`[data-part-id="${part.id}"]`)

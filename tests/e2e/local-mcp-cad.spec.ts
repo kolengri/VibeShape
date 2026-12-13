@@ -16,6 +16,11 @@ import { sketchRecordSchema } from "../../packages/domain/src/sketch"
 import { createAngleQuantity, createLengthQuantity } from "../../packages/domain/src/units"
 import { enableLocalAi, expectLocalAiReconnected } from "./application-menu-support"
 import { expect, test } from "./fixtures"
+import {
+  positiveRectangleProfile,
+  reviewPrintingCommit,
+  saveModelExport,
+} from "./printing-journey-helpers"
 
 const id = (n: number) => `0195b5ac-b250-7a2c-8c33-${String(n).padStart(12, "0")}`
 const command = (n: number) => commandIdSchema.parse(id(n))
@@ -575,6 +580,129 @@ test("preserves a manual first depth when MCP changes the independent second dep
     await expect(
       form.getByRole("checkbox", { name: "Reverse first direction", exact: true }),
     ).toBeChecked()
+  } finally {
+    await local.close()
+  }
+})
+
+test("regenerates a bored and chamfered bushing from a constrained radial section and exports the reopened solid", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000)
+  const local = await createMcpTestClient(44890 + testInfo.parallelIndex)
+  const call = async (name: string, args: Record<string, unknown>) =>
+    (await local.callTool({ name, arguments: args })).structuredContent?.result
+  const inspect = async () =>
+    success(localToolOutputs.model_info.parse(await call("model_info", {})))
+  const draftAt = async (baseRevision: number) =>
+    success(localToolOutputs.create_draft.parse(await call("create_draft", { baseRevision })))
+  const bore = 5
+  const length = 12
+  const bevel = 1
+  const turn = featureIdSchema.parse(id(32))
+  const finish = featureIdSchema.parse(id(33))
+  const profileSketch = rectangleSketch(id(31), 5, length, "Bushing section")
+  // The fixed lower corner is one bore radius from the Y axis. The width drives wall thickness.
+  const { outline: sketch, profile } = positiveRectangleProfile({
+    ...profileSketch,
+    entities: profileSketch.entities.map((entity) =>
+      entity.type === "point" ? { ...entity, x: entity.x + bore } : entity,
+    ),
+  })
+  const checkGeometry = (model: Parameters<typeof featureVolume>[0], outer: number) => {
+    const blank = Math.PI * length * (outer ** 2 - bore ** 2)
+    // The inside and outside 45-degree chamfers cancel the cubic terms on each end.
+    const removed = 2 * Math.PI * bevel ** 2 * (outer + bore)
+    expect(featureVolume(model, finish)).toBeCloseTo(blank - removed, 6)
+  }
+
+  try {
+    await page.goto(local.origin)
+    await enableLocalAi(page)
+    const draft = await draftAt((await inspect()).summary.revision)
+    const section = success(
+      localToolOutputs.create_sketch.parse(
+        await call("create_sketch", {
+          draftId: draft.draftId,
+          baseRevision: draft.revision,
+          commandId: command(34),
+          sketch,
+        }),
+      ),
+    )
+    const revolved = success(
+      localToolOutputs.create_revolve.parse(
+        await call("create_revolve", {
+          draftId: draft.draftId,
+          baseRevision: section.revision,
+          commandId: command(35),
+          featureId: turn,
+          label: "Turn bushing",
+          dependencies: [],
+          references: [],
+          suppressed: false,
+          parameters: {
+            profile,
+            axis: { kind: "origin-axis", axis: "y" },
+            angle: createAngleQuantity(360, "deg"),
+            operation: "new",
+          },
+        }),
+      ),
+    )
+    const preview = async (draftId: string) =>
+      success(localToolOutputs.preview_draft.parse(await call("preview_draft", { draftId })))
+        .geometry
+    expect(featureVolume(await preview(draft.draftId), turn)).toBeCloseTo(900 * Math.PI, 6)
+    success(
+      localToolOutputs.create_chamfer.parse(
+        await call("create_chamfer", {
+          draftId: draft.draftId,
+          baseRevision: revolved.revision,
+          commandId: command(36),
+          featureId: finish,
+          targetFeatureId: turn,
+          distanceMm: bevel,
+        }),
+      ),
+    )
+    checkGeometry(await preview(draft.draftId), 10)
+    const first = await reviewPrintingCommit(page, local, draft.draftId)
+    const edit = await draftAt(first.revision)
+    success(
+      localToolOutputs.update_sketch.parse(
+        await call("update_sketch", {
+          draftId: edit.draftId,
+          baseRevision: edit.revision,
+          commandId: command(37),
+          sketch: changedWidth(sketch, 7),
+        }),
+      ),
+    )
+    checkGeometry(await preview(edit.draftId), 12)
+    const final = await reviewPrintingCommit(page, local, edit.draftId)
+    await page.reload()
+    await expectLocalAiReconnected(page)
+    const reopened = await inspect()
+    expect(reopened.summary.revision).toBe(final.revision)
+    checkGeometry(reopened, 12)
+    const result = reopened.measurements?.data.features.find(
+      ({ featureId }) => featureId === finish,
+    )
+    if (result?.status !== "succeeded") throw new Error("Missing bushing measurements.")
+    expect(result.shape).toMatchObject({ valid: true, solidCount: 1, faceCount: 8 })
+    for (const [index, min] of [-12, 0, -12].entries()) {
+      expect(result.shape.bounds.min[index]).toBeCloseTo(min, 5)
+      expect(result.shape.bounds.max[index]).toBeCloseTo(12, 5)
+    }
+    const step = await saveModelExport(
+      local,
+      testInfo.outputPath("bushing.step"),
+      final.revision,
+      "step",
+    )
+    expect(step.toString("utf8").match(/CYLINDRICAL_SURFACE/g)).toHaveLength(2)
+    expect(step.toString("utf8").match(/CONICAL_SURFACE/g)).toHaveLength(4)
   } finally {
     await local.close()
   }

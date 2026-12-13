@@ -4,6 +4,6 @@
   "compilerOptions": {
     "types": ["node", "vite/client", "bun"]
   },
-  "include": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+  "include": ["src/**/*.test.ts", "src/**/*.test.tsx", "offline-editor.spec.ts"],
   "exclude": []
 }

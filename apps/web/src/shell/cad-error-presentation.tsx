@@ -2,6 +2,7 @@ import type { DocumentSnapshot } from "@vibeshape/domain"
 import type { ModelDiagnosticsEvidence } from "@vibeshape/domain/model-diagnostics"
 import { useLocale, useTranslations } from "@vibeshape/i18n"
 import { Alert } from "@vibeshape/ui/components/alert"
+import { CopyText } from "./copy-text"
 
 export type CadDiagnosticEntry = ModelDiagnosticsEvidence["entries"][number]
 export type CadErrorKind =
@@ -92,10 +93,19 @@ export function CadErrorPresentation({
   const first = diagnostics[0]
   if (!first) return null
   const kind = cadErrorKind(first)
+  const reason = diagnosticReason(first)
+  // Only closed enums and mapped categories can leave the local diagnostic via Copy.
+  const summary = [
+    "VibeShape CAD/1",
+    first.entity.kind,
+    kind,
+    ...(reason === "other" ? [] : [reason]),
+    first.action,
+  ].join(" ")
   const labels = [...new Set([...contextLabels, ...relatedLabels(diagnostics, snapshot)])]
   return (
     <Alert className="mb-3" aria-live="polite" aria-label={t("title")}>
-      <p className="font-medium">{t(`cause.${kind}`, { reason: diagnosticReason(first) })}</p>
+      <p className="font-medium">{t(`cause.${kind}`, { reason })}</p>
       <p>{t(`nextStep.${kind}`)}</p>
       {labels.length > 0 ? (
         <p className="text-muted-foreground">
@@ -108,6 +118,10 @@ export function CadErrorPresentation({
         <summary className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
           {t("technicalDetails")}
         </summary>
+        <div className="mt-2 grid min-w-0 gap-2">
+          <CopyText key={summary} label={t("summary")} value={summary} rows={3} />
+          <p>{t("privacy")}</p>
+        </div>
         <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-sm border bg-background p-2 font-mono text-[11px]">
           {JSON.stringify(
             { diagnostics, ...(rawDiagnostic ? { message: rawDiagnostic } : {}) },

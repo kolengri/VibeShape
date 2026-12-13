@@ -19,7 +19,11 @@ import {
 import { z } from "zod"
 import { commitDocumentAuthority, commitDocumentAuthorityDraft } from "./authority-commit"
 import { closeDocumentAuthority } from "./authority-lifecycle"
-import { exportDocumentAuthority, publishPortableAuthority } from "./authority-portable"
+import {
+  exportDocumentAuthority,
+  portableHead,
+  publishPortableAuthority,
+} from "./authority-portable"
 import {
   loadAuthorityRestoreTarget,
   recoverAuthoritySnapshot,
@@ -703,7 +707,8 @@ async function assembleNativePortableProjectV2(
 async function assemblePortableProjectV2(database: VibeShapeDatabase, project: ProjectRecordV1) {
   if (project.latestSnapshotRevision !== project.headRevision)
     invalidPortableV2("The versioned project head does not name its exact snapshot.")
-  const snapshot = await exactVersionedSnapshot(database, project.documentId, project.headRevision)
+  const { snapshot, recovered } = await portableHead(database, project)
+  if (snapshot.schemaVersion !== 1) invalidPortableV2("The saved project version is invalid.")
   const legacyRecord = await database.projects.get(project.documentId)
   if (!legacyRecord) {
     const portable = await assembleNativePortableProjectV2(database, project, snapshot)
@@ -713,6 +718,8 @@ async function assemblePortableProjectV2(database: VibeShapeDatabase, project: P
   const legacy = projectRecordSchema.safeParse(legacyRecord)
   if (!legacy.success) invalidPortableV2("The retained legacy project head is invalid.")
   const portable = await assemblePromotedPortableProjectV2(database, project, snapshot, legacy.data)
+  if (recovered && portable.historyMode !== "complete")
+    invalidPortableV2("A recovered head requires a complete journal.")
   validatePortableProjectV2(portable)
   return portable
 }

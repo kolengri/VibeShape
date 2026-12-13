@@ -2,7 +2,7 @@ import type { FeatureMeshPolicy, TopologyCandidate } from "@vibeshape/protocol"
 import type { Shape3D, ShapeMesh } from "replicad"
 import type { BRepBuilderAPI_Transform, gp_Trsf, OpenCascadeInstance } from "replicad-opencascadejs"
 import { adoptOcctShape, type OcctShapeCaster } from "./occt-cast"
-import { meshOcctShape, tessellationPayload } from "./occt-mesh"
+import { meshOcctShape, PatternMeshBudget, tessellationPayload } from "./occt-mesh"
 
 type Basis = {
   positions: Float64Array
@@ -20,6 +20,7 @@ type Copy = {
   reflected: boolean
 }
 type Row = [number, number, number, number]
+export type PatternCopyHistory = WeakMap<Shape3D, Copy>
 
 function row(transform: gp_Trsf, i: number): Row {
   return [
@@ -115,7 +116,14 @@ function sourceBasis(raw: ShapeMesh, copy: Copy) {
 // Keep one private double-precision basis. Buffers returned to the caller can be transferred.
 export class TransformMeshes {
   #basis = new WeakMap<Shape3D, Basis>()
-  readonly #copies = new WeakMap<Shape3D, Copy>()
+  readonly #copies: WeakMap<Shape3D, Copy>
+  readonly #budget: PatternMeshBudget | undefined
+
+  constructor(patternHistory?: PatternCopyHistory) {
+    // Only the native face correspondence and placement survive a pattern rebuild.
+    this.#copies = patternHistory ?? new WeakMap()
+    this.#budget = patternHistory ? new PatternMeshBudget() : undefined
+  }
 
   record(
     source: Shape3D,
@@ -162,6 +170,11 @@ export class TransformMeshes {
       basis.policy.angularTolerance > policy.angularTolerance
     )
       return null
+    // A missing face falls back to native tessellation, which reserves each face separately.
+    if (this.#budget) {
+      if (basis.groups.some((group) => !copy.faces.has(group.faceId))) return null
+      this.#budget.reserve(basis.positions.length / 3, basis.indices.length / 3)
+    }
     return project(basis, copy)
   }
 
@@ -172,6 +185,8 @@ export class TransformMeshes {
     candidates: readonly TopologyCandidate[],
     prepareScaleBasis: boolean,
   ) {
+    // Pattern bodies without builder history cannot serve as a projection basis.
+    if (this.#budget) return tessellationPayload(generate(policy))
     const finish = (raw: ShapeMesh, quality: FeatureMeshPolicy) => {
       const result = tessellationPayload(raw)
       this.#remember(shape, raw, quality)
@@ -200,9 +215,13 @@ export class TransformMeshes {
     prepareScaleBasis = false,
   ) {
     const generate = ({ chordTolerance, angularTolerance }: FeatureMeshPolicy) =>
-      meshOcctShape(occt, shape, { tolerance: chordTolerance, angularTolerance })
+      meshOcctShape(occt, shape, {
+        tolerance: chordTolerance,
+        angularTolerance,
+        budget: this.#budget,
+      })
     const copy = this.#copies.get(shape)
-    this.#copies.delete(shape)
+    if (!this.#budget) this.#copies.delete(shape)
     if (!copy) return this.#meshSource(shape, policy, generate, candidates, prepareScaleBasis)
     if (matchesFaces(Array.from(copy.faces.values()), candidates)) {
       const projected = this.#reuse(copy, policy)

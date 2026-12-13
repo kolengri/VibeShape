@@ -15,6 +15,7 @@ import {
 import { createLengthQuantity } from "../../packages/domain/src/units"
 import { enableLocalAi } from "./application-menu-support"
 import { expect, test } from "./fixtures"
+import { inspectStl, inspectThreeMf, saveModelExport } from "./printing-journey-helpers"
 
 const id = (n: number) => `0195b5ac-b270-7a2c-8c33-${String(n).padStart(12, "0")}`
 function success<Value>(
@@ -315,6 +316,23 @@ test("selects unsaved Extrude faces for Shell, retains durable openings and repa
     expect(
       success(localToolOutputs.model_info.parse(await call("model_info", {}))).summary.revision,
     ).toBe(initial.summary.revision)
+    const thickened = success(
+      localToolOutputs.update_shell.parse(
+        await call("update_shell", {
+          ...shell,
+          baseRevision: updated.revision,
+          commandId: id(17),
+          parameters: { ...shellParameters, ...repaired, thickness: createLengthQuantity(2) },
+        }),
+      ),
+    )
+    const final = success(
+      localToolOutputs.preview_draft.parse(await call("preview_draft", { draftId: draft.draftId })),
+    )
+    expect(final.draft.revision).toBe(thickened.revision)
+    expect(final.geometry.status).toBe("valid")
+    const volume = 20 * 10 * 14 - 16 * 6 * 12
+    expect(featureVolume(final.geometry, shellId)).toBeCloseTo(volume, 4)
     const committing = local.callTool({
       name: "commit_draft",
       arguments: { draftId: draft.draftId },
@@ -325,13 +343,18 @@ test("selects unsaved Extrude faces for Shell, retains durable openings and repa
     const committed = success(
       localToolOutputs.commit_draft.parse((await committing).structuredContent?.result),
     )
-    expect(committed.commandCount).toBe(7)
+    expect(committed.commandCount).toBe(8)
     await expect(
       page.getByRole("treeitem", { name: "Draft open shell", exact: true }),
     ).toBeVisible()
     expect(
       success(localToolOutputs.model_info.parse(await call("model_info", {}))).diagnostics,
     ).toMatchObject({ status: "valid", entries: [] })
+    const exported = (format: "step" | "stl" | "3mf") =>
+      saveModelExport(local, testInfo.outputPath(`enclosure.${format}`), committed.revision, format)
+    expect((await exported("step")).toString("utf8")).toContain("MANIFOLD_SOLID_BREP")
+    inspectThreeMf(await exported("3mf"))
+    inspectStl(await exported("stl"), volume, [-20, -10, 0], [0, 0, 14])
     await page
       .getByRole("toolbar", { name: "Model commands" })
       .getByRole("button", { name: "Undo", exact: true })
@@ -340,7 +363,10 @@ test("selects unsaved Extrude faces for Shell, retains durable openings and repa
       0,
     )
     expect(
-      await call("draft_body_measurements", { draftId: draft.draftId, revision: updated.revision }),
+      await call("draft_body_measurements", {
+        draftId: draft.draftId,
+        revision: thickened.revision,
+      }),
     ).toMatchObject({ ok: false, diagnostic: { code: "draft-not-found" } })
   } finally {
     await local.close()
