@@ -108,6 +108,12 @@ readline.createInterface({input:process.stdin}).on("line", line => {
    }
    if (method === "session/load" && scenario === "resume-oversized") return process.stdout.write(Buffer.alloc(32*1024*1024+1,120));
    if (scenario === "auth" && !authenticated) return send({id,error:{code:-32000,message:"private auth URL"}});
+   if (scenario.startsWith("naming") && !params.mcpServers.length) {
+     if (attachedMcp || method !== "session/new" || process.env.CODEX_CONFIG?.includes("--descriptor")) return process.exit(14);
+     sessionId = "naming";
+     if (scenario === "naming-no-mode") return reply(id,{sessionId,...options});
+     return reply(id,{sessionId,...options,modes:{...options.modes,availableModes:[...options.modes.availableModes,{id:"read-only",name:"Read-only"}]}});
+   }
    // Match adapters that filter every configured name, including disabled global entries.
    const configuredLayers = [{mcp_servers:{vibeshape:{enabled:false}}}];
    const names = new Set(configuredLayers.flatMap(layer=>Object.keys(layer.mcp_servers)));
@@ -123,8 +129,12 @@ readline.createInterface({input:process.stdin}).on("line", line => {
    return reply(id,method === "session/new" ? {sessionId,...settings} : settings);
  }
  if (scenario.startsWith("reconnect") && (method === "session/set_mode" || method === "session/set_config_option")) return reconnectSetting(id,method,params);
- if (method === "session/set_mode") return reply(id,{});
+ if (method === "session/set_mode") {
+   if (sessionId === "naming") selectedBehavior = params.modeId;
+   return reply(id,{});
+ }
  if (method === "session/set_config_option") {
+   if (scenario.startsWith("naming")) selectedModel = params.value;
    if (!scenario.startsWith("config")) return reply(id,{configOptions:configs(params.value)});
    configCalls++;
    if (scenario === "config-fail" && configCalls === 1) return send({id,error:{code:-32603,message:"Cannot change option"}});
@@ -218,6 +228,17 @@ readline.createInterface({input:process.stdin}).on("line", line => {
    return setTimeout(()=>reply(id,{outcome:"injected"}),30);
  }
  if (method !== "session/prompt") return send({id,error:{code:-32601,message:"Unknown method"}});
+ if (sessionId === "naming") {
+   if (scenario === "naming-no-mode") require("node:fs").writeFileSync(require("node:path").join(__dirname,"unexpected-naming-prompt"),"sent");
+   if (selectedBehavior !== "read-only") return process.exit(16);
+   if (scenario === "naming-hang") return;
+   if (scenario === "naming-tool") update({sessionUpdate:"tool_call",toolCallId:"tool",title:"Unexpected tool"});
+   if (params.prompt.length !== 1 || !params.prompt[0].text.includes("Hinge") || !params.prompt[0].text.includes("de-CH")) return process.exit(15);
+   update({sessionUpdate:"agent_thought_chunk",content:{type:"text",text:"private"}});
+   text("Warning: adapter diagnostic\n\n");
+   for (const piece of [selectedModel, " hinge"]) update({sessionUpdate:"agent_message_chunk",messageId:"title",content:{type:"text",text:piece}});
+   return reply(id,{stopReason:"end_turn"});
+ }
  if (!params.prompt[0].text.includes("VibeShape") || !params.prompt[0].text.includes("Project ID")) return process.exit(13);
  const prompt = params.prompt.filter(block=>block.type === "text").at(-1).text;
  if (scenario === "resume-large" && (prompt !== "Continue after loading" || historyPromptCalls++ !== 0)) return process.exit(16);
@@ -1535,6 +1556,101 @@ describe("native active-turn steering", () => {
       ok: true,
       value: { sessionToken: replacement.sessionToken, status: "ready" },
     })
+  })
+})
+
+describe("project naming through the connected agent", () => {
+  const context = { language: "de-CH", parts: ["Hinge"], features: [], sketches: [], variables: [] }
+  const operation = "suggestProjectName"
+  it("uses the selected model in an isolated process without project MCP or chat events", async () => {
+    const { connect, service, events } = await host()
+    const session = ready(await connect("naming"))
+    ready(
+      await service.handle({
+        operation: "setModel",
+        input: { ...scope(session), modelId: "large" },
+      }),
+    )
+    const input = { ...scope(session), requestId: "title", context }
+    events.length = 0
+    expect(await service.handle({ operation, input: { ...input, projectId: "other" } })).toEqual({
+      ok: false,
+      code: "stale-session",
+    })
+    expect(
+      await service.handle({
+        operation,
+        input: { ...input, context: { ...context, parts: Array(9).fill("a") } },
+      }),
+    ).toEqual({ ok: false, code: "invalid-request" })
+    expect(await service.handle({ operation, input })).toMatchObject({
+      ok: true,
+      suggestedName: "large hinge",
+      value: { sessionId: session.sessionId, status: "ready" },
+    })
+    expect(events).toHaveLength(0)
+    ready(
+      await service.handle({ operation: "prompt", input: { ...scope(session), text: "Continue" } }),
+    )
+  })
+  it("does not send labels to an agent that lacks a read-only mode", async () => {
+    const { connect, service, script } = await host()
+    const session = ready(await connect("naming-no-mode"))
+    expect(
+      await service.handle({
+        operation,
+        input: { ...scope(session), requestId: "title", context },
+      }),
+    ).toEqual({ ok: false, code: "request-failed" })
+    await expect(readFile(join(script, "..", "unexpected-naming-prompt"))).rejects.toMatchObject({
+      code: "ENOENT",
+    })
+  })
+  it("rejects tool calls during naming", async () => {
+    const { connect, service, events } = await host()
+    const session = ready(await connect("naming-tool"))
+    events.length = 0
+    expect(
+      await service.handle({
+        operation,
+        input: { ...scope(session), requestId: "title", context },
+      }),
+    ).toEqual({ ok: false, code: "request-failed" })
+    expect(events).toHaveLength(0)
+  })
+  it("cancels just the matching title request and leaves chat usable", async () => {
+    const { connect, service } = await host()
+    const session = ready(await connect("naming-hang"))
+    const input = { ...scope(session), requestId: "title" }
+    const pending = service.handle({ operation, input: { ...input, context } })
+    ready(
+      await service.handle({
+        operation: "cancelProjectName",
+        input: { ...input, requestId: "stale" },
+      }),
+    )
+    expect(await service.handle({ operation, input: { ...input, context } })).toEqual({
+      ok: false,
+      code: "agent-busy",
+    })
+    ready(await service.handle({ operation: "cancelProjectName", input }))
+    expect(await pending).toEqual({ ok: false, code: "stale-session" })
+    ready(
+      await service.handle({ operation: "prompt", input: { ...scope(session), text: "Continue" } }),
+    )
+  })
+  it("bounds a stalled request without disconnecting the agent", async () => {
+    const { connect, service } = await host({ promptTimeoutMs: 300 })
+    const session = ready(await connect("naming-hang"))
+    expect(
+      await service.handle({
+        operation,
+        input: { ...scope(session), requestId: "title", context },
+      }),
+    ).toEqual({ ok: false, code: "request-failed" })
+    ready(
+      await service.handle({ operation: "prompt", input: { ...scope(session), text: "Continue" } }),
+    )
   })
 })
 

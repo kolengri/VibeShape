@@ -14,7 +14,7 @@ import {
 import { PenLine } from "@vibeshape/ui/components/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@vibeshape/ui/components/tooltip"
 import { Form, useAppForm } from "@vibeshape/ui/integrations/tanstack-form"
-import { type ComponentProps, type ReactNode, useState } from "react"
+import { type ComponentProps, type ReactNode, useRef, useState } from "react"
 import type { z } from "zod"
 
 export type SemanticRenameResult =
@@ -28,6 +28,7 @@ export type SemanticRenameDialogCopy = Readonly<{
   fieldDescription: string
   fieldLabel: string
   invalidName: string
+  shortSave?: string
   save: string
   saveFailed: string
   staleRevision: string
@@ -65,6 +66,8 @@ function SemanticRenameForm({
   onRenamed: (name: string) => void
   pending: boolean
 }) {
+  const input = useRef<HTMLInputElement>(null)
+  const compact = Boolean(copy.shortSave)
   const [message, setMessage] = useState<string | null>(null)
   const form = useAppForm({
     defaultValues: { name: currentName },
@@ -102,7 +105,7 @@ function SemanticRenameForm({
       aria-label={copy.title}
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <DialogBody>
+      <DialogBody className={compact ? "py-2" : undefined}>
         <form.AppField
           name="name"
           validators={{
@@ -110,36 +113,68 @@ function SemanticRenameForm({
           }}
         >
           {(field) => (
-            <>
-              <field.TextField
-                autoFocus
-                required
-                autoComplete="off"
-                disabled={pending}
-                label={copy.fieldLabel}
-                description={copy.fieldDescription}
-              />
-              {!pending &&
-                !field.state.meta.isDirty &&
-                renderNameSuggestion?.((name) => {
-                  if (form.state.values.name === currentName && !form.getFieldMeta("name")?.isDirty)
-                    field.handleChange(name)
-                })}
-            </>
+            <field.TextField
+              autoFocus
+              ref={input}
+              required
+              autoComplete="off"
+              disabled={pending}
+              label={copy.fieldLabel}
+              description={compact ? undefined : copy.fieldDescription}
+              className={
+                compact
+                  ? "grid-cols-1 [&>[data-slot=field-label]]:sr-only [&>[data-slot=field-error]]:col-start-1"
+                  : ""
+              }
+            />
           )}
         </form.AppField>
         {message ? <Alert>{message}</Alert> : null}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter className={compact ? "border-0 bg-transparent pt-1 pb-4" : undefined}>
+        {!pending && renderNameSuggestion && (
+          <form.Subscribe selector={(state) => state.isDirty}>
+            {(dirty) =>
+              !dirty &&
+              renderNameSuggestion((name) => {
+                if (form.state.values.name !== currentName || form.getFieldMeta("name")?.isDirty)
+                  return
+                form.setFieldValue("name", name)
+                input.current?.focus()
+              })
+            }
+          </form.Subscribe>
+        )}
         <DialogClose asChild>
           <Button type="button" variant="outline" disabled={pending}>
             {copy.cancel}
           </Button>
         </DialogClose>
-        <form.SubmitButton>{copy.save}</form.SubmitButton>
+        <form.SubmitButton aria-label={copy.save}>{copy.shortSave ?? copy.save}</form.SubmitButton>
       </DialogFooter>
     </Form>
   )
+}
+
+function RenameHeader({ copy }: { copy: SemanticRenameDialogCopy }) {
+  return (
+    <DialogHeader className={copy.shortSave ? "border-0 pl-4 pb-0" : undefined}>
+      <DialogTitle>{copy.title}</DialogTitle>
+      <DialogDescription className={copy.shortSave ? "sr-only" : undefined}>
+        {copy.description}
+      </DialogDescription>
+    </DialogHeader>
+  )
+}
+
+function selectName(event: Event) {
+  if (!(event.target instanceof HTMLElement)) return
+  event.target.querySelector<HTMLInputElement>('input[data-autofocus="true"]')?.select()
+}
+
+const compactContent = {
+  className: "max-w-[26rem]",
+  onOpenAutoFocus: selectName,
 }
 
 export function SemanticRenameDialog({
@@ -176,6 +211,8 @@ export function SemanticRenameDialog({
   onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"]
 }) {
   const [pending, setPending] = useState(false)
+  const content = copy.shortSave ? compactContent : {}
+  const tooltip = disabled ? disabledTooltip : triggerTooltip
   const changeOpen = (nextOpen: boolean) => {
     if (!nextOpen && pending) return
     onOpenChange(nextOpen)
@@ -198,18 +235,16 @@ export function SemanticRenameDialog({
               </Button>
             </DialogTrigger>
           </TooltipTrigger>
-          <TooltipContent>{disabled ? disabledTooltip : triggerTooltip}</TooltipContent>
+          <TooltipContent>{tooltip}</TooltipContent>
         </Tooltip>
       ) : null}
       <DialogContent
+        {...content}
         closeLabel={copy.closeLabel}
         showCloseButton={!pending}
         onCloseAutoFocus={onCloseAutoFocus}
       >
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
-        </DialogHeader>
+        <RenameHeader copy={copy} />
         <SemanticRenameForm
           key={formKey}
           copy={copy}
