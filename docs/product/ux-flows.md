@@ -952,6 +952,11 @@ require the same successful preview; detached forms without a preview-status con
 existing submission behavior. Cancel remains available during preview computation. A preview never
 creates a document mutation or an Undo entry.
 
+For a structured Extrude preview error, expand **Technical details** and use **Copy CAD summary**
+to share the first error category and suggested action. The summary uses a fixed vocabulary.
+Unknown codes become `unknown`. If clipboard access fails, retry or select the summary
+manually. Raw diagnostics and surrounding labels may contain private project data.
+
 The VibeShape wordmark reserves room for a single activity icon without changing its text or dimensions. Concurrent actions share this indicator; buttons, project tabs, panels, and dialogs keep their accessible pending states and action locks without local loaders. Exact CAD previews use the indeterminate task progress described above. Native `.vshape` export additionally shows a persistent accessible progress bar as soon as export starts, including after its menu closes. It announces the current worker stage: reading project history and assets, then building the project archive. These stages are indeterminate because the archive writer exposes no measurable completion fraction. Repeat export activation stays locked until success or failure. The upper bar stays fully visible. Reduced motion keeps a static highlighted wordmark and progress bar. Projects and the editor use the same application-header component for activity and native chrome. It reserves traffic-light space only while the macOS window is windowed; native fullscreen releases the left inset and exiting fullscreen restores it, including when navigating between Projects and the editor.
 
 Blocking library mutations dim the interface and show a centered named loader until the operation settles. Background work keeps the interface available and animates the reserved activity icon. Reduced motion uses a static highlighted state.

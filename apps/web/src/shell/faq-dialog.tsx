@@ -9,13 +9,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@vibeshape/ui/components/dialog"
-import { CircleHelp, Copy } from "@vibeshape/ui/components/icons"
-import { Input } from "@vibeshape/ui/components/input"
+import { CircleHelp } from "@vibeshape/ui/components/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@vibeshape/ui/components/tooltip"
 import { useState } from "react"
 import { useDialogOpen } from "../components/use-dialog-open"
 import { getDesktopHost } from "../desktop/desktop-host"
 import { DesktopMcpSettings } from "../desktop/desktop-mcp-settings"
+import { CopyText } from "./copy-text"
 
 const pages = ["mcp", "files", "reconnect"] as const
 type Page = (typeof pages)[number]
@@ -132,7 +132,7 @@ function ServerMcpHelp({ endpoint }: { endpoint?: string | undefined }) {
           <CopyText
             label={t("mcp.promptLabel")}
             value={t(`mcp.${copy.prompt}`, { endpoint: currentEndpoint })}
-            multiline
+            rows={9}
           />
           <ol className="list-decimal space-y-2 pl-5">
             {copy.steps.map((step) => (
@@ -147,62 +147,5 @@ function ServerMcpHelp({ endpoint }: { endpoint?: string | undefined }) {
       )}
       <p className="text-muted-foreground">{t(`mcp.${copy.safety}`)}</p>
     </>
-  )
-}
-
-function CopyText({
-  label,
-  value,
-  multiline = false,
-}: {
-  label: string
-  value: string
-  multiline?: boolean
-}) {
-  const t = useTranslations("app.shell.faq")
-  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle")
-  return (
-    <div className="grid min-w-0 gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium">{label}</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              aria-label={t("copy", { label })}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(value)
-                  setStatus("copied")
-                } catch {
-                  setStatus("failed")
-                }
-              }}
-            >
-              <Copy aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("copy", { label })}</TooltipContent>
-        </Tooltip>
-      </div>
-      {multiline ? (
-        <textarea
-          aria-label={label}
-          readOnly
-          value={value}
-          rows={9}
-          className="min-w-0 w-full resize-y rounded-md border bg-muted p-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-      ) : (
-        <Input aria-label={label} readOnly value={value} className="font-mono text-xs" />
-      )}
-      {status !== "idle" ? (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t(status)}
-        </p>
-      ) : null}
-    </div>
   )
 }

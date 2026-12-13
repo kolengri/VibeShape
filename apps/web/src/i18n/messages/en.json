@@ -2257,15 +2257,17 @@
         "modelEdgeLabel": "{feature} · Edge {ordinal}",
         "modelBodyEdgeLabel": "{feature} · Body {body} · Edge {ordinal}"
       },
+      "copyText": {
+        "copy": "Copy {label}",
+        "copied": "Copied to clipboard.",
+        "failed": "Clipboard access failed. Select the text above and copy it manually, or try again."
+      },
       "faq": {
         "trigger": "FAQ",
         "title": "VibeShape FAQ",
         "description": "Connection guides and answers for the browser editor.",
         "navigation": "FAQ pages",
         "close": "Close FAQ",
-        "copy": "Copy {label}",
-        "copied": "Copied to clipboard.",
-        "failed": "Clipboard access failed. Select the text above and copy it manually, or try again.",
         "mcp": {
           "title": "Connect an AI through MCP",
           "intro": "Use an AI client that supports remote MCP over Streamable HTTP and interactive OAuth with PKCE. The client sends commands to the exact editor tab you approve; geometry stays in your browser.",
@@ -2320,6 +2322,8 @@
       "cadError": {
         "title": "Cannot evaluate this operation",
         "technicalDetails": "Technical details",
+        "summary": "CAD summary",
+        "privacy": "Share only the summary. The raw details below may contain private project data.",
         "related": "Related: {labels}",
         "viewportHint": "Preview unavailable. Open the task panel for details.",
         "cause": {

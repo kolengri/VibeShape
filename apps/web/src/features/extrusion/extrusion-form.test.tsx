@@ -19,6 +19,7 @@ import {
   variableIdSchema,
 } from "@vibeshape/domain"
 import { I18nProvider } from "@vibeshape/i18n/provider"
+import { TooltipProvider } from "@vibeshape/ui/components/tooltip"
 import type { ViewerSelection } from "@vibeshape/viewer/three-viewport"
 import { useLayoutEffect } from "react"
 import { vi } from "../../../../../tests/unit/support/bun-test"
@@ -910,11 +911,13 @@ it("keeps structured extrusion diagnostics as the sole preview error and restore
       <TaskPanelContentProvider
         content={
           previewErrorHandled && previewStatus === "error" ? (
-            <CadErrorPresentation
-              diagnostics={diagnostics}
-              snapshot={snapshot}
-              contextLabels={["Sketch 1"]}
-            />
+            <TooltipProvider>
+              <CadErrorPresentation
+                diagnostics={diagnostics}
+                snapshot={snapshot}
+                contextLabels={["Sketch 1"]}
+              />
+            </TooltipProvider>
           ) : null
         }
       >

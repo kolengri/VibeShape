@@ -144,7 +144,9 @@ environments, results, unresolved issues and links to artifacts. Apply the
 - Pass the reference journeys and pinned-engine corpus. Reject silent topology remapping,
   data loss, uncontrolled crashes, invalid exports and unexplained performance regressions.
 - Exercise bounded malformed imports, migration backups, offline reopen and recovery. Confirm
-  that diagnostics can be shared without exposing private project data.
+  that diagnostics can be shared without exposing private project data. Use the
+  [CAD summary](local-release-candidate.md#sharing-an-extrude-preview-error) for Extrude preview errors
+  and keep raw details local.
 - Run the core flows in Chromium, Firefox and Safari. Record WebKit automation separately from
   Safari device evidence. Check keyboard navigation, focus, zoom, accessible names and save state.
   Observe users completing reference tasks and resolve critical misunderstandings about saving,
@@ -152,6 +154,7 @@ environments, results, unresolved issues and links to artifacts. Apply the
 - Verify pairing, revocation, draft isolation, approval policy, stale revisions, cancellation and
   actor provenance through a real MCP client. Document the supported operations and limits.
 - Verify [licensing](licensing.md), notices, matching source archives and reproducible WASM.
+  Repeat the [solver rebuild](local-release-candidate.md#rebuilding-the-shipped-solver) from the shipped archive.
   Publish operating instructions, known limitations and the actual signing status of each package.
 
 ## Beyond the first local release

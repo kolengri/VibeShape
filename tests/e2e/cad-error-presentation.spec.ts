@@ -57,8 +57,18 @@ async function brokenProfileArchive() {
 
 test("explains an actual missing Extrude profile, retains raw details and keeps a collapsed-panel fallback", async ({
   page,
+  browserName,
 }, info) => {
   test.setTimeout(120_000)
+  const writes: string[] = []
+  let deny = true
+  await page.exposeFunction("recordClipboardWrite", (value: string) => {
+    if (deny) throw new Error("Clipboard access denied")
+    writes.push(value)
+  })
+  await page.addInitScript(`Object.defineProperty(navigator, "clipboard", {
+    value: {writeText: (value) => window.recordClipboardWrite(value)}
+  })`)
   const archive = await brokenProfileArchive()
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -91,6 +101,24 @@ test("explains an actual missing Extrude profile, retains raw details and keeps 
   await page.keyboard.press("Enter")
   await expect(error.locator("details")).toHaveAttribute("open", "")
   await expect(error.locator("pre")).toContainText("org.vibeshape.feature.sketch-profile-missing")
+  const safe = "VibeShape CAD/1 feature missingProfile inspect-feature"
+  await expect(error.getByRole("textbox", { name: "CAD summary" })).toHaveValue(safe)
+  await expect(error).toContainText("The raw details below may contain private project data.")
+  const copy = error.getByRole("button", { name: "Copy CAD summary", exact: true })
+  expect(writes).toEqual([])
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab")
+  await expect(copy).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(error.getByRole("status")).toContainText("Clipboard access failed")
+  await expect(copy).toBeEnabled()
+  await expect(copy).toBeFocused()
+  expect(writes).toEqual([])
+  deny = false
+  await page.keyboard.press("Enter")
+  await expect(error.getByRole("status")).toHaveText("Copied to clipboard.")
+  await expect(copy).toBeFocused()
+  expect(writes).toEqual([safe])
+  await expect(form.getByRole("button", { name: "Update extrusion", exact: true })).toBeDisabled()
   await expect(error).toBeInViewport()
   await page.screenshot({
     animations: "disabled",

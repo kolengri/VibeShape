@@ -57,6 +57,18 @@ The solver check used the verified shipped runtime. Staging its module and WASM 
 `.artifacts/solvespace-build/output/` for `bun run solvespace:evidence` passed the solver
 fixtures including 24 browser results. This run did not recompile SolveSpace.
 
+### Rebuilding the shipped solver
+
+On December 13 the [later package](#packaged-refinement-and-hardware) carried the same
+SolveSpace archive hash as the table above. Extract
+`apps/web/dist/sources/solvespace-corresponding-source.tar.gz` into an empty directory.
+All 20 entries passed `shasum -a 256 -c SHA256SUMS`. Follow the archive README with its
+pinned Linux arm64 Emscripten 6.0.6 image, read-only source mount and an empty output
+directory. The container ran with networking disabled. Both outputs matched the SHA-256
+values in `evidence/build-report.json`. The JavaScript module was 14,889 bytes and the
+253,725-byte WASM matched the distributed asset byte for byte. This check covers the
+solver independently of the OCCT comparison above.
+
 ## Installed recovery
 
 The [distribution suite](../tests/distribution/local-distribution.spec.ts) passed on Chromium,
@@ -396,6 +408,31 @@ After the first backup, Chromium estimated 31,880–31,998 bytes in IndexedDB an
 and 46,970,591 bytes respectively. Backup sizes were 2,597–2,605 bytes. These samples include
 offline assets and browser overhead. They do not measure storage per feature. Timings include
 automation and exclude process startup. Hardware rendering and device budgets remain open.
+
+### Sharing an Extrude preview error
+
+In the editor revision after `aa5a4428`, open the [missing-profile fixture](../tests/e2e/cad-error-presentation.spec.ts)
+and expand **Technical details**. **Copy CAD summary** writes only the first diagnostic's
+category and typed context, for example `VibeShape CAD/1 feature missingProfile inspect-feature`.
+The original message, raw values, project labels and entity IDs stay out of that string.
+The raw JSON and screenshots can still disclose project information.
+
+Chromium, Firefox and WebKit passed the keyboard check against the development server.
+The test intercepted the clipboard call, refused the first write and checked focus,
+retry and the exact text of the successful write. It verified that Update stayed
+disabled and Cancel remained available. A [component check](../apps/web/src/shell/cad-error-presentation.test.tsx)
+also exercised an unrecognized code with nested private data. The controlled production
+build passed four Chromium checks in dark and light themes at 1024 and 512 CSS pixels.
+The 512 CSS-pixel viewport tested reflow at the narrower width. That run also used a
+device scale factor of two for pixel density.
+
+In two separate Chromium runs, one per theme, a temporary extension in a disposable
+profile set the tab zoom to 200% and read it back. A 1024 × 1000 viewport became
+512 × 500 CSS pixels. The compact panel scrolls vertically. Centering the entire
+summary field scrolled the button out of view, so an initial simultaneous-visibility
+check failed. Tab and Shift+Tab brought each control into view on focus. The button
+stayed in view through rejection and retry, with no horizontal page overflow. These
+checks do not establish operating-system clipboard permissions or screen reader behavior.
 
 ## Separate desktop observations
 
