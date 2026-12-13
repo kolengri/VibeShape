@@ -7,7 +7,9 @@ performance budgets and observed user workflows. This record covers the TypeScri
 editor and local stdio MCP. Desktop installers and Rune have separate delivery paths.
 
 The [December 13 follow-up](#keyboard-focus-and-startup) identifies a second build with a
-sketch focus fix. Unless stated otherwise, the measurements below apply to `51a1103f`.
+sketch focus fix. The [pattern follow-up](#source-follow-up-after-the-packaged-runs)
+covers a later package and the subsequent refinement change. Unless stated otherwise,
+the measurements below apply to `51a1103f`.
 
 ## Build identity
 
@@ -173,7 +175,7 @@ process samples include history and caches.
 ### Source follow-up after the packaged runs
 
 The [display budget](architecture/geometry-and-parametrics.md#pattern-display-budget)
-postdates both builds in this report. At 0.05 mm chord tolerance and 0.1 rad angular
+postdates the `51a1103f` and `5734dcc5` builds. At 0.05 mm chord tolerance and 0.1 rad angular
 tolerance, a two-instance linear pattern in the Bun kernel fixture gave the following
 per-body sizes. The last column projects four copies of the buffers across 256 instances.
 It is an estimate, not a process memory measurement.
@@ -185,8 +187,42 @@ It is an estimate, not a process memory measurement.
 
 A 256 MiB ceiling accommodates the first estimate and rejects the second. The
 [kernel regression](../packages/geometry-worker/src/pattern-path-engine-kernel.test.ts)
-checks that rejection preserves an earlier two-instance pattern. Repeat the device
-measurements on a new package, including rebuilds of projects authored before this limit.
+checks that rejection preserves an earlier two-instance pattern.
+
+The next portable package, `v1-4bb1a6799f37-2878d40143333fcca07e06ad`, passed the
+81-file verification and seven distribution checks. Two browsers skipped the redundant
+packager check. Chromium repeated the box workflow above and a separate run with one
+20 mm radius sphere at 50 mm spacing. Cancel, Apply, reload and Undo passed in both.
+The highest renderer samples were 1,363 MiB for boxes and 1,444 MiB for spheres.
+The latter run spent about 19 seconds in the reload and backup phase.
+
+### Refining a cached pattern
+
+To reproduce, save a linear pattern of 128 spheres at 250 mm spacing in `5734dcc5`.
+Use a radius of 100 mm to exceed the new limit. Open the backup as a new project,
+edit the pattern, reduce the count to two, update, reload and save again. Verify two
+available parts and 128 captured records under [ADR-0063](adr/0063-pattern-fan-out-and-captured-count-growth.md).
+The first Firefox trial missed the 60-second opening deadline. With a longer observation
+window on the packaged editor above, file import through the Saved state took 109.34 s.
+
+During progressive opening the worker was remeshing every copy to refine the initial
+0.5 mm / 0.5 rad display. The source change after `4bb1a679` reuses verified face mappings
+and computes one fresh seed mesh. The same Firefox repair flow passed against the
+controlled production build served by Vite, reaching Saved in 4.33 s. These are individual
+observations with different servers. They do not establish a cross-device latency budget.
+
+A separate Bun kernel fixture evaluated the same 128-copy linear pattern first at the
+opening tolerances and then at 0.05 mm / 0.1 rad with a cached B-rep. Each row gives the
+median of three refinement calls on this Mac, excluding initial construction.
+
+| Radius | Native face reads before → after | Time before → after | Result |
+| --- | ---: | ---: | --- |
+| 20 mm | 128 → 1 | 3,047 → 127 ms | 3,072,768 indices |
+| 100 mm | 120 → 1 | 7,393 → 173 ms | Display budget exceeded |
+
+The [regression](../packages/geometry-worker/src/pattern-path-engine-kernel.test.ts)
+checks face identity, placement, volume, finer tessellation and rotated path copies.
+Incomplete or invalidated mappings still require native meshing.
 
 ## CAD, automation and exchange
 

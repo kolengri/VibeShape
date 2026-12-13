@@ -208,7 +208,6 @@ import {
   exportMeshedOcctStl,
   joinPatternMeshes,
   meshOcctShape,
-  PatternMeshBudget,
   PatternMeshLimitError,
   tessellationPayload,
 } from "./occt-mesh"
@@ -254,7 +253,7 @@ import { inspectOcctSourceImport, rebuildOcctSourceImport } from "./occt-source-
 import { createOcctSweep } from "./occt-sweep"
 import { ThickenError, thickenOcctShape } from "./occt-thicken"
 import { threadOcctShape } from "./occt-thread"
-import { TransformMeshes } from "./occt-transform-mesh"
+import { type PatternCopyHistory, TransformMeshes } from "./occt-transform-mesh"
 import { revolveExtentInputsAreValid } from "./revolve-extent-inputs"
 import { revolveProfileCrossesAxis } from "./revolve-profile"
 import { resolveSelectedEdgeKeys } from "./selected-edge-resolver"
@@ -5103,6 +5102,7 @@ export type GeometryTopologyResolver = (
 export class ReplicadGeometryEngine implements GeometryKernelEngine {
   #transformValidations: TransformValidations = new WeakMap()
   #transformMeshes = new TransformMeshes()
+  #patternCopies: PatternCopyHistory = new WeakMap()
   readonly #ownedShapes = new OwnedShapeRegistry()
   readonly #topologySnapshots = new WeakMap<Shape3D, TopologyCaptureSnapshot>()
   readonly #modifierExtrusionShapes = new WeakSet<Shape3D>()
@@ -5209,7 +5209,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     const feature = parsed.feature
     // Boolean operations can change shared subshape tolerances without replacing the wrapper.
     if (feature.kind !== "scale" && feature.kind !== "placement" && feature.kind !== "mirror")
-      this.#invalidateTransforms()
+      this.#invalidateTransforms(feature.kind !== "pattern" && input.dependencies.length > 0)
     if (isBodyBundleFeature(feature))
       return this.#evaluateBodyBundle(
         input,
@@ -5332,7 +5332,7 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
   ): Promise<FeatureEvaluationResult> {
     const pattern: PatternEvaluation | undefined =
       feature.kind === "pattern"
-        ? { meshes: new TransformMeshes(new PatternMeshBudget()), validations: new WeakMap() }
+        ? { meshes: new TransformMeshes(this.#patternCopies), validations: new WeakMap() }
         : undefined
     return this.#evaluateOwnedBundle(
       input,
@@ -6039,7 +6039,8 @@ export class ReplicadGeometryEngine implements GeometryKernelEngine {
     )
   }
 
-  #invalidateTransforms() {
+  #invalidateTransforms(invalidatePatternCopies = true) {
+    if (invalidatePatternCopies) this.#patternCopies = new WeakMap()
     this.#transformValidations = new WeakMap()
     this.#transformMeshes = new TransformMeshes()
   }

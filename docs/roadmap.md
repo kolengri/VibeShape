@@ -124,7 +124,8 @@ count. Establish explicit budgets on representative hardware before using them t
 - Separate input-to-preview, exact rebuild, Apply and presentation. Include source preparation
   when measuring Scale. Measure repeated edits, dense picking, thumbnail generation and threads.
 - Record peak and retained memory during pattern growth, cancellation, recovery and disposal.
-  Check exact volume, topology and selected outputs alongside timings.
+  Repeat the [cached pattern refinement](local-release-candidate.md#refining-a-cached-pattern)
+  on target devices. Check exact volume, topology and selected outputs alongside timings.
 - Repeat on Windows with a wheel mouse and hardware graphics. Include trackpad navigation and
   high-DPI rendering. Keep software rendering results separate from device measurements.
 

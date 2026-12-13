@@ -137,6 +137,12 @@ allows up to 256 MiB of display buffers across all instances, including the seed
 copies for the named outputs, their combined mesh and the document transfer of both.
 This leaves 64 MiB for the sum of the individual meshes.
 
+On a cache hit, the worker can reuse each copy's rigid transform and native face mapping.
+The exact output wrapper is the weak key. Each evaluation gets a fresh budget and
+tessellates the seed again at the requested quality. It projects only when the mapped
+faces still match the output topology. Operations that may modify their dependencies
+and external borrows invalidate the mapping. Missing history falls back to native meshing.
+
 Projected copies reserve space before allocating their arrays. Native tessellation,
 including cache hits and projection fallback, reserves each face before reading its data
 into JavaScript. An overrun fails the evaluation before replacing the previous exact result.
