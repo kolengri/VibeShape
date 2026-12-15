@@ -911,7 +911,9 @@ See [the automatic print contract](lightweighting.md#automatic-print-optimizatio
 The registered **Generative Design** toolbar/palette command opens the same source-bound task
 workflow with a bounded alternative search instead of a single objective. The default form guides
 source/material selection and graphical fixed/load faces with an explicit force, then starts one
-70% retained-mass target. Generate stays visible in the footer with the blocking reason and a
+70% retained-mass target with SIMP on the Standard grid. Other exact Parts can preserve or exclude
+material. Draft and Fine presets, custom cell sizes and optional edge rounding with repeated FEM
+are available. Generate stays visible in the footer with the blocking reason and a
 next-step action. Advanced disclosures retain custom material properties, preservation and solver
 settings, up to three mass targets, two extra catalog materials, and optional keep-out boxes.
 FDM controls select **Without supports** or **Supports allowed**, model-axis build direction,
@@ -924,7 +926,7 @@ without repeating FEM. Settings/source changes invalidate the entire study; Appl
 renderer readiness, atomic import, source hiding, and Undo behavior. See
 [the study contract](generative-design.md) for scope and limitations.
 
-The structural panel also selects feasible removal, SIMP topology optimization, or an FEM-graded
+The structural panel also selects feasible removal, SIMP or BESO topology optimization, or an FEM-graded
 lattice. Method-specific fields share the existing source, load/support, cancellation, preview, Apply,
 and Undo lifecycle. Changing a method or parameter invalidates prior results. SIMP shows density
 convergence separately from reconstructed target achievement; adaptive lattices show field and

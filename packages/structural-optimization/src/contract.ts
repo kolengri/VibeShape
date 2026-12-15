@@ -37,12 +37,32 @@ export const structuralMeshSchema = z
     "Meshes require complete XYZ triples and valid triangle indices.",
   )
 
-function permitsBoundaryReference(input: StructuralOptimizationSettings) {
+function permitsRounding(
+  input: StructuralOptimizationSettings & { includeVoxelGrid?: boolean | undefined },
+) {
+  return (
+    !input.includeVoxelGrid &&
+    !input.relativePerformance &&
+    input.fdm?.supportMode === "allowed" &&
+    input.algorithm?.kind !== "adaptive-lattice"
+  )
+}
+
+function permitsBoundaryReference(
+  input: StructuralOptimizationSettings & {
+    preserveBodies?: StructuralMesh[] | undefined
+    obstacleBodies?: StructuralMesh[] | undefined
+    roundEdges?: true | undefined
+  },
+) {
   return (
     input.maxIterations === 0 &&
     input.algorithm === undefined &&
     input.objective === undefined &&
     input.relativePerformance === undefined &&
+    !input.preserveBodies &&
+    !input.obstacleBodies &&
+    !input.roundEdges &&
     input.preserveRegions.length === 0
   )
 }
@@ -52,10 +72,20 @@ export const structuralOptimizationInputSchema = structuralOptimizationSettingsS
     schemaVersion: z.literal(1),
     mesh: structuralMeshSchema,
     boundaryReferenceMesh: structuralMeshSchema.optional(),
+    preserveBodies: z.array(structuralMeshSchema).min(1).optional(),
+    obstacleBodies: z.array(structuralMeshSchema).min(1).optional(),
+    roundEdges: z.literal(true).optional(),
     includeVoxelGrid: z.boolean().optional(),
     voxelGridOriginMm: gridOriginVector.optional(),
   })
   .superRefine((input, context) => {
+    if (input.roundEdges && !permitsRounding(input))
+      context.addIssue({
+        code: "custom",
+        path: ["roundEdges"],
+        message:
+          "Edge rounding requires a supported FDM study without a fixed voxel output or lattice.",
+      })
     if (input.boundaryReferenceMesh && !permitsBoundaryReference(input))
       context.addIssue({
         code: "custom",
@@ -96,7 +126,18 @@ export const structuralOptimizationInputSchema = structuralOptimizationSettingsS
     }
   })
 export const structuralOptimizationResultSchema = structuralOptimizationSummarySchema
-  .extend({ mesh: structuralMeshSchema, voxelGrid: voxelGridSchema.optional() })
+  .extend({
+    mesh: structuralMeshSchema,
+    voxelGrid: voxelGridSchema.optional(),
+    rounding: z
+      .discriminatedUnion("status", [
+        z
+          .object({ status: z.literal("applied"), minFeatureSizeBoundMm: z.number().positive() })
+          .strict(),
+        z.object({ status: z.literal("skipped"), reason: z.string().min(1).max(1024) }).strict(),
+      ])
+      .optional(),
+  })
   .refine(
     ({ voxelGrid, finalCellCount, cellSizeMm }) =>
       !voxelGrid ||

@@ -1,6 +1,7 @@
 # Risk Register
 
-Structural lightweighting only establishes feasibility on its bounded conservative voxel model.
+Structural lightweighting only establishes feasibility on its conservative voxel model or the rounded tetrahedral mesh.
+Post-rounding support estimates remain voxel approximations.
 Thin/curved interfaces, grid-dependent stress concentrations, material anisotropy, buckling,
 fatigue, and physical load performance remain outside the current guarantee. Snapshot meshes
 do not regenerate or preserve exact CAD mating faces. See the explicit

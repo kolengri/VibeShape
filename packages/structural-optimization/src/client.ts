@@ -88,19 +88,42 @@ function targetStatusMatches(result: StructuralOptimizationResult) {
     (result.termination === "target-mass-reached") === reached
   )
 }
+function roundedMetricsMatch(
+  input: StructuralOptimizationInput,
+  result: StructuralOptimizationResult,
+) {
+  const { rounding } = result
+  return (
+    rounding?.status === "applied" &&
+    result.status === "improved" &&
+    input.fdm !== undefined &&
+    rounding.minFeatureSizeBoundMm >= input.fdm.minFeatureSizeMm &&
+    rounding.minFeatureSizeBoundMm <= (result.fdm?.optimized.minFeatureSizeBoundMm ?? 0)
+  )
+}
 function cellMetricsMatch(
   input: StructuralOptimizationInput,
   result: StructuralOptimizationResult,
 ) {
   const cellVolume = input.cellSizeMm ** 3
   const cellMass = cellVolume * input.material.densityKgM3 * 1e-9
-  return [
-    { metrics: result.baseline, count: result.initialCellCount },
-    { metrics: result.optimized, count: result.finalCellCount },
-  ].every(
-    ({ metrics, count }) =>
-      Math.abs(metrics.volumeMm3 / cellVolume - count) <= 1e-8 &&
-      Math.abs(metrics.massKg / cellMass - count) <= 1e-8,
+  const { baseline, optimized, initialCellCount, finalCellCount, rounding } = result
+  if (Boolean(input.roundEdges) !== Boolean(rounding)) return false
+  if (
+    Math.abs(baseline.volumeMm3 / cellVolume - initialCellCount) > 1e-8 ||
+    Math.abs(baseline.massKg / cellMass - initialCellCount) > 1e-8
+  )
+    return false
+  const volume = optimized.volumeMm3 / cellVolume
+  if (rounding?.status === "applied")
+    return (
+      roundedMetricsMatch(input, result) &&
+      volume < finalCellCount &&
+      Math.abs(optimized.massKg / cellMass - volume) <= 1e-8
+    )
+  return (
+    Math.abs(volume - finalCellCount) <= 1e-8 &&
+    Math.abs(optimized.massKg / cellMass - finalCellCount) <= 1e-8
   )
 }
 function modelMetricsMatch(

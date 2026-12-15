@@ -702,6 +702,10 @@ resource rejection ceiling; ordinary validated local mesh import owns result per
 with filtered SIMP and baseline-FEM-graded TPMS lattices. Relaxed densities guide reconstruction only;
 accepted metrics describe the repeated full-solid solve of the exported occupied-cell surface.
 
+[ADR-0162](../adr/0162-generative-design-solid-constraints.md) adds BESO and editor-only solid
+selectors and convex edge rounding. When rounding succeeds, the output surface and structural
+metrics come from conforming tetrahedra. Voxel counts remain search evidence.
+
 [ADR-0140](../adr/0140-automatic-print-topology-optimization.md) adds optional compound traction
 patterns and per-case baseline-relative stiffness/stress gates to that same worker/client contract.
 Automatic print setup captures a rigid analysis frame, generates normalized end-clamped scenarios

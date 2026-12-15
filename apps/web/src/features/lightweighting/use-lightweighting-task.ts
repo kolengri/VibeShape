@@ -292,7 +292,10 @@ function downloadResultReport(ready: ReadyResult | null) {
   const { mesh: _sourceMesh, ...settings } = input
   const report = {
     schemaVersion: ready.exact ? 2 : 1,
-    analysis: "preliminary-isotropic-linear-elastic-voxel-fem",
+    analysis:
+      result.rounding?.status === "applied"
+        ? "preliminary-isotropic-linear-elastic-voxel-baseline-tetrahedral-candidate-fem"
+        : "preliminary-isotropic-linear-elastic-voxel-fem",
     source: {
       documentId: captured.context.documentId,
       revision: captured.context.revision,
@@ -376,12 +379,14 @@ export function useLightweightingTask({
   onApplied,
   onApplyingChange,
   graphical = false,
+  study = false,
   analysisRunner,
   inputBuilder,
 }: {
   inputBuilder?: LightweightingInputBuilder
   analysisRunner?: LightweightingAnalysisRunner
   graphical?: boolean
+  study?: boolean
   controller: DocumentControllerState
   initialPartId?: string
   disabled: boolean
@@ -397,6 +402,7 @@ export function useLightweightingTask({
       lightweightingSource(controller, partId),
       copy.initialCaseName,
       graphical,
+      study,
     ),
   )
   const [ready, setReady] = useState<ReadyResult | null>(null)
@@ -423,6 +429,7 @@ export function useLightweightingTask({
           lightweightingSource(controller, id),
           copy.initialCaseName,
           graphical,
+          study,
         ),
       )
     })

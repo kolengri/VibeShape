@@ -1,4 +1,7 @@
-import type { StructuralOptimizationSummary } from "@vibeshape/domain/lightweighting"
+import type {
+  StructuralAlgorithmSettings,
+  StructuralOptimizationSummary,
+} from "@vibeshape/domain/lightweighting"
 import { useTranslations } from "@vibeshape/i18n"
 
 export function LightweightingAlgorithmDetails({
@@ -9,33 +12,28 @@ export function LightweightingAlgorithmDetails({
   const t = useTranslations("app.lightweighting.algorithm")
   const number = useTranslations("app.lightweighting")
   const algorithm = result.algorithm
+  const rows = useParameterRows(algorithm?.settings)
   if (!algorithm) return null
   const settings = algorithm.settings
-  const rows =
-    settings.kind === "simp"
-      ? ([
-          [t("filterRadiusMm"), settings.filterRadiusMm],
-          [t("penalty"), settings.penalty],
-        ] as const)
-      : ([
-          [t("cellPeriodMm"), settings.cellPeriodMm],
-          [t("minWallThicknessMm"), settings.minWallThicknessMm],
-          [t("maxWallThicknessMm"), settings.maxWallThicknessMm],
-          [t("skinThicknessMm"), settings.skinThicknessMm],
-          [t("gamma"), settings.gamma],
-        ] as const)
   return (
     <section className="grid gap-2 text-xs" aria-label={t("method")}>
-      <p className="font-medium">{t(algorithm.kind === "simp" ? "simp" : "adaptiveLattice")}</p>
+      <p className="font-medium">
+        {t(algorithm.kind === "adaptive-lattice" ? "adaptiveLattice" : algorithm.kind)}
+      </p>
       <p>{t("finalVerification")}</p>
-      {algorithm.kind === "simp" && algorithm.settings.kind === "simp" && (
+      {algorithm.kind === "beso" && (
+        <p>{t("reintroduced", { count: algorithm.reintroducedCellCount })}</p>
+      )}
+      {algorithm.kind !== "adaptive-lattice" && (
         <>
-          <p>
-            {t("convergence", {
-              change: algorithm.maxDensityChange,
-              converged: algorithm.converged ? "yes" : "no",
-            })}
-          </p>
+          {algorithm.kind === "simp" && (
+            <p>
+              {t("convergence", {
+                change: algorithm.maxDensityChange,
+                converged: algorithm.converged ? "yes" : "no",
+              })}
+            </p>
+          )}
           <p>
             {t("retainedVolume", {
               target: 100 * algorithm.settings.volumeFraction,
@@ -45,7 +43,7 @@ export function LightweightingAlgorithmDetails({
           <p>{t(algorithm.targetStatus === "reached" ? "targetReached" : "targetNotReached")}</p>
         </>
       )}
-      {algorithm.kind === "adaptive-lattice" && algorithm.settings.kind === "adaptive-lattice" && (
+      {algorithm.kind === "adaptive-lattice" && (
         <>
           <p>{t(algorithm.settings.field === "strain-energy" ? "strainEnergy" : "vonMises")}</p>
           <p>{t("fieldRange", { min: algorithm.fieldMin, max: algorithm.fieldMax })}</p>
@@ -77,4 +75,23 @@ export function LightweightingAlgorithmDetails({
       </details>
     </section>
   )
+}
+
+function useParameterRows(settings: StructuralAlgorithmSettings | undefined) {
+  const t = useTranslations("app.lightweighting.algorithm")
+  if (!settings) return []
+  return settings.kind !== "adaptive-lattice"
+    ? ([
+        [t("filterRadiusMm"), settings.filterRadiusMm],
+        settings.kind === "simp"
+          ? ([t("penalty"), settings.penalty] as const)
+          : ([t("evolutionRate"), settings.evolutionRate] as const),
+      ] as const)
+    : ([
+        [t("cellPeriodMm"), settings.cellPeriodMm],
+        [t("minWallThicknessMm"), settings.minWallThicknessMm],
+        [t("maxWallThicknessMm"), settings.maxWallThicknessMm],
+        [t("skinThicknessMm"), settings.skinThicknessMm],
+        [t("gamma"), settings.gamma],
+      ] as const)
 }

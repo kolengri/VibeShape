@@ -38,6 +38,35 @@ function input() {
 }
 
 describe("captured structural surface contract", () => {
+  it("keeps complete body selectors and rounded output inside compatible worker studies", () => {
+    const study = {
+      ...input(),
+      maxIterations: 4,
+      roundEdges: true,
+      obstacleBodies: [input().mesh],
+      preserveBodies: [input().mesh],
+      fdm: {
+        buildDirection: "+z",
+        supportMode: "allowed",
+        minFeatureSizeMm: 0.5,
+        layerHeightMm: 0.2,
+        maxOverhangAngleDeg: 45,
+      },
+    }
+    expect(structuralOptimizationInputSchema.parse(study)).toEqual<unknown>(study)
+    for (const invalid of [
+      { preserveBodies: [] },
+      { obstacleBodies: [{ ...input().mesh, indices: [0, 1] }] },
+      { includeVoxelGrid: true },
+      { fdm: { ...study.fdm, supportMode: "forbidden" } },
+      { roundEdges: "true" },
+    ])
+      expect(structuralOptimizationInputSchema.safeParse({ ...study, ...invalid }).success).toBe(
+        false,
+      )
+    const { schemaVersion: _schemaVersion, mesh: _mesh, ...settings } = study
+    expect(structuralOptimizationSettingsSchema.safeParse(settings).success).toBe(false)
+  })
   it("binds fixed-design interfaces to a strict worker-only boundary reference mesh", () => {
     const request = { ...input(), preserveRegions: [], boundaryReferenceMesh: denseBoxMesh() }
     request.supports = [{ kind: "surface", triangleIndices: [10], depthMm: 1 }]

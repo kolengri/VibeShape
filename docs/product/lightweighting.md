@@ -71,7 +71,7 @@ and verifies the exact candidate without saving it.
 ## Manual structural optimization
 
 The manual task reduces occupied material while satisfying supplied
-von Mises stress, safety-factor, and displacement limits in every load case. Choose feasible cell removal, filtered SIMP topology optimization, or an FEM-graded lattice.
+von Mises stress, safety-factor, and displacement limits in every load case. Choose feasible cell removal, filtered SIMP or bidirectional BESO topology optimization, or an FEM-graded lattice.
 All modes verify the final occupied solid; none proves a global optimum or certifies physical strength.
 `analyze_lightweighting` and `request_lightweighting` expose the same browser calculation through
 paired local and remote MCP. See the [operator reference](../../.agents/skills/vibeshape-modeling/references/lightweighting.md).
@@ -261,7 +261,17 @@ See [the architecture decision](../adr/0101-browser-structural-lightweighting.md
 ## Topology optimization and adaptive lattices
 
 The **Optimization method** selector is shared by Lightweighting and Generative Design. Omission
-of MCP `settings.algorithm` preserves feasible material removal. The two additional methods are:
+of MCP `settings.algorithm` preserves feasible material removal. This method retries alternate
+batches when low-energy removals fail. It may still stop before finding a feasible combination.
+Generative Design defaults to SIMP. The other available algorithms include the following.
+
+- **Evolutionary optimization (BESO)** uses `{kind: "beso", volumeFraction, filterRadiusMm, evolutionRate}`.
+  Retain 10–100% of the baseline with a filter radius of at least one cell and a per-iteration
+  evolution rate of 0.01–0.5. A stiffness objective must use the same fraction. History-averaged
+  filtered energy ranks both remaining cells and neighboring voids. Reintroduction stays within
+  the original permitted space. Equal-volume swaps must lower worst-case compliance. Inspect
+  the target status and number of distinct reintroduced cells. Each iteration evaluates up to
+  twelve full-solid projections.
 
 - **Topology optimization (SIMP):** `{kind: "simp", volumeFraction, filterRadiusMm, penalty}`.
   Target retained volume is 10–100% of the conservative baseline. The filter radius must be at least
@@ -285,8 +295,9 @@ settings fail explicitly. Increasing the implicit threshold can restore material
 candidate, including an unchanged baseline when no lighter valid solid is found.
 
 Every candidate must satisfy all supplied stress, safety, displacement, keep-out, connectivity, and
-optional FDM constraints. Repeated final FEM uses the full-solid exported cells, never relaxed SIMP
-stiffness or baseline-field estimates. Results and downloaded reports include algorithm settings and
+optional FDM constraints. Repeated final FEM uses the full-solid geometry. Optional editor
+[edge rounding](generative-design.md#design-space-and-resolution) adds a separate tetrahedral solve
+after the voxel search. Search evaluation counts exclude this extra verification. Results and downloaded reports include algorithm settings and
 evidence; settings/source changes invalidate the result. Algorithm iteration counters must equal the
 summary iteration count and remain within the request budget in both browser and MCP validation.
 Projection evaluations must fit the algorithm budget and account for the reported total FEM solves,
@@ -295,8 +306,8 @@ permits no projections. Apply uses the existing inspected mesh
 snapshot, atomic transaction, and Undo workflow. Results remain mesh Parts, without CAD reconstruction
 or STEP export. The small-strain model remains unchanged.
 
-Local and paired remote `analyze_lightweighting` and `request_lightweighting` accept both methods.
-The result's `algorithm.settings` must match the request. In Generative Design, each SIMP scenario
+Local and paired remote `analyze_lightweighting` and `request_lightweighting` accept all three explicit algorithms.
+The result's `algorithm.settings` must match the request. In Generative Design, each SIMP or BESO scenario
 uses its scenario retained fraction as `volumeFraction`; the standalone target is not silently reused.
 See [ADR-0122](../adr/0122-density-topology-and-adaptive-lattices.md).
 

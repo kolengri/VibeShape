@@ -88,28 +88,35 @@ export const structuralAlgorithmSettingsSchema = z.discriminatedUnion("kind", [
       gamma: z.number().finite().min(0.1).max(8),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("beso"),
+      volumeFraction: z.number().finite().min(0.1).max(1),
+      filterRadiusMm: z.number().finite().min(0.01).max(100_000),
+      evolutionRate: z.number().finite().min(0.01).max(0.5),
+    })
+    .strict(),
 ])
 export type StructuralAlgorithmSettings = z.infer<typeof structuralAlgorithmSettingsSchema>
 
-type SimpSettings = Extract<StructuralAlgorithmSettings, { kind: "simp" }>
 type LatticeSettings = Extract<StructuralAlgorithmSettings, { kind: "adaptive-lattice" }>
 type AlgorithmIssue = (key: string, message: string) => void
 
-function refineSimpSettings(
-  settings: SimpSettings,
+function refineTopologySettings(
+  settings: Exclude<StructuralAlgorithmSettings, LatticeSettings>,
   cellSizeMm: number,
   objective: z.infer<typeof structuralObjectiveSchema> | undefined,
   reject: AlgorithmIssue,
 ) {
   if (settings.filterRadiusMm < cellSizeMm)
-    reject("filterRadiusMm", "The SIMP filter radius must be at least one cell.")
+    reject("filterRadiusMm", "The topology filter radius must be at least one cell.")
   if (
     objective?.kind === "maximize-stiffness" &&
     objective.retainedMassFraction !== settings.volumeFraction
   )
     reject(
       "volumeFraction",
-      "SIMP volume fraction must match the stiffness objective retained fraction.",
+      "Topology volume fraction must match the stiffness objective retained fraction.",
     )
 }
 
@@ -180,7 +187,8 @@ export const structuralOptimizationSettingsSchema = z
     if (!algorithm) return
     const reject = (key: string, message: string) =>
       context.addIssue({ code: "custom", path: ["algorithm", key], message })
-    if (algorithm.kind === "simp") refineSimpSettings(algorithm, cellSizeMm, objective, reject)
+    if (algorithm.kind !== "adaptive-lattice")
+      refineTopologySettings(algorithm, cellSizeMm, objective, reject)
     else refineLatticeSettings(algorithm, cellSizeMm, reject)
   })
 export const structuralMaterialSchema = structuralOptimizationSettingsSchema.shape.material
@@ -311,12 +319,24 @@ export const structuralAlgorithmSummarySchema = z.discriminatedUnion("kind", [
       thresholdPasses: z.number().int().min(0),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("beso"),
+      settings: structuralAlgorithmSettingsSchema.options[2],
+      evolutionIterations: z.number().int().nonnegative(),
+      reintroducedCellCount: z.number().int().nonnegative(),
+      targetCellCount: z.number().int().positive(),
+      achievedCellCount: z.number().int().positive(),
+      targetStatus: z.enum(["reached", "not-reached"]),
+      projectionEvaluations: z.number().int().nonnegative(),
+    })
+    .strict(),
 ])
 export type StructuralAlgorithmSummary = z.infer<typeof structuralAlgorithmSummarySchema>
 
-function simpEvidenceMatches(
-  summary: Extract<StructuralAlgorithmSummary, { kind: "simp" }>,
-  settings: SimpSettings,
+function topologyEvidenceMatches(
+  summary: Exclude<StructuralAlgorithmSummary, { kind: "adaptive-lattice" }>,
+  settings: Exclude<StructuralAlgorithmSettings, LatticeSettings>,
   cellSizeMm: number,
   initialCellCount: number,
   finalCellCount: number,
@@ -328,7 +348,10 @@ function simpEvidenceMatches(
     summary.achievedCellCount === finalCellCount,
     finalCellCount >= target,
     (summary.targetStatus === "reached") === (finalCellCount === target),
-    summary.converged === (summary.densityIterations > 0 && summary.maxDensityChange <= 0.01),
+    summary.kind === "simp"
+      ? summary.converged === (summary.densityIterations > 0 && summary.maxDensityChange <= 0.01)
+      : summary.reintroducedCellCount <= initialCellCount &&
+        (summary.reintroducedCellCount === 0 || summary.projectionEvaluations >= 2),
   ].every(Boolean)
 }
 
@@ -358,17 +381,36 @@ function algorithmExecutionMatches(
   execution: { iterations: number; evaluations: number; maxIterations: number },
 ) {
   const { iterations, evaluations, maxIterations } = execution
-  const algorithmIterations =
-    summary.kind === "simp" ? summary.densityIterations : summary.thresholdPasses
-  const projectionBudget =
-    maxIterations === 0 ? 0 : summary.kind === "simp" ? maxIterations + 1 : iterations
-  const densityEvaluations = summary.kind === "simp" ? iterations : 0
+  const counts = algorithmBudget(summary, maxIterations)
   return (
-    algorithmIterations === iterations &&
+    counts.iterations === iterations &&
     iterations <= maxIterations &&
-    summary.projectionEvaluations <= projectionBudget &&
-    evaluations === 2 + densityEvaluations + summary.projectionEvaluations
+    summary.projectionEvaluations <= counts.projections &&
+    evaluations === 2 + counts.densitySolves + summary.projectionEvaluations
   )
+}
+
+function algorithmBudget(summary: StructuralAlgorithmSummary, maxIterations: number) {
+  switch (summary.kind) {
+    case "beso":
+      return {
+        iterations: summary.evolutionIterations,
+        projections: 12 * summary.evolutionIterations,
+        densitySolves: 0,
+      }
+    case "simp":
+      return {
+        iterations: summary.densityIterations,
+        projections: maxIterations === 0 ? 0 : maxIterations + 1,
+        densitySolves: summary.densityIterations,
+      }
+    case "adaptive-lattice":
+      return {
+        iterations: summary.thresholdPasses,
+        projections: summary.thresholdPasses,
+        densitySolves: 0,
+      }
+  }
 }
 
 /** Associate already validated numerical evidence with the exact request and solid. */
@@ -398,8 +440,8 @@ export function structuralAlgorithmSummaryMatches(
     )
   )
     return false
-  if (summary.kind === "simp" && settings.kind === "simp")
-    return simpEvidenceMatches(summary, settings, cellSizeMm, initialCellCount, finalCellCount)
+  if (summary.kind !== "adaptive-lattice" && settings.kind !== "adaptive-lattice")
+    return topologyEvidenceMatches(summary, settings, cellSizeMm, initialCellCount, finalCellCount)
   if (summary.kind === "adaptive-lattice" && settings.kind === "adaptive-lattice")
     return latticeEvidenceMatches(summary, settings, cellSizeMm)
   return false

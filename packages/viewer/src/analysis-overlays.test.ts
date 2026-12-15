@@ -66,6 +66,28 @@ describe("disposable analysis overlays", () => {
     decoration.dispose()
   })
 
+  it("highlights the original indexed body with distinct colors for each constraint role", () => {
+    const decoration = new AnalysisOverlayDecoration(createFaceHighlightGeometry)
+    decoration.setOverlays([
+      { kind: "body", mesh: source, role: "preserve" },
+      { kind: "body", mesh: source, role: "keep-out" },
+    ])
+    const colors = new Set<string>()
+    for (const body of decoration.group.children) {
+      if (!(body instanceof Mesh) || !(body.material instanceof MeshBasicMaterial))
+        throw new Error("Expected indexed body overlay.")
+      expect(body.geometry.getAttribute("position").array).toBe(source.positions)
+      expect(body.geometry.getIndex()?.array).toBe(source.indices)
+      expect(body.material.depthWrite).toBe(false)
+      colors.add(body.material.color.getHexString())
+    }
+    expect(colors.size).toBe(2)
+    decoration.group.updateMatrixWorld(true)
+    const raycaster = new Raycaster(new Vector3(0.5, 0.5, 20), new Vector3(0, 0, -1))
+    expect(raycaster.intersectObject(decoration.group, true)).toEqual([])
+    decoration.dispose()
+  })
+
   it("ignores zero, non-finite force and invalid display lengths without allocating arrows", () => {
     const decoration = new AnalysisOverlayDecoration(createFaceHighlightGeometry)
     decoration.setOverlays([

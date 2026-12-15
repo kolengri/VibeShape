@@ -45,7 +45,7 @@ from surface_target_fixtures import (verify_curved_surface_membership_and_preser
                                      verify_trimmed_surface_ties_and_missing_facets)
 from resource_fixtures import (verify_large_analytical_beam, verify_large_filter_and_morphology,
                                verify_many_cavity_shells, verify_many_settings_and_user_iterations,
-                               verify_sparse_candidate_grid)
+                               verify_sparse_candidate_grid, resource_request)
 
 
 spec = importlib.util.spec_from_file_location("structural_solver", Path(__file__).parents[1] / "src" / "solver.py")
@@ -242,7 +242,7 @@ def test_all_preserved_cells_return_verified_no_improvement():
     assert result["optimized"] == result["baseline"]
 
 
-@pytest.mark.parametrize("fraction,target_count", [(0.96, 39), (0.95, 38), (1, 40)])
+@pytest.mark.parametrize("fraction,target_count", [(0.96, 39), (0.95, 38), (0.9, 36), (1, 40)])
 def test_stiffness_target_stops_at_conservative_retained_baseline_mass(fraction, target_count):
     request = request_for_box(4)
     request["objective"] = {"kind": "maximize-stiffness", "retainedMassFraction": fraction}
@@ -269,9 +269,11 @@ def test_stiffness_target_stops_at_conservative_retained_baseline_mass(fraction,
                                                   ("topology", "constraints-or-topology"),
                                                   ("constraints", "constraints-or-topology")])
 def test_stiffness_unreachable_targets_report_verified_remaining_mass(blocker, termination):
-    request = request_for_box(4)
+    # A one-cell cross section has no removable cells between its protected ends.
+    request = resource_request((10, 1, 1)) if blocker == "topology" else request_for_box(4)
+    request["maxIterations"] = 4
     fraction = 0.9 if blocker == "topology" else 0.1
-    target_count = 36 if blocker == "topology" else 4
+    target_count = 9 if blocker == "topology" else 4
     request["objective"] = {"kind": "maximize-stiffness", "retainedMassFraction": fraction}
     if blocker == "iterations":
         request["maxIterations"] = 1

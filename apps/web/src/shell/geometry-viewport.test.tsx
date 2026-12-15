@@ -2485,6 +2485,9 @@ describe("GeometryViewport", () => {
     )
     await waitFor(() => expect(onReady).toHaveBeenLastCalledWith(true))
     rerenderWorkspaceTask({ ...task, interaction: { ...task.interaction, picking: true } })
+    expect(
+      screen.getByText("Click a face to select it or its Part. Press Esc to cancel."),
+    ).toBeTruthy()
     await waitFor(() =>
       expect(port.setMeshes).toHaveBeenLastCalledWith([
         { featureId: booleanId, ...mesh },

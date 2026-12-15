@@ -20,6 +20,8 @@ import {
 } from "../../test-support/authored-tree-fixture"
 import {
   availableLightweightingParts,
+  changeStudyResolution,
+  initialLightweightingFields,
   lightweightingSource,
   sameLightweightingSource,
   selectedLightweightingPart,
@@ -175,6 +177,29 @@ function placementFixture(failed = false) {
   })
   return { authority, controller, at, part, box, placementId }
 }
+
+it("defaults only studies to SIMP and keeps linked grid dimensions in sync", () => {
+  const { controller, part } = placementFixture()
+  const source = lightweightingSource(controller, part.id)
+  if (!source) throw new Error("Missing test source")
+  const bounds: typeof source.body.shape.bounds = { min: [0, 0, 0], max: [40, 30, 20] }
+  const captured = { ...source, body: { ...source.body, shape: { ...source.body.shape, bounds } } }
+  const manual = initialLightweightingFields(captured, "Load", true)
+  expect(manual.optimization.kind).toBe("greedy")
+  const study = initialLightweightingFields(captured, "Load", true, true)
+  expect(study.cellSizeMm).toBe("2")
+  expect(study.optimization.kind).toBe("simp")
+  const fine = changeStudyResolution(study, "fine")
+  expect(fine.cellSizeMm).toBe("1.25")
+  expect(fine.optimization.filterRadiusMm).toBe("1.875")
+  expect(fine.surfaceSelection?.depthMm).toBe("1.25")
+  fine.optimization.filterRadiusMm = "7"
+  if (fine.surfaceSelection) fine.surfaceSelection.depthMm = "0.5"
+  const draft = changeStudyResolution(fine, "draft")
+  expect(draft.cellSizeMm).toBe("3.333333")
+  expect(draft.surfaceSelection?.depthMm).toBe("0.5")
+  expect(draft.optimization.filterRadiusMm).toBe("7")
+})
 
 describe("Lightweighting insertion source boundary", () => {
   it("uses the earlier successful binding before Placement and excludes later Parts", () => {

@@ -252,6 +252,29 @@ async function analyze() {
     (screen.getByRole("button", { name: "Apply as new mesh Part" }) as HTMLButtonElement).disabled,
   ).toBe(false)
 }
+async function downloadedReport() {
+  const createObjectURL = vi.fn((_blob: Blob) => "blob:lightweighting-report")
+  const NativeURL = URL
+  vi.stubGlobal(
+    "URL",
+    class extends NativeURL {
+      static createObjectURL = createObjectURL
+      static revokeObjectURL = vi.fn()
+    },
+  )
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+  await userEvent.click(screen.getByRole("button", { name: "Download analysis report (JSON)" }))
+  const blob = createObjectURL.mock.calls[0]?.[0] as Blob | undefined
+  if (!blob) throw new Error("The report download requires a Blob.")
+  const text = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+  click.mockRestore()
+  return JSON.parse(text)
+}
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: Error) => void
@@ -295,6 +318,39 @@ beforeEach(() => {
 })
 
 describe("Generative Design workflow", () => {
+  function constraintPart(index: number, x: number) {
+    const part = fixture.authority.parts[index]
+    const binding = part?.bodyHistory.at(-1)
+    if (!part || !binding) throw new Error("Missing constraint Part fixture.")
+    const vertices = [x, 0, 0, x + 5, 0, 0, x, 3, 0, x, 0, 4]
+    return {
+      part,
+      status: "available",
+      body: {
+        ...body,
+        featureId: binding.featureId,
+        outputRole: binding.outputRole,
+        contentHash: `constraint-${index}`,
+        mesh: {
+          ...body.mesh,
+          positions: new Float32Array(vertices),
+          precisePositions: new Float64Array(vertices),
+        },
+      },
+    }
+  }
+
+  function hitPart(shape: ModelBodyGeometry) {
+    act(() =>
+      viewportInteraction?.onFacePick({
+        featureId: shape.featureId,
+        outputRole: shape.outputRole ?? "result",
+        faceId: 1,
+        faceOrdinal: 1,
+      }),
+    )
+  }
+
   async function generate() {
     await userEvent.click(screen.getByRole("button", { name: "Generate alternatives" }))
     await waitFor(() =>
@@ -364,6 +420,148 @@ describe("Generative Design workflow", () => {
     ).toBe("true")
   })
 
+  it("captures graphical body roles with precise tessellations and removes obsolete results", async () => {
+    const preserve = constraintPart(1, 1.00000003)
+    const keepOut = constraintPart(2, 8.00000003)
+    ports.parts.mockReturnValue([{ part: firstPart, body, status: "available" }, preserve, keepOut])
+    setup(controller, false, "", {}, true)
+    await fill()
+
+    const preserveButton = screen.getByRole("button", { name: "Pick preserve body" })
+    const keepOutButton = screen.getByRole("button", { name: "Pick keep-out body" })
+    const pickSupport = screen.getByRole("button", { name: "Pick support faces" })
+    await userEvent.click(pickSupport)
+    await userEvent.click(preserveButton)
+    expect(pickSupport.getAttribute("aria-pressed")).toBe("false")
+    hitPart(body)
+    expect(preserveButton.getAttribute("aria-pressed")).toBe("true")
+    expect(screen.getByText(messages.app.generativeDesign.invalidBodyPick)).toBeTruthy()
+    hitPart(preserve.body)
+    expect(preserveButton.getAttribute("aria-pressed")).toBe("false")
+    expect(
+      within(screen.getByRole("list", { name: "Preserve bodies" })).getByText(preserve.part.name),
+    ).toBeTruthy()
+
+    await userEvent.click(keepOutButton)
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(keepOutButton.getAttribute("aria-pressed")).toBe("false")
+    await userEvent.click(keepOutButton)
+    hitPart(preserve.body)
+    expect(keepOutButton.getAttribute("aria-pressed")).toBe("true")
+    hitPart(keepOut.body)
+    expect(
+      within(screen.getByRole("list", { name: "Keep-out bodies" })).getByText(keepOut.part.name),
+    ).toBeTruthy()
+    expect(
+      viewportInteraction?.overlays
+        .filter((overlay) => overlay.kind === "body")
+        .map(({ role }) => role),
+    ).toEqual(["preserve", "keep-out"])
+
+    const generateButton = screen.getByRole("button", { name: "Generate alternatives" })
+    await userEvent.click(generateButton)
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Preview candidate 1" })).toBeTruthy(),
+    )
+    const input = ports.optimize.mock.calls[0]?.[0] as StructuralOptimizationInput
+    expect(input.preserveBodies).toEqual([
+      {
+        vertices: [1.00000003, 0, 0, 6.00000003, 0, 0, 1.00000003, 3, 0, 1.00000003, 0, 4],
+        indices: Array.from(body.mesh.indices),
+      },
+    ])
+    expect(input.obstacleBodies?.[0]?.vertices[0]).toBe(8.00000003)
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", {
+          name: `Remove ${preserve.part.name} from design bodies`,
+        }).disabled,
+      ).toBe(false),
+    )
+    await userEvent.click(
+      screen.getByRole("button", { name: `Remove ${preserve.part.name} from design bodies` }),
+    )
+    expect(screen.queryByRole("region", { name: "Design candidates" })).toBeNull()
+    ports.optimize.mockRejectedValueOnce(
+      new StructuralOptimizationError("invalid-input", "A keep-out body overlaps a fixed voxel."),
+    )
+    await userEvent.click(generateButton)
+    expect(ports.optimize.mock.calls[1]?.[0].preserveBodies).toBeUndefined()
+    expect(ports.optimize.mock.calls[1]?.[0].obstacleBodies).toHaveLength(1)
+    expect(await screen.findByText(/A keep-out body overlaps a fixed voxel\./)).toBeTruthy()
+  })
+
+  it("keeps viewport constraint picks exclusive with source picks and allows keyboard assignment", async () => {
+    const preserve = constraintPart(1, 1)
+    ports.parts.mockReturnValue([{ part: firstPart, body, status: "available" }, preserve])
+    const { result: workflow } = renderHook(() =>
+      useLightweightingCommand({ controller, selectedPartId: firstPart.id, selectedBody: null }),
+    )
+    act(() => workflow.current.show("generative"))
+    function PanelHost() {
+      return useWorkspaceTask()?.panel
+    }
+    render(
+      <I18nProvider i18n={i18n} initialLocale="en">
+        <LightweightingWorkspace controller={controller} workflow={workflow.current} active>
+          <PanelHost />
+        </LightweightingWorkspace>
+      </I18nProvider>,
+    )
+    const sourcePick = screen.getByRole<HTMLButtonElement>("button", { name: /pick source part/i })
+    const preservePick = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Pick preserve body",
+    })
+    await userEvent.click(sourcePick)
+    expect(preservePick.disabled).toBe(true)
+    fireEvent.keyDown(document, { key: "Escape" })
+    expect(preservePick.disabled).toBe(false)
+    await userEvent.click(preservePick)
+    expect(sourcePick.disabled).toBe(true)
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(sourcePick.disabled).toBe(false)
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Preserve bodies" }), { key: "Enter" })
+    await userEvent.click(screen.getByRole("option", { name: preserve.part.name }))
+    expect(
+      within(screen.getByRole("list", { name: "Preserve bodies" })).getByText(preserve.part.name),
+    ).toBeTruthy()
+  })
+
+  it.each(["document revision", "constraint content"])(
+    "cancels a study and clears body roles when %s changes",
+    async (changeKind) => {
+      const preserve = constraintPart(1, 1)
+      ports.parts.mockReturnValue([{ part: firstPart, body, status: "available" }, preserve])
+      const pending = deferred<StructuralOptimizationResult>()
+      ports.optimize.mockReturnValueOnce(pending.promise)
+      const view = setup(controller, false, "", {}, true)
+      await fill()
+      await userEvent.click(screen.getByRole("button", { name: "Pick preserve body" }))
+      hitPart(preserve.body)
+      await userEvent.click(screen.getByRole("button", { name: "Generate alternatives" }))
+      const signal = ports.optimize.mock.calls[0]?.[1].signal as AbortSignal
+      const revision =
+        changeKind === "document revision" ? report.snapshot.revision + 1 : report.snapshot.revision
+      if (changeKind === "constraint content") {
+        ports.parts.mockReturnValue([
+          { part: firstPart, body, status: "available" },
+          { ...preserve, body: { ...preserve.body, contentHash: "changed-constraint" } },
+        ])
+      }
+      view.update({
+        ...controller,
+        report: { ...report, snapshot: { ...report.snapshot, revision } },
+      })
+      expect(signal.aborted).toBe(true)
+      await act(async () => pending.resolve(result))
+      expect(screen.getByText(messages.app.generativeDesign.constraintBodiesReset)).toBeTruthy()
+      expect(screen.queryByRole("list", { name: "Preserve bodies" })).toBeNull()
+      expect(screen.queryByRole("region", { name: "Design candidates" })).toBeNull()
+    },
+  )
+
   it("keeps invalid collapsed settings blocking generation and opens them for correction", async () => {
     setup(controller, false, "", {}, true)
     await fill()
@@ -414,6 +612,10 @@ describe("Generative Design workflow", () => {
   it("passes both FDM support policies to every scenario and invalidates obsolete candidates", async () => {
     ports.optimize.mockImplementation(async (input: StructuralOptimizationInput) => {
       if (!input.fdm) throw new Error("The study must capture FDM settings.")
+      if (input.objective?.kind !== "maximize-stiffness") throw new Error("Missing mass target.")
+      const fraction = input.objective.retainedMassFraction
+      const targetCellCount = Math.round(fraction * result.initialCellCount)
+      const achieved = fraction - 0.001
       const fdmMetrics = {
         unsupportedAreaMm2: input.fdm.supportMode === "allowed" ? 8 : 0,
         requiresSupports: input.fdm.supportMode === "allowed",
@@ -422,6 +624,22 @@ describe("Generative Design workflow", () => {
       }
       return {
         ...result,
+        ...(input.roundEdges && {
+          rounding: { status: "applied", minFeatureSizeBoundMm: 2.5 },
+          finalCellCount: targetCellCount + 1,
+          optimized: {
+            ...result.optimized,
+            volumeMm3: metrics.volumeMm3 * achieved,
+            massKg: metrics.massKg * achieved,
+          },
+          objective: {
+            ...input.objective,
+            targetStatus: "not-reached",
+            targetCellCount,
+            targetMassKg: metrics.massKg * fraction,
+            achievedRetainedMassFraction: achieved,
+          },
+        }),
         fdm: {
           settings: input.fdm,
           approximation: "conservative-voxel",
@@ -440,6 +658,9 @@ describe("Generative Design workflow", () => {
       screen.getByRole("combobox", { name: "Support policy" }).querySelector("option:checked")
         ?.textContent,
     ).toBe("Supports allowed")
+    const roundEdges = screen.getByRole<HTMLInputElement>("checkbox", { name: "Round edges" })
+    expect(roundEdges.checked).toBe(false)
+    await userEvent.click(roundEdges)
     change("Minimum feature size (mm)", "")
     expect(
       (screen.getByRole("button", { name: "Generate alternatives" }) as HTMLButtonElement).disabled,
@@ -459,6 +680,8 @@ describe("Generative Design workflow", () => {
       screen.getByRole("combobox", { name: "Support policy" }),
       screen.getByRole("option", { name: "Without supports" }),
     )
+    expect(roundEdges.disabled).toBe(true)
+    expect(roundEdges.checked).toBe(false)
     await userEvent.selectOptions(
       screen.getByRole("combobox", { name: "Build direction" }),
       screen.getByRole("option", { name: "Build toward -X" }),
@@ -467,7 +690,8 @@ describe("Generative Design workflow", () => {
     expect(
       screen.getAllByText("No unsupported area under the selected conservative limits.").length,
     ).toBeGreaterThanOrEqual(3)
-    for (const call of ports.optimize.mock.calls)
+    for (const call of ports.optimize.mock.calls) {
+      expect(call[0].roundEdges).toBeUndefined()
       expect(call[0].fdm).toEqual({
         buildDirection: "-x",
         supportMode: "forbidden",
@@ -475,6 +699,7 @@ describe("Generative Design workflow", () => {
         layerHeightMm: 0.2,
         maxOverhangAngleDeg: 35,
       })
+    }
     await userEvent.selectOptions(
       screen.getByRole("combobox", { name: "Support policy" }),
       screen.getByRole("option", { name: "Supports allowed" }),
@@ -483,8 +708,19 @@ describe("Generative Design workflow", () => {
     expect(screen.queryByRole("button", { name: "Apply as new mesh Part" })).toBeNull()
     await generate()
     expect(ports.optimize).toHaveBeenCalledTimes(6)
-    for (const call of ports.optimize.mock.calls.slice(3))
+    for (const call of ports.optimize.mock.calls.slice(3)) {
       expect(call[0].fdm.supportMode).toBe("allowed")
+      expect(call[0].roundEdges).toBe(true)
+    }
+    const comparison = within(screen.getByRole("region", { name: "Design candidates" }))
+    expect(comparison.getAllByText(/Mass and compliance describe the rounded mesh/)).toHaveLength(3)
+    expect(screen.getAllByText(/voxel grid exceeded the mass target before rounding/)).toHaveLength(
+      4,
+    )
+    expect(screen.queryByText(/verified result retains more material/)).toBeNull()
+    expect((await downloadedReport()).analysis).toBe(
+      "preliminary-isotropic-linear-elastic-voxel-baseline-tetrahedral-candidate-fem",
+    )
     const demand = screen.getAllByRole("region", { name: "FDM support demand" })
     for (const item of demand)
       expect(
@@ -1164,29 +1400,11 @@ describe("Lightweighting workflow", () => {
     expect(onApplyingChange.mock.calls).toEqual([[true], [false]])
   })
   it("downloads settings, numerical metrics, and captured source identity", async () => {
-    const createObjectURL = vi.fn((_blob: Blob) => "blob:lightweighting-report")
-    const NativeURL = URL
-    vi.stubGlobal(
-      "URL",
-      class extends NativeURL {
-        static createObjectURL = createObjectURL
-        static revokeObjectURL = vi.fn()
-      },
-    )
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
     setup()
     await fill()
     await analyze()
-    await userEvent.click(screen.getByRole("button", { name: "Download analysis report (JSON)" }))
-    const blob = createObjectURL.mock.calls[0]?.[0] as Blob | undefined
-    if (!blob) throw new Error("The report download requires a Blob.")
-    const text = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(reader.error)
-      reader.readAsText(blob)
-    })
-    const report = JSON.parse(text)
+    const report = await downloadedReport()
+    expect(report.analysis).toBe("preliminary-isotropic-linear-elastic-voxel-fem")
     expect(report.source).toMatchObject({
       documentId: fixture.snapshot.id,
       revision: fixture.snapshot.revision,
@@ -1204,7 +1422,6 @@ describe("Lightweighting workflow", () => {
     expect(report.result).not.toHaveProperty("mesh")
     expect(report.settings).not.toHaveProperty("mesh")
     expect(ports.apply).not.toHaveBeenCalled()
-    click.mockRestore()
   })
   it("keeps the unavailable selected Part explicit and clears evidence", async () => {
     const view = setup()

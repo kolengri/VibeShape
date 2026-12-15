@@ -1,12 +1,14 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
+import { CheckboxField } from "@vibeshape/ui/components/checkbox-field"
 import { Field, FieldLabel } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Input } from "@vibeshape/ui/components/input"
 import { useId } from "react"
 import { FdmSupportDemand } from "./fdm-analysis-details"
 import { GenerativeFdmControls } from "./generative-fdm-controls"
+import { MassTargetStatus } from "./lightweighting-results"
 import { LightweightingSettingsDetails } from "./lightweighting-settings-details"
 import type { useGenerativeDesignTask } from "./use-generative-design-task"
 
@@ -16,6 +18,8 @@ export function GenerativeDesignControls({ state }: { state: StudyState }) {
   const t = useTranslations("app.generativeDesign")
   const id = useId()
   const fields = state.studyFields
+  const canRoundEdges =
+    fields.fdm.supportMode === "allowed" && state.fields.optimization.kind !== "adaptive-lattice"
   return (
     <fieldset className="grid min-w-0 grid-cols-1 gap-2">
       <legend className="mb-1 font-medium text-xs">{t("searchSpace")}</legend>
@@ -103,6 +107,15 @@ export function GenerativeDesignControls({ state }: { state: StudyState }) {
         <GenerativeObstacleControls state={state} />
       </LightweightingSettingsDetails>
       <GenerativeFdmControls state={state} />
+      <CheckboxField
+        label={t("roundEdges")}
+        description={t("roundEdgesHelp")}
+        checked={canRoundEdges && fields.roundEdges}
+        disabled={!canRoundEdges}
+        onChange={(event) =>
+          state.changeStudyFields({ ...fields, roundEdges: event.currentTarget.checked })
+        }
+      />
     </fieldset>
   )
 }
@@ -223,14 +236,16 @@ export function GenerativeDesignResults({ state }: { state: StudyState }) {
               N·mm
             </dd>
           </dl>
+          {candidate.result.rounding?.status === "applied" && (
+            <p className="text-xs text-muted-foreground">{t("roundedCandidate")}</p>
+          )}
           {candidate.result.fdm && <FdmSupportDemand summary={candidate.result.fdm} />}
           <p className="text-xs text-muted-foreground">
             {t(candidate.pareto ? "pareto" : "dominated")}
           </p>
-          {candidate.result.objective?.kind === "maximize-stiffness" &&
-            candidate.result.objective.targetStatus === "not-reached" && (
-              <p className="text-xs text-muted-foreground">{t("targetNotReached")}</p>
-            )}
+          <div className="text-xs text-muted-foreground empty:hidden">
+            <MassTargetStatus result={candidate.result} onlyMisses />
+          </div>
           {candidate.duplicateOf && (
             <p className="text-xs text-muted-foreground">{t("duplicate")}</p>
           )}
@@ -252,6 +267,7 @@ export function GenerativeDesignResults({ state }: { state: StudyState }) {
             material: failure.materialName,
             target: failure.retainedMassFraction * 100,
             code: failure.code,
+            message: failure.message,
           })}
         </Alert>
       ))}

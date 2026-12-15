@@ -1,7 +1,7 @@
 """Conservative voxel lightweighting with full-solid linear elasticity.
 
 All lengths are millimetres, forces newtons, and stresses MPa.  The returned
-unsmoothed mesh is exactly the surface of the cells used in the final FEM solve.
+mesh is the surface of the final FEM solid, including optional tetrahedral rounding.
 This heuristic supplies discretized numerical evidence, not a strength rating.
 """
 
@@ -28,6 +28,7 @@ from skfem.models.elasticity import lame_parameters, linear_elasticity, linear_s
 CELL_TOLERANCE = 1e-6
 HEX_CORNERS = np.asarray(MeshHex().p.T, dtype=np.int64)
 NEIGHBORS = np.asarray([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]])
+REJECTED_CANDIDATE_CODES = {"disconnected-mesh", "invalid-mesh", "numerical-failure", "small-strain-limit", "boundary-condition-lost"}
 
 
 class SolverError(ValueError):
@@ -105,6 +106,15 @@ def _algorithm(request, cell_size, objective):
         return None
     value = request["algorithm"]
     _require(isinstance(value, dict), "invalid-input", "algorithm must be a supported object.")
+    if value.get("kind") == "beso":
+        _require(set(value) == {"kind", "volumeFraction", "filterRadiusMm", "evolutionRate"},
+                 "invalid-input", "BESO requires exactly kind, volumeFraction, filterRadiusMm, evolutionRate.")
+        result = {"kind": "beso", "volumeFraction": _number(value["volumeFraction"], "volumeFraction", 0.1, 1),
+                  "filterRadiusMm": _number(value["filterRadiusMm"], "filterRadiusMm", cell_size, 100000),
+                  "evolutionRate": _number(value["evolutionRate"], "evolutionRate", 0.01, 0.5)}
+        _require(objective is None or objective["kind"] != "maximize-stiffness" or objective["retainedMassFraction"] == result["volumeFraction"],
+                 "invalid-input", "BESO volume fraction must match the stiffness objective retained fraction.")
+        return result
     if value.get("kind") == "simp":
         _require(set(value) == {"kind", "volumeFraction", "filterRadiusMm", "penalty"}, "invalid-input", "SIMP requires exactly kind, volumeFraction, filterRadiusMm, penalty.")
         result = {"kind": "simp", "volumeFraction": _number(value["volumeFraction"], "volumeFraction", 0.1, 1),
@@ -505,9 +515,9 @@ def _source(request, cell_size, deadline=None):
     return normalized, origin, float(normalized.volume * cell_size ** 3)
 
 
-def _boundary_crosses_cell(mesh, index, cell):
-    lo = cell.astype(float) + CELL_TOLERANCE
-    hi = cell.astype(float) + 1 - CELL_TOLERANCE
+def _boundary_crosses_cell(mesh, index, cell, inset=CELL_TOLERANCE):
+    lo = cell.astype(float) + inset
+    hi = cell.astype(float) + 1 - inset
     candidate = np.flatnonzero((index.lo[:, 0] < hi[0]) & (index.hi[:, 0] > lo[0])
                               & (index.lo[:, 1] < hi[1]) & (index.hi[:, 1] > lo[1])
                               & (index.lo[:, 2] < hi[2]) & (index.hi[:, 2] > lo[2]))
@@ -522,7 +532,38 @@ def _boundary_crosses_cell(mesh, index, cell):
             vertices, faces, _ = trimesh.intersections.slice_faces_plane(vertices, faces, normal, point)
             if not len(faces):
                 return False
-    return bool(np.any(trimesh.triangles.area(vertices[faces]) > 1e-14))
+    # Any surviving fragment counts for expanded selector cells, including
+    # acute tips below the source voxelization area tolerance.
+    return inset < 0 or bool(np.any(trimesh.triangles.area(vertices[faces]) > 1e-14))
+
+
+def _body_mask(request, key, cells, origin, cell_size, deadline):
+    mask = np.zeros(len(cells), dtype=bool)
+    if key not in request:
+        return mask
+    bodies = request[key]
+    _require(isinstance(bodies, list) and bodies, "invalid-input", f"{key} requires at least one captured solid.")
+    for value in bodies:
+        body, local_origin, _ = _source({"mesh": value}, cell_size, deadline)
+        body.apply_translation((local_origin - origin) / cell_size)
+        rays = _RayIntersector(body)
+        # Match the source lattice without snapping the selector. Expanded closed
+        # cells also catch thin tools, grazing faces and STL coordinate rounding.
+        margin = 2 * CELL_TOLERANCE
+        lo, hi = body.bounds
+        possible = np.flatnonzero(np.all((cells + 1 >= lo - margin) & (cells <= hi + margin), axis=1))
+        hit = False
+        for start in range(0, len(possible), 32):
+            indices = possible[start:start + 32]
+            points = cells[indices] + 0.5
+            inside = contains_points(rays, points, check_direction=[0.4395064455, 0.617598629942, 0.652231566745])
+            inside |= contains_points(rays, points, check_direction=[0.811107, 0.324443, 0.486664])
+            for i, index in enumerate(indices):
+                if inside[i] or _boundary_crosses_cell(body, rays.tree, cells[index], -margin):
+                    mask[index] = True
+                    hit = True
+        _require(hit, "invalid-input", f"A {key} selection misses all source cells. Check placement or refine the grid.")
+    return mask
 
 
 def _voxelize(mesh, deadline):
@@ -1079,14 +1120,115 @@ def _skin_mask(cells, cell_size, thickness):
     return distance <= math.ceil(thickness / cell_size)
 
 
+def _ranked_batches(ranked, size, offset):
+    """Try the best batch and alternatives that omit its first member."""
+    last_start = len(ranked) - size
+    for start in dict.fromkeys((0, min(offset, last_start), min(1, last_start))):
+        yield ranked[start:start + size]
+
+
+def _beso_trials(removable, addable, scores, net_removal, step):
+    # At most nine descending-volume trials and three same-volume trials per
+    # iteration, including bounded alternate ranks when the first projection fails.
+    counts = dict.fromkeys((net_removal, max(1, net_removal // 2), 1)) if net_removal else ()
+    for count in counts:
+        swaps = min(step, len(addable), len(removable) - count)
+        swaps = np.count_nonzero(scores[addable[:swaps]] > scores[removable[count:count + swaps]])
+        if swaps:
+            yield removable[:count + swaps], addable[:swaps]
+        for batch in itertools.islice(_ranked_batches(removable, count, max(2, count)), 2):
+            yield batch, addable[:0]
+    swaps = min(step, len(addable), len(removable))
+    swaps = np.count_nonzero(scores[addable[:swaps]] > scores[removable[:swaps]])
+    if swaps:
+        yield removable[:swaps], addable[:swaps]
+        if swaps > 1:
+            yield removable[:1], addable[:1]
+        if len(removable) > 1 and scores[addable[0]] > scores[removable[1]]:
+            yield removable[1:2], addable[:1]
+
+
+def _beso_search(cells, frozen, origin, cell_size, algorithm, max_iterations, target_count,
+                 baseline, baseline_field, evaluate, feasible, fdm_context, deadline):
+    n = len(cells)
+    target = math.ceil(n * algorithm["volumeFraction"])
+    floor = max(target, int(frozen.sum()))
+    current = np.ones(n, dtype=bool)
+    reintroduced = np.zeros(n, dtype=bool)
+    evidence = {"kind": "beso", "settings": algorithm, "targetCellCount": target,
+                "achievedCellCount": n, "targetStatus": "not-reached", "evolutionIterations": 0,
+                "reintroducedCellCount": 0, "projectionEvaluations": 0}
+    termination = "iteration-limit"
+    if np.all(frozen):
+        termination = "no-removable-cells"
+    elif max_iterations and n > floor:
+        weights, _ = _sensitivity_filter(cells, algorithm["filterRadiusMm"] / cell_size, deadline)
+        lookup = {tuple(cell): i for i, cell in enumerate(cells)}
+        neighbors = np.asarray([[lookup.get(tuple(cell + step), -1) for step in NEIGHBORS] for cell in cells])
+        field = baseline_field.copy()
+        history = None
+        compliance = max(case["complianceNmm"] for case in baseline["cases"])
+        count = n
+        for iteration in range(max_iterations):
+            evidence["evolutionIterations"] = iteration + 1
+            sums = weights @ current.astype(float)
+            scores = np.divide(weights @ field, sums, out=np.zeros(n), where=sums > 0)
+            # Void cells inherit neighboring solid sensitivities. Temporal averaging
+            # damps ranking oscillations after cells change material state.
+            if history is not None:
+                scores = (scores + history) / 2
+            history = scores
+            removable = np.flatnonzero(current & ~frozen)
+            removable = removable[np.argsort(scores[removable], kind="stable")]
+            connected_void = ~current & np.any(np.r_[current, False][neighbors], axis=1)
+            addable = np.flatnonzero(connected_void)
+            addable = addable[np.argsort(-scores[addable], kind="stable")]
+            step = math.ceil(count * algorithm["evolutionRate"])
+            for removed, added in _beso_trials(removable, addable, scores, min(step, count - floor), step):
+                mask = current.copy()
+                mask[removed] = False
+                mask[added] = True
+                candidate = cells[mask]
+                if fdm_context is not None and not _fdm_feasible(_fdm_metrics(candidate, origin, cell_size, fdm_context, deadline), fdm_context):
+                    continue
+                try:
+                    evidence["projectionEvaluations"] += 1
+                    metrics, energy, _ = evaluate(candidate, sum_cases=True)
+                except SolverError as error:
+                    if error.code not in REJECTED_CANDIDATE_CODES:
+                        raise
+                    continue
+                candidate_compliance = max(case["complianceNmm"] for case in metrics["cases"])
+                if not feasible(metrics) or (len(candidate) == count and candidate_compliance >= compliance * (1 - 1e-10)):
+                    continue
+                current, count, compliance = mask, len(candidate), candidate_compliance
+                field.fill(0)
+                field[current] = energy
+                reintroduced[added] = True
+                break
+            else:
+                termination = "no-removable-cells" if not len(removable) else "constraints-or-topology"
+                break
+    achieved = int(current.sum())
+    evidence.update(achievedCellCount=achieved, reintroducedCellCount=int(reintroduced.sum()),
+                    targetStatus="reached" if achieved == target else "not-reached")
+    if target_count is not None and achieved == target_count:
+        termination = "target-mass-reached"
+    warnings = [] if achieved == target else ["BESO volume target not reached within the search budget and full-solid constraints."]
+    return cells[current], evidence, evidence["evolutionIterations"], termination, frozen, cells, warnings
+
+
 def _algorithm_search(cells, protected, origin, cell_size, algorithm, max_iterations,
-                      target_count, baseline_field, evaluate, feasible, fdm_context, deadline):
+                      target_count, baseline_field, evaluate, feasible, fdm_context, deadline, baseline):
     original = cells
     frozen = np.array([tuple(cell) in protected for cell in original])
     projections = 0
     iterations = 0
     lattice_context = None
     warnings = []
+    if algorithm["kind"] == "beso":
+        return _beso_search(cells, frozen, origin, cell_size, algorithm, max_iterations, target_count,
+                            baseline, baseline_field, evaluate, feasible, fdm_context, deadline)
     if algorithm["kind"] == "simp":
         rho, evidence, warnings = _simp_density(original, frozen, algorithm, max_iterations, evaluate, deadline, baseline_field)
         iterations = evidence["densityIterations"]
@@ -1149,7 +1291,7 @@ def _algorithm_search(cells, protected, origin, cell_size, algorithm, max_iterat
                     cells = candidate
                     break
             except SolverError as error:
-                if error.code not in {"disconnected-mesh", "invalid-mesh", "numerical-failure", "small-strain-limit", "boundary-condition-lost"}:
+                if error.code not in REJECTED_CANDIDATE_CODES:
                     raise
     if np.all(frozen):
         termination = "no-removable-cells"
@@ -1172,7 +1314,7 @@ def solve(request):
     _require(isinstance(request, dict) and request.get("schemaVersion") == 1,
              "invalid-input", "Only structural request schemaVersion 1 is supported.")
     required = {"schemaVersion", "mesh", "material", "safetyFactor", "maxDisplacementMm", "cellSizeMm", "supports", "loadCases", "preserveRegions", "maxIterations"}
-    _require(required <= request.keys() and request.keys() <= required | {"objective", "fdm", "obstacleRegions", "algorithm", "relativePerformance", "includeVoxelGrid", "voxelGridOriginMm", "boundaryReferenceMesh"},
+    _require(required <= request.keys() and request.keys() <= required | {"objective", "fdm", "obstacleRegions", "algorithm", "relativePerformance", "includeVoxelGrid", "voxelGridOriginMm", "boundaryReferenceMesh", "preserveBodies", "obstacleBodies", "roundEdges"},
              "invalid-input", "Structural requests require exactly the supported settings.")
     _require(type(request["schemaVersion"]) is int, "invalid-input", "schemaVersion must be the integer 1.")
     _require("includeVoxelGrid" not in request or type(request["includeVoxelGrid"]) is bool,
@@ -1190,9 +1332,15 @@ def solve(request):
     max_iterations = request.get("maxIterations")
     _require(isinstance(max_iterations, int) and not isinstance(max_iterations, bool) and max_iterations >= 0,
              "invalid-input", "maxIterations must be a nonnegative integer.")
+    if "roundEdges" in request:
+        _require(request["roundEdges"] is True and not request.get("includeVoxelGrid")
+                 and relative_performance is None and fdm_settings is not None
+                 and fdm_settings["supportMode"] == "allowed"
+                 and (algorithm is None or algorithm["kind"] != "adaptive-lattice"),
+                 "invalid-input", "Rounding requires a supported FDM study without a fixed voxel output or lattice.")
     if "boundaryReferenceMesh" in request:
         _require(isinstance(request["boundaryReferenceMesh"], dict) and max_iterations == 0
-                 and not any(key in request for key in ("algorithm", "objective", "relativePerformance"))
+                 and not any(key in request for key in ("algorithm", "objective", "relativePerformance", "preserveBodies", "obstacleBodies", "roundEdges"))
                  and isinstance(request["preserveRegions"], list) and not request["preserveRegions"],
                  "invalid-input", "A boundary reference requires fixed-design analysis without search settings or preserved design regions.")
     material = request.get("material")
@@ -1207,9 +1355,13 @@ def solve(request):
     # Resolve authored boundaries against the original captured-source baseline;
     # exclusion must never remap a load or support onto a newly exposed cavity.
     fixed_keys, loads, protected = _boundary_conditions(request, source, cells, origin, cell_size, deadline)
+    preserved = _body_mask(request, "preserveBodies", cells, origin, cell_size, deadline)
+    protected.update(tuple(cell) for cell in cells[preserved])
     excluded = _obstacle_mask(cells, origin, cell_size, obstacles)
+    excluded |= _body_mask(request, "obstacleBodies", cells, origin, cell_size, deadline)
+    excluded_keys = {tuple(cell) for cell in cells[excluded]}
     _require(not any(tuple(cell) in protected for cell in cells[excluded]),
-             "invalid-input", "Obstacle boxes intersect protected, support, or load cells on the original baseline.")
+             "invalid-input", "Obstacle boxes or bodies intersect protected, support, or load cells on the original baseline.")
     cells = cells[~excluded]
     _require(_connected(cells), "infeasible-baseline", "Obstacle exclusion empties or disconnects the analyzed baseline.")
     initial_count = len(cells)
@@ -1226,6 +1378,7 @@ def solve(request):
 
     baseline, energy, _ = _evaluate(cells, origin, cell_size, parameters, fixed_keys, loads, density, deadline,
                                     field=algorithm["field"] if algorithm and algorithm["kind"] == "adaptive-lattice" else "strain-energy",
+                                    sum_cases=algorithm is not None and algorithm["kind"] == "beso",
                                     phase="baseline")
     if not absolute_feasible(baseline):
         raise SolverError("infeasible-baseline", _baseline_failure_message(baseline, parameters[2], safety_factor, max_displacement))
@@ -1249,7 +1402,7 @@ def solve(request):
         evaluate.cell_size = cell_size
         cells, algorithm_evidence, iterations, termination, algorithm_frozen, algorithm_original, algorithm_warnings = _algorithm_search(
             cells, protected, origin, cell_size, algorithm, max_iterations, target_count, energy,
-            evaluate, feasible, fdm_context, deadline)
+            evaluate, feasible, fdm_context, deadline, baseline)
     for iteration in range(max_iterations if algorithm is None else 0):
         if target_count is not None and len(cells) == target_count:
             termination = "target-mass-reached"
@@ -1265,28 +1418,26 @@ def solve(request):
         remove_count = min(len(ranked), max(1, math.ceil(len(cells) * 0.04)))
         if target_count is not None:
             remove_count = min(remove_count, len(cells) - target_count)
-        accepted = False
-        while remove_count:
+        sizes = dict.fromkeys((remove_count, max(1, remove_count // 2), max(1, remove_count // 4), 1))
+        batches = (batch for size in sizes for batch in _ranked_batches(ranked, size, max(size, len(ranked) // 8, 2)))
+        for batch in batches:
             mask = np.ones(len(cells), dtype=bool)
-            mask[ranked[:remove_count]] = False
+            mask[batch] = False
             candidate = cells[mask]
             if fdm_context is not None:
                 candidate_fdm = _fdm_metrics(candidate, origin, cell_size, fdm_context, deadline)
                 if not _fdm_feasible(candidate_fdm, fdm_context):
-                    remove_count //= 2
                     continue
             try:
                 evaluations += 1
                 metrics, candidate_energy, _ = _evaluate(candidate, origin, cell_size, parameters, fixed_keys, loads, density, deadline, phase="candidate")
                 if feasible(metrics):
                     cells, energy = candidate, candidate_energy
-                    accepted = True
                     break
             except SolverError as error:
-                if error.code not in {"disconnected-mesh", "invalid-mesh", "numerical-failure", "small-strain-limit"}:
+                if error.code not in REJECTED_CANDIDATE_CODES:
                     raise
-            remove_count //= 2
-        if not accepted:
+        else:
             termination = "constraints-or-topology"
             break
     if target_count is not None and len(cells) == target_count:
@@ -1299,7 +1450,7 @@ def solve(request):
     _require(feasible(optimized), "final-verification-failed", "Repeated final full-solid analysis violates a constraint.")
     _require(optimized["volumeMm3"] <= baseline["volumeMm3"] + 1e-8,
              "final-verification-failed", "The final volume exceeds the baseline.")
-    _require(not np.any(_obstacle_mask(cells, origin, cell_size, obstacles)),
+    _require(excluded_keys.isdisjoint(map(tuple, cells)),
              "final-verification-failed", "The final analyzed cells intersect a keep-out box.")
     _require(protected <= {tuple(cell) for cell in cells}, "final-verification-failed", "The final analyzed cells lose a protected region.")
     if algorithm_frozen is not None:
@@ -1314,6 +1465,20 @@ def solve(request):
     if fdm_context is not None:
         optimized_fdm = _fdm_metrics(cells, origin, cell_size, fdm_context, deadline)
         _require_fdm(optimized_fdm, fdm_context, "final-verification-failed")
+    rounding = None
+    if request.get("roundEdges"):
+        try:
+            _require(len(cells) < initial_count, "no-improvement", "No material was removed.")
+            rounded, surface, bound = _round_design(cells, protected, origin, cell_size, parameters,
+                                                      fixed_keys, loads, density, fdm_context, deadline)
+            _require(feasible(rounded) and bound >= fdm_settings["minFeatureSizeMm"]
+                     and 0 < rounded["volumeMm3"] < optimized["volumeMm3"]
+                     and (not target_count or rounded["massKg"] >= 0.1 * baseline["massKg"]),
+                     "final-verification-failed", "The rounded design failed its final structural or dimensional checks.")
+            optimized, output = rounded, surface
+            rounding = {"status": "applied", "minFeatureSizeBoundMm": bound}
+        except SolverError as error:
+            rounding = {"status": "skipped", "reason": str(error)[:1024]}
     result = {"schemaVersion": 1, "status": "improved" if len(cells) < initial_count else "no-improvement",
             "mesh": {"vertices": output.vertices.ravel().tolist(), "indices": output.faces.ravel().tolist()},
             "baseline": baseline, "optimized": optimized, "sourceVolumeMm3": source_volume,
@@ -1326,8 +1491,8 @@ def solve(request):
                          "Linear isotropic small-strain FEM; unaveraged element-corner and quadrature stress is resolution dependent and is not a physical strength certification.",
                          "Sharp voxel and clamped-boundary corners can create continuum stress singularities; finite FEM peaks do not establish converged continuum maxima.",
                          "Loads are uniform tractions on selected baseline facets; all load, support, and preservation cells remain fixed."] +
-                        (["Keep-outs exclude entire cells on closed-box contact. Baseline metrics and retained-mass targets use the obstacle-excluded baseline; sourceVolumeLossFraction includes obstacle exclusion and conservative voxelization, before optimization."]
-                         if obstacles else []) +
+                        (["Keep-outs exclude entire cells on contact with a closed box or captured solid. Baseline metrics and retained-mass targets use the obstacle-excluded baseline; sourceVolumeLossFraction includes obstacle exclusion and conservative voxelization, before optimization."]
+                         if obstacles or request.get("obstacleBodies") else []) +
                         (["Surface selections use nearest captured-source triangles and aligned voxel exterior facets within one cell diagonal; ambiguous edges are excluded. Preservation depth is rounded by half a cell diagonal and stops at another nearest source surface."]
                          if any(region.get("kind") == "surface" for region in request["supports"] +
                                 [term["region"] for case in request["loadCases"] for term in [case] + case.get("additionalLoads", [])] +
@@ -1337,9 +1502,11 @@ def solve(request):
     result["warnings"].extend(algorithm_warnings)
     if algorithm_evidence is not None:
         result["algorithm"] = algorithm_evidence
-        result["warnings"][1] = ("SIMP uses E(rho)=E0*(1e-6+(1-1e-6)*rho^penalty), sensitivity filtering, summed load-case compliance, and bounded optimality-criteria updates. Binary projection can miss its volume target; density convergence does not establish solid optimality."
-                                 if algorithm["kind"] == "simp" else
-                                 "TPMS uses a conservative maximum baseline FEM field across load cases and a local-gradient implicit threshold. Walls and skins are voxel approximations; filled-cube coverage bounds discrete minimum features, not smooth-wall accuracy. Threshold expansion may return the full baseline when constraints prevent a feasible lattice.")
+        result["warnings"][1] = {
+            "beso": "BESO ranks occupied and neighboring void cells by distance-filtered, history-averaged FEM energy summed across load cases. Feasible solids can remove and restore cells. Equal-volume exchanges require lower worst-case compliance. This heuristic may miss the volume target and does not establish global optimality.",
+            "simp": "SIMP uses E(rho)=E0*(1e-6+(1-1e-6)*rho^penalty), sensitivity filtering, summed load-case compliance, and bounded optimality-criteria updates. Binary projection can miss its volume target; density convergence does not establish solid optimality.",
+            "adaptive-lattice": "TPMS uses a conservative maximum baseline FEM field across load cases and a local-gradient implicit threshold. Walls and skins are voxel approximations; filled-cube coverage bounds discrete minimum features, not smooth-wall accuracy. Threshold expansion may return the full baseline when constraints prevent a feasible lattice.",
+        }[algorithm["kind"]]
     if fdm_context is not None:
         result["fdm"] = {"settings": fdm_settings, "approximation": "conservative-voxel",
                          "minimumFeatureCubeCells": fdm_context["k"], "horizontalReachMm": fdm_context["reach"],
@@ -1357,7 +1524,11 @@ def solve(request):
                              achievedRetainedMassFraction=optimized["massKg"] / baseline["massKg"],
                              targetStatus="reached" if len(cells) == target_count else "not-reached")
             if objective["targetStatus"] == "not-reached":
-                result["warnings"].append("Retained-mass target not reached: constraints, protected cells, topology, or the iteration limit prevented further feasible removal.")
+                result["warnings"].append("Voxel mass target not reached. Constraints, protected cells, topology, or the iteration limit prevented further feasible removal.")
+    if rounding is not None:
+        result["rounding"] = rounding
+        if rounding["status"] == "applied":
+            result["warnings"].append("Rounded solid reanalyzed with tetrahedral FEM. Mass and structural metrics describe the rounded mesh. Cell targets, support areas and cube coverage describe the voxel design before rounding.")
     if request.get("includeVoxelGrid") is True:
         result["voxelGrid"] = {"originMm": origin.tolist(), "cellSizeMm": cell_size, "cells": cells.tolist()}
     return result

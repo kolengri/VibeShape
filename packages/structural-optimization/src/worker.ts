@@ -1,6 +1,7 @@
 import type { loadPyodide as LoadPyodide } from "pyodide"
 import { z } from "zod"
 import { structuralOptimizationInputSchema, structuralSolverResponseSchema } from "./contract"
+import roundingSource from "./rounding.py?raw"
 import { type NumericalRuntimeStage, numericalRuntimeMessage } from "./runtime-diagnostics"
 import solverSource from "./solver.py?raw"
 
@@ -37,6 +38,7 @@ self.onmessage = async (event: MessageEvent<unknown>) => {
     ])
     stage = "solver loading"
     await pyodide.runPythonAsync(solverSource)
+    if (input.roundEdges) await pyodide.runPythonAsync(roundingSource)
     stage = "solve"
     pyodide.globals.set("_structural_request_json", JSON.stringify(input))
     self.postMessage({ type: "progress", stage: "solving" })

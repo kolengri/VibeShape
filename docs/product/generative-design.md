@@ -36,15 +36,39 @@ and build direction stay visible; **Printer settings** holds the numerical FDM l
 current values summarized in the main form. Opening a section does not invalidate results;
 changing a parameter does.
 
+## Design space and resolution
+
+Start with a solid envelope that fills the space where material may remain. Model mounting pads
+and clearance tools as separate exact Parts in the same coordinates. In **Design bodies**, select
+other Parts from the list or pick visible Parts in the viewport. **Preserve bodies** freeze every
+source cell touching that solid. **Keep-out bodies** remove every touching cell before baseline
+analysis. A selector may extend beyond the source. It cannot grow material outside it or guarantee
+exact hole diameters. Use the actual source faces for supports and loads. An unused selector,
+a conflict with a protected cell, or a disconnected baseline fails explicitly. Changing the
+source or document clears stale references. The selector Parts remain independent of the snapshot.
+
+**Analysis resolution** uses the longest source span divided by 12 (Draft), 20 (Standard,
+the default), or 32 (Fine). The cell size rounds down to six decimals with a 0.01 mm minimum.
+A preset updates the default depth and filter radius. Manual cell size remains available.
+A finer grid can recover narrow paths at a substantial memory and runtime cost. Check the
+reported source volume loss before comparing designs.
+
+**Round edges** is optional with **Supports allowed** for feasible removal, SIMP and BESO.
+It rounds convex unprotected grid edges inward. Protected cells remain fixed. The resulting
+faceted surface undergoes a new tetrahedral FEM analysis under the same loads. On refusal,
+the original verified mesh remains available and the report gives the reason. The rounded
+mass can be below the voxel target. Mass, compliance and stress describe the displayed mesh.
+The target status, cube coverage and support area refer to the unrounded grid. The separate
+retained core width is a conservative geometric bound, not a measured wall thickness.
+This operation does not smooth concave steps or restore exact mating faces.
+
 ## Search and comparison
 
 Enter one to three distinct retained-mass percentages from 10 to 100. The editable current material
 is always included; optionally select up to two additional material examples from the shared
-catalog. Each material/target pair runs an independent stiffness-guided feasible-removal search,
+catalog. Each material/target pair runs an independent search using the selected method,
 giving at most nine alternatives. Results are generated sequentially in disposable local workers;
-model geometry stays in the browser. Each alternative retains the structural workflow's resource
-limits and three-minute compute deadline. The complete study can therefore take longer than one
-structural analysis. Cancel or changing settings stops the current worker and prevents subsequent
+model geometry stays in the browser. Each alternative uses the selected iteration budget without a fixed deadline. Cancel or changing settings stops the current worker and prevents subsequent
 alternatives from starting.
 
 All scenarios share source geometry, loads, supports, preserved regions, resolution, FDM settings, and limits.
@@ -136,16 +160,16 @@ one separate Part, hides the editable source, and creates one atomic Undo entry.
 report exports the selected candidate's actual input material, objective, regions, FDM settings, numerical
 metrics, and source identity. Changing the source does not regenerate applied results.
 
-This is a bounded multi-scenario search using the selected feasible-removal, SIMP, or adaptive-lattice method.
-SIMP scenarios synchronize their density volume target to each scenario retained fraction.
+Studies default to SIMP. Feasible removal, BESO and adaptive lattice are also available.
+SIMP and BESO use each scenario's retained fraction as their volume target.
 The [algorithm contract](lightweighting.md#topology-optimization-and-adaptive-lattices) applies to each candidate. It does not explore
 alternative manufacturing methods, optimize over arbitrary starting topologies, prove a global optimum, or
 certify structural strength or printability. The isotropic linear FEM limitations in the structural
-contract apply to every candidate. There is no smoothing, CAD/B-Rep reconstruction, or STEP output;
+contract apply to every candidate. There is no CAD/B-Rep reconstruction or STEP output and
 results support ordinary mesh STL/3MF export and native project backup.
 
 The multi-candidate study is currently an editor workflow, not a new MCP tool. Existing paired
 `analyze_lightweighting` and `request_lightweighting` operate on one scenario at a time; do not
 advertise automatic multi-candidate study or selection support through MCP.
 
-See [ADR-0107](../adr/0107-bounded-generative-design-studies.md) for ownership and alternatives.
+See [ADR-0162](../adr/0162-generative-design-solid-constraints.md) and [ADR-0107](../adr/0107-bounded-generative-design-studies.md) for ownership and alternatives.

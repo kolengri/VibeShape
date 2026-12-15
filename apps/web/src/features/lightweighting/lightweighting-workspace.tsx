@@ -8,7 +8,11 @@ import {
   LightweightingTaskPanel,
   type LightweightingViewportInteraction,
 } from "./lightweighting-dialog"
-import { type SourcePick, SourcePickContext } from "./lightweighting-source-selector"
+import {
+  type SourcePick,
+  SourcePickContext,
+  SourcePickingActiveContext,
+} from "./lightweighting-source-selector"
 import { PrintOptimizationTaskPanel } from "./print-optimization-task-panel"
 import { QuickLightweightingTaskPanel } from "./quick-lightweighting-task-panel"
 import type { useLightweightingCommand } from "./use-lightweighting-command"
@@ -72,7 +76,9 @@ export function LightweightingWorkspace({
       }
     >
       <SourcePickContext.Provider value={interaction?.picking ? null : setPicker}>
-        {children}
+        <SourcePickingActiveContext.Provider value={picker !== null}>
+          {children}
+        </SourcePickingActiveContext.Provider>
       </SourcePickContext.Provider>
     </WorkspaceTaskProvider>
   )

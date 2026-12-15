@@ -23,7 +23,18 @@ import {
 import { remoteOperationSchema } from "./remote-session"
 import { localToolAnnotations, localToolDescriptions } from "./tool-metadata"
 
-function algorithmEvidence(kind: "simp" | "adaptive-lattice"): StructuralAlgorithmSummary {
+function algorithmEvidence(kind: "simp" | "beso" | "adaptive-lattice"): StructuralAlgorithmSummary {
+  if (kind === "beso")
+    return {
+      kind,
+      settings: { kind, volumeFraction: 0.8, filterRadiusMm: 1.5, evolutionRate: 0.1 },
+      targetCellCount: 32,
+      achievedCellCount: 32,
+      targetStatus: "reached",
+      evolutionIterations: 4,
+      reintroducedCellCount: 0,
+      projectionEvaluations: 2,
+    }
   return kind === "simp"
     ? {
         kind,
@@ -64,6 +75,14 @@ function evidenceWithCounters(
   projections: number,
   improved = true,
 ): StructuralAlgorithmSummary {
+  if (evidence.kind === "beso")
+    return {
+      ...evidence,
+      evolutionIterations: iterations,
+      projectionEvaluations: projections,
+      achievedCellCount: improved ? 32 : 40,
+      targetStatus: improved ? "reached" : "not-reached",
+    }
   if (evidence.kind === "adaptive-lattice")
     return { ...evidence, thresholdPasses: iterations, projectionEvaluations: projections }
   return {
@@ -165,7 +184,7 @@ describe("bounded paired-browser lightweighting contracts", () => {
     expect(description).toContain("caller-selected nonnegative search budget")
   })
 
-  it.each(["simp", "adaptive-lattice"] as const)(
+  it.each(["simp", "beso", "adaptive-lattice"] as const)(
     "binds %s projection evidence to its budget and total FEM evaluations",
     (kind) => {
       for (const request of [false, true]) {
@@ -176,9 +195,10 @@ describe("bounded paired-browser lightweighting contracts", () => {
           [0, 0, 80, -80, false],
           [0, 0, 1, 0, false],
           [1, 1, 1, 0, true],
-          [1, 1, 2, 0, kind === "simp"],
-          [1, 1, 3, 0, false],
-          [40, 40, 80, 0, false],
+          [1, 1, 2, 0, kind !== "adaptive-lattice"],
+          [1, 1, 3, 0, kind === "beso"],
+          [1, 1, 13, 0, false],
+          [40, 40, 80, 0, kind === "beso"],
           [40, 40, 2, 0, true],
           [4, 4, 1, -1, false],
           [4, 4, 1, 1, false],
@@ -210,7 +230,7 @@ describe("bounded paired-browser lightweighting contracts", () => {
     },
   )
 
-  it.each(["simp", "adaptive-lattice"] as const)(
+  it.each(["simp", "beso", "adaptive-lattice"] as const)(
     "binds %s iteration evidence to the summary and request budget",
     (kind) => {
       for (const request of [false, true]) {

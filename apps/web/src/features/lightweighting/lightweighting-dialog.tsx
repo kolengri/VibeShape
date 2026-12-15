@@ -6,6 +6,7 @@ import type { ViewerAnalysisOverlay, ViewerSelection } from "@vibeshape/viewer/t
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -21,7 +22,9 @@ import type { DocumentControllerState } from "../../document/document-controller
 import { useRegisterTaskSubmission } from "../../editor-session/editor-session-provider"
 import type { WorkspaceTaskPreview } from "../../shell/workspace-task-context"
 import { ImportPreview } from "../import/import-preview"
+import { GenerativeBodyControls } from "./generative-body-controls"
 import { GenerativeDesignControls, GenerativeDesignResults } from "./generative-design-controls"
+import type { GenerativeBodyRole } from "./generative-design-model"
 import { GenerativeSetupAction } from "./generative-setup-action"
 import { LightweightingParameters, type LightweightingPickTarget } from "./lightweighting-fields"
 import {
@@ -31,7 +34,10 @@ import {
   sameLightweightingSource,
 } from "./lightweighting-model"
 import { LightweightingResults } from "./lightweighting-results"
-import { LightweightingSourceSelector } from "./lightweighting-source-selector"
+import {
+  LightweightingSourceSelector,
+  SourcePickingActiveContext,
+} from "./lightweighting-source-selector"
 import {
   faceForce,
   faceTriangleIndices,
@@ -42,6 +48,8 @@ import type { useLightweightingTask } from "./use-lightweighting-task"
 import { useLightweightingViewportPreview } from "./use-lightweighting-viewport-preview"
 
 type TaskState = ReturnType<typeof useLightweightingTask>
+type GenerativeTaskState = ReturnType<typeof useGenerativeDesignTask>
+type InteractionPickTarget = LightweightingPickTarget | { kind: "body"; role: GenerativeBodyRole }
 
 export type LightweightingViewportInteraction = Readonly<{
   source: LightweightingSource
@@ -98,11 +106,10 @@ function ResultPreview({ state, mainViewport }: { state: TaskState; mainViewport
   )
 }
 
-function samePickTarget(first: LightweightingPickTarget | null, second: LightweightingPickTarget) {
-  return (
-    first?.kind === second.kind &&
-    (first.kind !== "load" || (second.kind === "load" && first.caseId === second.caseId))
-  )
+function samePickTarget(first: InteractionPickTarget | null, second: InteractionPickTarget) {
+  if (first?.kind !== second.kind) return false
+  if (first.kind === "body") return second.kind === "body" && first.role === second.role
+  return first.kind !== "load" || (second.kind === "load" && first.caseId === second.caseId)
 }
 
 function sourceOwnsFace(source: LightweightingSource, selection: ViewerSelection) {
@@ -146,27 +153,108 @@ function withPickedFace(
   }
 }
 
-function useFaceInteraction(
+// Pick handlers return undefined to leave the hit unconsumed, null to accept it, or a status message.
+function useViewportPick(
+  interactive: boolean,
+  applyPick: (
+    target: InteractionPickTarget,
+    selection: ViewerSelection | null,
+  ) => string | null | undefined,
+) {
+  const blocking = useBlockingActivity() !== null
+  const [picking, setPicking] = useState<InteractionPickTarget | null>(null)
+  const [pickMessage, setPickMessage] = useState<string | null>(null)
+  const latest = useRef({ picking, interactive, applyPick })
+  useLayoutEffect(() => {
+    latest.current = { picking, interactive, applyPick }
+  })
+
+  const stopPicking = useCallback(() => setPicking(null), [])
+  useEffect(() => {
+    if (!interactive) stopPicking()
+  }, [interactive, stopPicking])
+  useEffect(() => {
+    if (!picking || blocking) return
+    const cancelPicking = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      event.stopPropagation()
+      stopPicking()
+    }
+    window.addEventListener("keydown", cancelPicking, true)
+    return () => window.removeEventListener("keydown", cancelPicking, true)
+  }, [blocking, picking, stopPicking])
+
+  const onFacePick = useCallback(
+    (selection: ViewerSelection | null) => {
+      const { picking: target, interactive: enabled, applyPick: apply } = latest.current
+      if (!enabled || !target) return false
+      const message = apply(target, selection)
+      if (message === undefined) return false
+      setPickMessage(message)
+      if (message === null) stopPicking()
+      return true
+    },
+    [stopPicking],
+  )
+  return {
+    picking,
+    faceTarget: picking?.kind === "body" ? null : picking,
+    bodyRole: picking?.kind === "body" ? picking.role : null,
+    pickMessage,
+    setPickMessage,
+    stopPicking,
+    onFacePick,
+    onPick: (target: InteractionPickTarget) => {
+      if (!interactive) return
+      setPickMessage(null)
+      setPicking((previous) => (samePickTarget(previous, target) ? null : target))
+    },
+  }
+}
+
+function currentSurfaceSource(state: TaskState) {
+  const source = state.fields.surfaceSelection?.source
+  return source && sameLightweightingSource(state.source, source) ? source : null
+}
+
+function applySourceFace(
+  task: TaskState,
+  target: LightweightingPickTarget,
+  selection: ViewerSelection | null,
+  wrongBody: string,
+) {
+  const surface = task.fields.surfaceSelection
+  if (!selection || !surface?.source) return undefined
+  if (!sourceOwnsFace(surface.source, selection)) return wrongBody
+  task.changeFields(withPickedFace(task.fields, surface, target, selection.faceId))
+  return null
+}
+
+function useLightweightingInteraction(
   state: TaskState,
+  bodies: GenerativeTaskState["bodies"] | null,
   disabled: boolean,
   onInteractionChange: (interaction: LightweightingViewportInteraction | null) => void,
 ) {
   const t = useTranslations("app.lightweighting")
-  const blocking = useBlockingActivity() !== null
-  const [picking, setPicking] = useState<LightweightingPickTarget | null>(null)
-  const [pickMessage, setPickMessage] = useState<string | null>(null)
+  const g = useTranslations("app.generativeDesign")
+  const sourcePicking = useContext(SourcePickingActiveContext)
   const surface = state.fields.surfaceSelection
-  const current =
-    !!state.source && !!surface?.source && sameLightweightingSource(state.source, surface.source)
-  const interactive = current && !disabled && state.activity === "idle"
-  const latest = useRef({ state, picking, interactive, wrongBody: t("wrongBody") })
-  useLayoutEffect(() => {
-    latest.current = { state, picking, interactive, wrongBody: t("wrongBody") }
+  const currentSource = currentSurfaceSource(state)
+  const interactive =
+    currentSource !== null && !disabled && state.activity === "idle" && !(bodies && sourcePicking)
+  const picker = useViewportPick(interactive && !bodies?.stale, (target, hit) => {
+    if (target.kind === "body") {
+      return bodies?.pickPart(target.role, hit) ? null : g("invalidBodyPick")
+    }
+    return applySourceFace(state, target, hit, t("wrongBody"))
   })
+  const { onFacePick, picking, setPickMessage, stopPicking } = picker
 
   useEffect(() => {
-    if (!state.source || !surface?.source || current) return
-    setPicking(null)
+    if (!state.source || !surface?.source || currentSource) return
+    stopPicking()
     setPickMessage(t("facesReset"))
     state.changeFields({
       ...state.fields,
@@ -178,58 +266,33 @@ function useFaceInteraction(
         preserveFaces: [],
       },
     })
-  }, [current, state, surface, t])
+  }, [currentSource, setPickMessage, state, stopPicking, surface, t])
 
-  useEffect(() => {
-    if (!picking || blocking) return
-    const cancelPicking = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      event.preventDefault()
-      event.stopPropagation()
-      setPicking(null)
-    }
-    window.addEventListener("keydown", cancelPicking, true)
-    return () => window.removeEventListener("keydown", cancelPicking, true)
-  }, [blocking, picking])
-
-  const onFacePick = useCallback((selection: ViewerSelection | null) => {
-    const { state: task, picking: target, interactive: enabled, wrongBody } = latest.current
-    const captured = task.fields.surfaceSelection
-    const source = captured?.source
-    if (!enabled || !target || !selection || !captured || !source) return false
-    if (!sourceOwnsFace(source, selection)) {
-      setPickMessage(wrongBody)
-      return true
-    }
-    setPickMessage(null)
-    task.changeFields(withPickedFace(task.fields, captured, target, selection.faceId))
-    setPicking(null)
-    return true
-  }, [])
-
+  const bodyOverlays = bodies?.overlays
   const interaction = useMemo<LightweightingViewportInteraction | null>(() => {
-    if (!current || !surface?.source) return null
+    if (!currentSource) return null
     return {
-      source: surface.source,
+      source: currentSource,
       onFacePick,
-      overlays: lightweightingOverlays(surface.source, state.fields),
+      overlays: [...lightweightingOverlays(currentSource, state.fields), ...(bodyOverlays ?? [])],
       picking: interactive && picking !== null,
     }
-  }, [current, interactive, picking, surface, state.fields, onFacePick])
+  }, [currentSource, interactive, picking, state.fields, onFacePick, bodyOverlays])
   useEffect(() => {
     onInteractionChange(interaction)
     return () => onInteractionChange(null)
   }, [interaction, onInteractionChange])
   return {
-    picking,
-    pickMessage,
+    picking: picker.faceTarget,
+    bodyRole: picker.bodyRole,
+    pickMessage: picker.pickMessage,
     interactive,
-    onPick: (target: LightweightingPickTarget) => {
-      if (!interactive) return
-      setPickMessage(null)
-      setPicking((previous) => (samePickTarget(previous, target) ? null : target))
+    onPick: picker.onPick,
+    chooseBody: (role: GenerativeBodyRole, id: string) => {
+      stopPicking()
+      setPickMessage(bodies?.choosePart(role, id) ? null : g("invalidBodyPart"))
     },
-    stopPicking: () => setPicking(null),
+    stopPicking,
   }
 }
 
@@ -341,7 +404,12 @@ export function LightweightingTaskPanel({
     },
     t,
   )
-  const face = useFaceInteraction(state, disabled, onInteractionChange)
+  const face = useLightweightingInteraction(
+    state,
+    generative ? state.bodies : null,
+    disabled,
+    onInteractionChange,
+  )
   useLightweightingViewportPreview(state.ready, onPreviewChange, state.setPreviewReady)
   const inputsDisabled = disabled || state.activity === "applying"
   const reasons = actionReasons(
@@ -521,7 +589,7 @@ function TaskPanelContent({
   generative: boolean
   inputsDisabled: boolean
   controller: DocumentControllerState
-  face: ReturnType<typeof useFaceInteraction>
+  face: ReturnType<typeof useLightweightingInteraction>
   analyzeActions: ReactNode
   mainViewport: boolean
 }) {
@@ -552,7 +620,19 @@ function TaskPanelContent({
           onPick={face.onPick}
           pickingDisabled={!face.interactive}
         />
-        {generative && <GenerativeDesignControls state={state} />}
+        {generative && (
+          <>
+            <GenerativeBodyControls
+              bodies={state.bodies}
+              picking={face.bodyRole}
+              disabled={!face.interactive}
+              onPick={(role) => face.onPick({ kind: "body", role })}
+              onChoose={face.chooseBody}
+              onStopPicking={face.stopPicking}
+            />
+            <GenerativeDesignControls state={state} />
+          </>
+        )}
       </fieldset>
       {applyReason}
       {generative && setup}

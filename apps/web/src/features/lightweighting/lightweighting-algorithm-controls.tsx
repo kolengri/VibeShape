@@ -1,8 +1,50 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import type { LightweightingAlgorithmFields } from "./lightweighting-algorithm-model"
-import type { LightweightingFields } from "./lightweighting-model"
+import {
+  changeStudyResolution,
+  type LightweightingFields,
+  studyCellSize,
+} from "./lightweighting-model"
 import { LightweightingNumberField } from "./lightweighting-number-field"
+
+function StudyResolutionControl({
+  fields,
+  onChange,
+}: {
+  fields: LightweightingFields
+  onChange: (fields: LightweightingFields) => void
+}) {
+  const t = useTranslations("app.lightweighting.algorithm")
+  const source = fields.surfaceSelection?.source ?? null
+  const presets = ["draft", "standard", "fine"] as const
+  const current = presets.find((key) => studyCellSize(source, key) === Number(fields.cellSizeMm))
+  const options = presets.map((key) => ({
+    value: key,
+    label: t(key, { size: studyCellSize(source, key) }),
+  }))
+  return (
+    <ChoiceField
+      presentation="auto"
+      id="generative-resolution"
+      label={t("resolution")}
+      description={t("gridHelp")}
+      value={current ?? "custom"}
+      options={current ? options : [...options, { value: "custom", label: t("customGrid") }]}
+      onValueChange={(key) => {
+        if (key === "draft" || key === "standard" || key === "fine")
+          onChange(changeStudyResolution(fields, key))
+      }}
+    />
+  )
+}
+
+const methodHelp = {
+  greedy: "greedyHelp",
+  simp: "simpHelp",
+  beso: "besoHelp",
+  "adaptive-lattice": "latticeHelp",
+} as const
 
 export function LightweightingAlgorithmControls({
   fields,
@@ -22,6 +64,7 @@ export function LightweightingAlgorithmControls({
       | "volumePercent"
       | "filterRadiusMm"
       | "penalty"
+      | "evolutionRate"
       | "cellPeriodMm"
       | "minWallThicknessMm"
       | "maxWallThicknessMm"
@@ -49,28 +92,28 @@ export function LightweightingAlgorithmControls({
         value={settings.kind}
         description={
           <>
-            <span className="block">
-              {t(
-                settings.kind === "adaptive-lattice"
-                  ? "latticeHelp"
-                  : settings.kind === "simp"
-                    ? "simpHelp"
-                    : "greedyHelp",
-              )}
-            </span>
+            <span className="block">{t(methodHelp[settings.kind])}</span>
             {settings.kind !== "greedy" && <span className="block">{t("verificationHelp")}</span>}
           </>
         }
         onValueChange={(kind) => {
-          if (kind === "greedy" || kind === "simp" || kind === "adaptive-lattice") update({ kind })
+          if (
+            kind === "greedy" ||
+            kind === "beso" ||
+            kind === "simp" ||
+            kind === "adaptive-lattice"
+          )
+            update({ kind })
         }}
         options={[
           { value: "greedy", label: t("greedy") },
           { value: "simp", label: t("simp") },
+          { value: "beso", label: t("beso") },
           { value: "adaptive-lattice", label: t("adaptiveLattice") },
         ]}
       />
-      {settings.kind === "simp" && (
+      {study && <StudyResolutionControl fields={fields} onChange={onChange} />}
+      {(settings.kind === "simp" || settings.kind === "beso") && (
         <>
           {study ? (
             <p className="text-xs text-muted-foreground">{t("studyVolume")}</p>
@@ -79,7 +122,9 @@ export function LightweightingAlgorithmControls({
           )}
           <div className="grid grid-cols-1 gap-2">
             {numeric("filterRadiusMm", 0.01)}
-            {numeric("penalty", 1, 5)}
+            {settings.kind === "simp"
+              ? numeric("penalty", 1, 5)
+              : numeric("evolutionRate", 0.01, 0.5)}
           </div>
         </>
       )}
