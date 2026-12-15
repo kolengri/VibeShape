@@ -18,7 +18,7 @@ import {
   DialogTrigger,
 } from "@vibeshape/ui/components/dialog"
 import { AssistantIcon, Settings } from "@vibeshape/ui/components/icons"
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { getDesktopHost } from "../desktop/desktop-host"
 import { getProjectRuntime } from "../document/document-controller"
 import { useApiAssistantSettings } from "./api-assistant-provider"
@@ -53,7 +53,7 @@ function nameContext({ snapshot, authority }: Project): ProjectNameContext {
   }
 }
 
-type Props = Project & { onSuggest: (name: string) => void }
+type Props = Project & { draft: string; onSuggest: (name: string) => void }
 type Connector = {
   label: string
   request: (context: ProjectNameContext, signal: AbortSignal) => Promise<string>
@@ -130,6 +130,7 @@ function useNamingEligibility(projectId: DocumentSnapshot["id"]) {
 function Suggestion({
   snapshot,
   authority,
+  draft,
   onSuggest,
   connector,
 }: Props & { connector?: Connector }) {
@@ -142,6 +143,7 @@ function Suggestion({
   if (!eligible) return null
 
   const request = connector?.request ?? requestApiName
+  const again = draft !== snapshot.name
 
   async function generate() {
     const signal = lifetime.current?.signal
@@ -153,13 +155,19 @@ function Suggestion({
       const context = nameContext({ snapshot, authority })
       const title = await request(context, signal)
       if (!(await stillEligible(signal))) return
-      onSuggest(suggestedNameSchema.refine((name) => name !== snapshot.name).parse(title))
+      acceptTitle(title)
     } catch (reason) {
       if (!signal.aborted)
         setError(reason instanceof ApiAssistantError ? apiError(reason.code) : t("suggestFailed"))
     } finally {
       setGenerating(false)
     }
+  }
+
+  function acceptTitle(title: string) {
+    const name = suggestedNameSchema.refine((value) => value !== snapshot.name).parse(title)
+    if (name === draft) setError(t("sameSuggestion"))
+    else onSuggest(name)
   }
 
   async function requestApiName(context: ProjectNameContext, signal: AbortSignal) {
@@ -174,27 +182,20 @@ function Suggestion({
   }
 
   const errorMessage = error && <Alert className="w-full">{error}</Alert>
+  const button = <SuggestButton agent={connector?.label} again={again} generate={generate} />
   return (
     <>
       {errorMessage}
       {connector ? (
-        <div className="mr-auto">
-          <SuggestButton agent={connector.label} generate={generate} />
-        </div>
+        <div className="mr-auto">{button}</div>
       ) : (
-        <ApiNamingActions generate={generate} generating={generating} />
+        <ApiNamingActions generating={generating}>{button}</ApiNamingActions>
       )}
     </>
   )
 }
 
-function ApiNamingActions({
-  generate,
-  generating,
-}: {
-  generate: () => Promise<void>
-  generating: boolean
-}) {
+function ApiNamingActions({ children, generating }: { children: ReactNode; generating: boolean }) {
   const t = useTranslations("app.projectRename")
   const { configuration } = useApiAssistantSettings()
   const configured = Boolean(configuration.model && configuration.endpoint)
@@ -206,25 +207,35 @@ function ApiNamingActions({
         </p>
       )}
       <div className="mr-auto flex items-center gap-1">
-        {configured && <SuggestButton generate={generate} />}
+        {configured && children}
         <NamingSettings configured={configured} disabled={generating} />
       </div>
     </>
   )
 }
 
-function SuggestButton({ agent, generate }: { agent?: string; generate: () => Promise<void> }) {
+function SuggestButton({
+  agent,
+  again,
+  generate,
+}: {
+  agent: string | undefined
+  again: boolean
+  generate: () => Promise<void>
+}) {
   const t = useTranslations("app.projectRename")
   return (
     <Button
       type="button"
       size="xs"
       variant="ghost"
-      aria-label={agent ? undefined : t("suggest")}
+      aria-label={agent || again ? undefined : t("suggest")}
       onClick={generate}
     >
       <AssistantIcon aria-hidden="true" />
-      {agent ? t("suggestWith", { agent }) : t("suggestShort")}
+      {agent
+        ? t(again ? "suggestAgainWith" : "suggestWith", { agent })
+        : t(again ? "suggestAgain" : "suggestShort")}
     </Button>
   )
 }

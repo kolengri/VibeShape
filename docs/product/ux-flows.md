@@ -305,8 +305,10 @@ Direct API controls instead.
 
 The web editor uses the browser language and the configured Direct API model. **Set up AI** opens
 model settings when needed. Only an explicit suggestion request sends a short list of part,
-feature, sketch and variable labels. Typing or closing discards pending suggestions. **Rename**
-or Enter saves the edited name.
+feature, sketch and variable labels. **Suggest again** requests another name without sending
+the current draft. The last suggestion stays editable if the request fails or returns the same
+name. Typing cancels any pending request and hides suggestions for the rest of the dialog.
+Closing discards the draft and cancels pending requests. **Rename** or Enter saves the edited name.
 
 The packaged editor and Cloudflare Pages allow the built-in Ollama, LM Studio and OpenAI endpoint
 presets. The rename dialog shows the receiving origin before sending labels. All providers must

@@ -163,6 +163,45 @@ describe("DocumentRenameDialog", () => {
     expect(renameActiveProject).not.toHaveBeenCalled()
   })
 
+  it("keeps the previous suggestion on repeats and errors, and protects manual edits during retry", async () => {
+    saveApiPreferences({
+      endpoint: "https://example.test/completions",
+      model: "fixture",
+      stream: false,
+      apiKey: "",
+    })
+    const reply = (content = "Door hinge") =>
+      Response.json({ choices: [{ message: { content }, finish_reason: "stop" }] })
+    const late = Promise.withResolvers<Response>()
+    const request = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply())
+      .mockResolvedValueOnce(reply())
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockReturnValueOnce(late.promise)
+    const field = await openUntitled()
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Rename project" })
+    expect(save.disabled).toBe(true)
+    await userEvent.click(await screen.findByRole("button", { name: "Suggest a name with AI" }))
+    const again = await screen.findByRole("button", { name: "Suggest again" })
+    expect(field.value).toBe("Door hinge")
+    await userEvent.click(again)
+    expect((await screen.findByRole("alert")).textContent).toContain("suggested the same name")
+    expect(request.mock.calls[1]?.[1]?.body).toBe(request.mock.calls[0]?.[1]?.body)
+    await userEvent.click(again)
+    expect((await screen.findByRole("alert")).textContent).toContain("request or usage limit")
+    expect(field.value).toBe("Door hinge")
+    expect(save.disabled).toBe(false)
+    await userEvent.click(again)
+    expect(again.getAttribute("aria-busy")).toBe("true")
+    await userEvent.type(field, " assembly")
+    expect(request.mock.calls[3]?.[1]?.signal?.aborted).toBe(true)
+    await act(async () => late.resolve(reply("Late title")))
+    expect(field.value).toBe("Door hinge assembly")
+    expect(screen.queryByRole("button", { name: "Suggest again" })).toBeNull()
+    expect(renameActiveProject).not.toHaveBeenCalled()
+  })
+
   it.each(["before request", "before accepting response"] as const)(
     "rechecks an externally changed project %s",
     async (when) => {
