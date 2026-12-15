@@ -4,7 +4,11 @@ import { unsupportedBuiltin, unsupportedBuiltinMember } from "./unit-test-builti
 import { externalCall, externalEscape, workerConstructor } from "./unit-test-external-io"
 import { inside, type treeInputs } from "./unit-test-files"
 import { filesystemCall, readerEscape, unsupportedRead } from "./unit-test-readers"
-import { reviewedGeometryEngineHash, runtimePolicy } from "./unit-test-runtime-policy"
+import {
+  reviewedGeometryEngineHash,
+  reviewedStructuralWorkerHash,
+  runtimePolicy,
+} from "./unit-test-runtime-policy"
 import {
   filesystemPath,
   literalValue,
@@ -26,10 +30,7 @@ const reviewedLoaders = new Map([
     "packages/geometry-worker/src/occt-fillet-v3-kernel.test.ts",
     "54c79778ce46e33341f445e91b1c4d46df95d4979356a5d6e8db08fb89c6454c",
   ],
-  [
-    "packages/structural-optimization/src/worker.ts",
-    "583eac7626a630e52f9d8e302e8b3206f01111ebf135a523715cbcd12b6ed207",
-  ],
+  ["packages/structural-optimization/src/worker.ts", reviewedStructuralWorkerHash],
   [
     "packages/structural-optimization/src/quick-worker.ts",
     "53a54997a5a6ed3c358713ee20f2c6f95dd3787763a1b62a65e9ac23694b57a6",

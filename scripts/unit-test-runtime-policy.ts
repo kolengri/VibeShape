@@ -5,6 +5,8 @@ type Input = Awaited<ReturnType<typeof treeInputs>>[number]
 const engine = "packages/geometry-worker/src/engine.ts"
 export const reviewedGeometryEngineHash =
   "0b6b536206e6b32f32d3957ed50569ba2fd8b13520850dacba47e671d8142f73"
+export const reviewedStructuralWorkerHash =
+  "58f07b846a98191162edaa8ba524c3497e94a07ef60ff26ba63cfd797eaf091e"
 const reflectedGlobals = new Map([
   ["tests/unit/support/dom.ts", "6ea7655949bb970b91af80fa86b8961f920bffe3e21c6fc848327223aecd26f7"],
   [
@@ -53,7 +55,11 @@ const python = new Map([
   ],
   [
     "packages/structural-optimization/src/solver.py",
-    "4059204a0e5855b035abac6d3bf7cbe1fae3d38047cf7bbdf76d983ac0d07e41",
+    "30868528a8fab8a580d0fe5a6df09cf943dd478ce6f884232265ec4aaa44212d",
+  ],
+  [
+    "packages/structural-optimization/src/rounding.py",
+    "9cb2d177c278935515cf4bf2ea7e2ad026a9248e2fd7e7533ab7db22810fe9ce",
   ],
   [
     "packages/structural-optimization/src/quick-solver.py",
@@ -89,10 +95,7 @@ const callers = new Map([
     "packages/structural-optimization/tests/quick-bvh-sampling.test.ts",
     "5cf2a307cf108276dc5f4b1471c7bafc92bc451362cc6bfe2d9d80a1ed381e7e",
   ],
-  [
-    "packages/structural-optimization/src/worker.ts",
-    "583eac7626a630e52f9d8e302e8b3206f01111ebf135a523715cbcd12b6ed207",
-  ],
+  ["packages/structural-optimization/src/worker.ts", reviewedStructuralWorkerHash],
   [
     "packages/structural-optimization/src/quick-worker.ts",
     "53a54997a5a6ed3c358713ee20f2c6f95dd3787763a1b62a65e9ac23694b57a6",
