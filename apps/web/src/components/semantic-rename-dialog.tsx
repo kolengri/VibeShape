@@ -21,6 +21,8 @@ export type SemanticRenameResult =
   | { ok: true }
   | { ok: false; diagnostic: Readonly<{ sourceCode: string | null }> }
 
+type RenderNameSuggestion = (draft: string, accept: (name: string) => void) => ReactNode
+
 export type SemanticRenameDialogCopy = Readonly<{
   cancel: string
   closeLabel: string
@@ -60,7 +62,7 @@ function SemanticRenameForm({
   copy: SemanticRenameDialogCopy
   currentName: string
   nameSchema: z.ZodType<string>
-  renderNameSuggestion?: ((accept: (name: string) => void) => ReactNode) | undefined
+  renderNameSuggestion?: RenderNameSuggestion | undefined
   onPendingChange: (pending: boolean) => void
   onRename: (name: string) => Promise<SemanticRenameResult>
   onRenamed: (name: string) => void
@@ -68,6 +70,7 @@ function SemanticRenameForm({
 }) {
   const input = useRef<HTMLInputElement>(null)
   const compact = Boolean(copy.shortSave)
+  const [manuallyEdited, setManuallyEdited] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const form = useAppForm({
     defaultValues: { name: currentName },
@@ -116,6 +119,7 @@ function SemanticRenameForm({
             <field.TextField
               autoFocus
               ref={input}
+              onValueChange={() => setManuallyEdited(true)}
               required
               autoComplete="off"
               disabled={pending}
@@ -132,13 +136,11 @@ function SemanticRenameForm({
         {message ? <Alert>{message}</Alert> : null}
       </DialogBody>
       <DialogFooter className={compact ? "border-0 bg-transparent pt-1 pb-4" : undefined}>
-        {!pending && renderNameSuggestion && (
-          <form.Subscribe selector={(state) => state.isDirty}>
-            {(dirty) =>
-              !dirty &&
-              renderNameSuggestion((name) => {
-                if (form.state.values.name !== currentName || form.getFieldMeta("name")?.isDirty)
-                  return
+        {!pending && !manuallyEdited && renderNameSuggestion && (
+          <form.Subscribe selector={(state) => state.values.name}>
+            {(draft) =>
+              renderNameSuggestion(draft, (name) => {
+                if (form.state.values.name !== draft) return
                 form.setFieldValue("name", name)
                 input.current?.focus()
               })
@@ -200,7 +202,7 @@ export function SemanticRenameDialog({
   disabled?: boolean
   disabledTooltip?: string
   nameSchema: z.ZodType<string>
-  renderNameSuggestion?: ((accept: (name: string) => void) => ReactNode) | undefined
+  renderNameSuggestion?: RenderNameSuggestion | undefined
   onOpenChange: (open: boolean) => void
   onRename: (name: string) => Promise<SemanticRenameResult>
   onRenamed?: ((name: string) => void) | undefined
