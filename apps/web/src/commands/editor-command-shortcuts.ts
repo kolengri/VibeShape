@@ -10,7 +10,7 @@ import { hasTextInputTarget } from "./editor-text-input"
 
 const parsedShortcuts = new WeakMap<EditorCommandShortcut, readonly ParsedHotkey[]>()
 const paletteShortcut: EditorCommandShortcut = { key: "k", modifiers: ["mod"] }
-const sketchShortcutToolbarShortcut: EditorCommandShortcut = { key: "s" }
+const contextShortcut: EditorCommandShortcut = { key: "s" }
 
 function getParsedShortcuts(shortcut: EditorCommandShortcut) {
   const cached = parsedShortcuts.get(shortcut)
@@ -40,8 +40,13 @@ export function isPaletteShortcut(event: KeyboardEvent) {
   return matchesShortcut(event, paletteShortcut)
 }
 
-function isSketchShortcutToolbarShortcut(event: KeyboardEvent) {
-  return matchesShortcut(event, sketchShortcutToolbarShortcut)
+function isContextShortcut(event: KeyboardEvent) {
+  if (!matchesShortcut(event, contextShortcut)) return false
+  // Menu and select typeahead can move focus without preventing the key event.
+  return !(
+    event.target instanceof Element &&
+    event.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')
+  )
 }
 
 function shouldIgnoreEditorShortcut(event: KeyboardEvent) {
@@ -75,31 +80,24 @@ function canInvokeFromTarget(event: KeyboardEvent, command: ResolvedEditorComman
   )
 }
 
-function consumeSketchShortcutToolbarKey({
+function consumeContextShortcut({
   available,
+  onPaletteOpenChange,
   event,
   open,
   onOpenChange,
 }: {
   available: boolean
+  onPaletteOpenChange: (open: boolean) => void
   event: KeyboardEvent
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  if (open) {
-    if (event.key === "Escape" || isSketchShortcutToolbarShortcut(event)) {
-      if (hasTextInputTarget(event.target)) return false
-      event.preventDefault()
-      onOpenChange(false)
-      return true
-    }
-    return false
-  }
-  if (!available || !isSketchShortcutToolbarShortcut(event) || hasTextInputTarget(event.target)) {
-    return false
-  }
+  if (hasTextInputTarget(event.target)) return false
+  if (!(open && event.key === "Escape") && !isContextShortcut(event)) return false
   event.preventDefault()
-  onOpenChange(true)
+  if (open || available) onOpenChange(!open)
+  else onPaletteOpenChange(true)
   return true
 }
 
@@ -238,8 +236,9 @@ export function useEditorCommandShortcuts({
       }
       if (paletteOpen) return
       if (
-        consumeSketchShortcutToolbarKey({
+        consumeContextShortcut({
           available: sketchShortcutToolbarAvailable,
+          onPaletteOpenChange,
           event,
           open: sketchShortcutToolbarOpen,
           onOpenChange: onSketchShortcutToolbarOpenChange,

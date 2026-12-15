@@ -32,7 +32,10 @@ import {
   saveFeatureEdits,
   saveSketchEdits,
 } from "../document/document-controller"
-import { useRegisterTaskSubmission } from "../editor-session/editor-session-provider"
+import {
+  useEditorSession,
+  useRegisterTaskSubmission,
+} from "../editor-session/editor-session-provider"
 import {
   BooleanForm,
   type BooleanFormMode,
@@ -1695,6 +1698,9 @@ function edgeTreatmentFormMode(
       createFeatureId: createBrowserFeatureId,
       featureLabel,
       ...("targetFeatureId" in activeTool ? { targetFeatureId: activeTool.targetFeatureId } : {}),
+      ...("treatmentTransfer" in activeTool
+        ? { treatmentTransfer: activeTool.treatmentTransfer }
+        : {}),
       ...("edgeSelection" in activeTool
         ? { edgeSelection: readEdgeTreatmentPreselection(activeTool.edgeSelection) ?? undefined }
         : {}),
@@ -1769,6 +1775,7 @@ function ResolvedEdgeTreatmentTaskPanel({
   operation: EdgeTreatmentOperation
 }) {
   const { report } = props
+  const startTool = useEditorSession((state) => state.actions.startPartDesignTool)
   const t = useTranslations("app.shell.taskPanel.edgeTreatment")
   const taskT = useTranslations("app.shell.taskPanel")
   const treeT = useTranslations("app.shell.modelTree")
@@ -1787,6 +1794,12 @@ function ResolvedEdgeTreatmentTaskPanel({
     <TaskPanelSurface aria-label={taskT("ariaLabel")}>
       <EdgeTreatmentForm
         key={`${operation}:${task.key}`}
+        onSwitchOperation={(treatmentTransfer) =>
+          startTool({
+            kind: operation === "fillet" ? "create-chamfer" : "create-fillet",
+            treatmentTransfer,
+          })
+        }
         baseRevision={report.snapshot.revision}
         previewDiagnostic={props.featurePreviewDiagnostic}
         copy={copy}

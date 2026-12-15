@@ -67,6 +67,28 @@ function saved(onSave: ReturnType<typeof vi.fn>) {
   return featureRecordSchema.parse(onSave.mock.calls.at(-1)?.[1])
 }
 
+it("transfers the primary expression and edge without directional settings or a save", async () => {
+  const onSwitchOperation = vi.fn()
+  const { onSave } = setup({ onSwitchOperation })
+  await pick()
+  await mode("two-distances")
+  await chooseSide()
+  fireEvent.change(screen.getByRole("combobox", { name: "Distance" }), {
+    target: { value: "#unfinished +" },
+  })
+  await userEvent.click(screen.getByRole("button", { name: "Switch to Fillet" }))
+  expect(onSave).not.toHaveBeenCalled()
+  expect(onSwitchOperation).toHaveBeenCalledWith({
+    targetFeatureId: sourceId,
+    distance: "#unfinished +",
+    scope: "selected",
+    references: [expect.objectContaining({ kind: "edge", schemaVersion: 0 })],
+    targets: [
+      { kind: "edge", edge: expect.objectContaining({ kind: "edge", outputRole: "result" }) },
+    ],
+  })
+})
+
 it("defaults one picked edge to complete-contour propagation for a new chamfer", async () => {
   const { onSave } = setup()
   expect(

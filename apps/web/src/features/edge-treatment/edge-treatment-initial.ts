@@ -132,6 +132,7 @@ export function initialTreatmentValues(
   // Body-bound catalogues author V3, where one picked edge seeds its complete tangent contour.
   defaults.retainV3 = operation === "chamfer" && options.some((option) => option.body)
   defaults.tangentPropagation = defaults.retainV3
+  if (mode.treatmentTransfer) return { ...defaults, ...mode.treatmentTransfer }
   const preselection = readEdgeTreatmentPreselection(mode.edgeSelection)
   if (!preselection)
     return { ...defaults, targetFeatureId: initialTarget(options, mode.targetFeatureId) }

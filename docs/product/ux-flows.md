@@ -556,7 +556,7 @@ Error wording, persistence, focus behavior, and recovery actions follow the [fee
 
 | Action | Shortcut |
 |---|---|
-| Command palette | `Ctrl/Cmd+K` |
+| Command palette | `Ctrl/Cmd+K` or `S` outside sketch editing and text entry |
 | Sketch shortcut toolbar | `S` while creating or editing a sketch |
 | Undo / redo | `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` |
 | Shortcut help | `F1` or the keyboard icon; searchable and generated from registered bindings |
@@ -684,6 +684,13 @@ radius or distance may exceed the available material, with a smaller value or an
 recovery options. Apply stays disabled until a successful preview. Current committed geometry lets
 the shared feature-preview path rebuild only the affected dependency branch while retaining other
 parts; edited descendants still rebuild and stale geometry is never substituted for a failed result.
+
+While creating a Fillet or Chamfer, **Switch to Chamfer** or **Switch to Fillet** starts a fresh
+preview with the same body, scope, edge or face references and primary size expression. This also
+retains the selected subset while viewing All edges. The destination uses its own defaults.
+Variable radius laws, direction overrides, side faces and secondary dimensions do not transfer.
+Switching never saves a feature. Cancel discards the draft, and only the final Create adds a history
+entry. Existing features keep their operation when edited.
 
 New Fillet and Chamfer tasks start in Selected edges scope with viewport picking active and a visible
 zero-selection count. A selected eligible body or face seeds its source body; an ineligible selected

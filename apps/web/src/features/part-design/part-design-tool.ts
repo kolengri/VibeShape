@@ -68,6 +68,7 @@ import { splitFeatureType, splitFeatureTypeV2 } from "@vibeshape/domain/part-des
 import { sweepFeatureType, sweepFeatureTypeV2 } from "@vibeshape/domain/part-design-sweep"
 import { readThickenFeatureParameters } from "@vibeshape/domain/part-design-thicken"
 import { threadFeatureType } from "@vibeshape/domain/part-design-thread"
+import type { TreatmentTransfer } from "../edge-treatment/edge-treatment-model"
 import { terminalModelBodies } from "./model-bodies"
 import type { ModelEdgeSelection } from "./model-edge-selection"
 
@@ -136,12 +137,14 @@ export type ActivePartDesignTool =
   | Readonly<{
       kind: "create-fillet"
       targetFeatureId?: FeatureId | null
+      treatmentTransfer?: TreatmentTransfer
       edgeSelection?: ModelEdgeSelection
     }>
   | Readonly<{ kind: "edit-fillet"; featureId: FeatureId }>
   | Readonly<{
       kind: "create-chamfer"
       targetFeatureId?: FeatureId | null
+      treatmentTransfer?: TreatmentTransfer
       edgeSelection?: ModelEdgeSelection
     }>
   | Readonly<{ kind: "edit-chamfer"; featureId: FeatureId }>

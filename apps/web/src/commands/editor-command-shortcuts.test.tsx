@@ -418,16 +418,36 @@ describe("useEditorCommandShortcuts", () => {
     expect(paletteChange).not.toHaveBeenCalled()
   })
 
-  it("opens the sketch shortcut toolbar with S only while sketch editing is available", async () => {
+  it("routes S to search outside a sketch and to the sketch toolbar while editing", async () => {
     const user = userEvent.setup()
     const { rerender } = render(<ShortcutHarness />)
 
     await user.keyboard("s")
     expect(sketchShortcutToolbarChange).not.toHaveBeenCalled()
+    expect(paletteChange).toHaveBeenCalledWith(true)
 
     rerender(<ShortcutHarness sketchShortcutToolbarAvailable />)
     await user.keyboard("s")
     expect(sketchShortcutToolbarChange).toHaveBeenCalledWith(true)
+    expect(paletteChange).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps S available for typing, composition, modifiers and modal controls", () => {
+    render(
+      <ShortcutHarness>
+        <div role="dialog" aria-modal="true" />
+      </ShortcutHarness>,
+    )
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "s" })
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "s" })
+    for (const options of [
+      { isComposing: true },
+      { repeat: true },
+      { shiftKey: true },
+      { ctrlKey: true },
+    ])
+      fireEvent.keyDown(document.body, { key: "s", ...options })
+    expect(paletteChange).not.toHaveBeenCalled()
   })
 
   it("does not open the sketch shortcut toolbar while typing", async () => {

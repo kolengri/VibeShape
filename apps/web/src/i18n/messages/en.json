@@ -519,6 +519,7 @@
         "list": "Registered keyboard shortcuts",
         "empty": "No matching shortcuts",
         "palette": "Command palette",
+        "outsideSketch": "Outside sketch editing",
         "sketchToolbar": "Sketch shortcut toolbar",
         "deleteSelection": "Delete selected sketch geometry",
         "renameHistoryItem": "Rename the focused sketch or feature",
@@ -610,7 +611,7 @@
         },
         "createFillet": {
           "label": "Fillet",
-          "keywords": "round|radius|all edges|edge treatment"
+          "keywords": "round|radius|all edges|edge treatment|round edges|edge fillet"
         },
         "createHole": {
           "label": "Hole",
@@ -618,7 +619,7 @@
         },
         "createChamfer": {
           "label": "Chamfer",
-          "keywords": "bevel|distance|all edges|edge treatment"
+          "keywords": "bevel|distance|all edges|edge treatment|bevel edges|edge chamfer"
         },
         "createRevolve": {
           "label": "Revolve",
@@ -630,11 +631,11 @@
         },
         "createSubtract": {
           "label": "Subtract",
-          "keywords": "boolean cut|remove solid|difference"
+          "keywords": "boolean cut|remove solid|difference|combine cut|cut body|cut"
         },
         "measure": {
           "label": "Measure",
-          "keywords": "measure|volume|surface area|bounds"
+          "keywords": "measure|volume|surface area|bounds|bounding box"
         },
         "toggleAllSketchVisibility": {
           "label": "Toggle all sketches",
@@ -758,7 +759,7 @@
         },
         "sketchLinearPattern": {
           "label": "Linear pattern",
-          "keywords": "linear sketch pattern|array geometry|repeat selection|grid copies"
+          "keywords": "linear sketch pattern|array geometry|repeat selection|grid copies|rectangular pattern|linear array|hole pattern"
         },
         "sketchMirror": {
           "label": "Mirror",
@@ -843,7 +844,7 @@
         },
         "sketchUse": {
           "label": "Use external geometry",
-          "keywords": "use external geometry|project geometry|reference edge|reference sketch"
+          "keywords": "use external geometry|project geometry|reference edge|reference sketch|convert entities"
         },
         "sketchUndo": {
           "label": "Undo",
@@ -931,7 +932,7 @@
         },
         "patternPart": {
           "label": "Pattern",
-          "keywords": "repeat|array|pattern|part"
+          "keywords": "repeat|array|pattern|part|body pattern|rectangular pattern|linear array|pattern on path|circular body pattern"
         },
         "threadPart": {
           "label": "Thread",
@@ -943,7 +944,7 @@
         },
         "unionParts": {
           "label": "Union",
-          "keywords": "join|fuse|union|parts"
+          "keywords": "join|fuse|union|parts|combine join|boolean union"
         },
         "createFdm": {
           "label": "FDM tools",
@@ -963,7 +964,7 @@
         },
         "pressPull": {
           "label": "Press Pull",
-          "keywords": "offset face|push|pull|extend|cut|planar face|curved face|cylinder radius"
+          "keywords": "offset face|push|pull|push pull|move face|extend|cut|planar face|curved face|cylinder radius"
         },
         "createConnectMounts": {
           "label": "Connect Mounts",
@@ -1252,6 +1253,9 @@
         },
         "legacyBodyLabel": "{label} · all bodies (legacy scope)",
         "edgeTreatment": {
+          "switchToFillet": "Switch to Fillet",
+          "switchToChamfer": "Switch to Chamfer",
+          "switchHelp": "Keeps the selection and size expression. Resets operation-specific settings.",
           "scopeLabel": "Edges",
           "allEdges": "All edges",
           "target": "Target body",

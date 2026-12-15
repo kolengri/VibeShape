@@ -136,6 +136,23 @@ describe("EditorCommandPalette", () => {
     )
   })
 
+  it("keeps only exact aliases, including disabled and ambiguous matches", async () => {
+    const user = userEvent.setup()
+    const close = renderPalette()
+    const search = screen.getByRole("combobox", { name: "Search commands" })
+    await user.type(search, "Bevel-edges{Enter}")
+    expect(screen.getAllByRole("option")).toHaveLength(1)
+    expect(screen.getByRole("option", { name: /^Chamfer/ }).getAttribute("aria-disabled")).toBe(
+      "true",
+    )
+    expect(close).not.toHaveBeenCalled()
+    await user.clear(search)
+    await user.type(search, "rectangular  pattern")
+    expect(screen.getAllByRole("option")).toHaveLength(2)
+    expect(screen.getByRole("option", { name: /^Pattern/ })).toBeTruthy()
+    expect(screen.getByRole("option", { name: /^Linear pattern/ })).toBeTruthy()
+  })
+
   it("matches partial names and missing prerequisites for non-exact searches", async () => {
     const user = userEvent.setup()
     renderPalette()
