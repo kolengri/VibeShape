@@ -336,7 +336,7 @@ function algorithmInput(algorithm: StructuralAlgorithmSettings) {
     maxIterations: 8,
   }
 }
-function simpEvidence(): StructuralAlgorithmSummary {
+function simpEvidence(): Extract<StructuralAlgorithmSummary, { kind: "simp" }> {
   return {
     kind: "simp",
     settings: { ...simpSettings },
@@ -349,7 +349,7 @@ function simpEvidence(): StructuralAlgorithmSummary {
     projectionEvaluations: 5,
   }
 }
-function latticeEvidence(): StructuralAlgorithmSummary {
+function latticeEvidence(): Extract<StructuralAlgorithmSummary, { kind: "adaptive-lattice" }> {
   return {
     kind: "adaptive-lattice",
     settings: { ...latticeSettings },
@@ -473,6 +473,44 @@ describe("structural algorithm settings and solid evidence", () => {
     expect(
       structuralAlgorithmSettingsSchema.safeParse({ ...latticeSettings, lattice: "random" })
         .success,
+    ).toBe(false)
+  })
+  it("binds BESO evolution, volume, restored cells and evaluation counts to the request", () => {
+    const settings = {
+      kind: "beso" as const,
+      volumeFraction: 0.5,
+      filterRadiusMm: 1.5,
+      evolutionRate: 0.1,
+    }
+    const evidence = structuralAlgorithmSummarySchema.parse({
+      kind: "beso",
+      settings,
+      targetCellCount: 20,
+      achievedCellCount: 20,
+      targetStatus: "reached",
+      evolutionIterations: 8,
+      reintroducedCellCount: 3,
+      projectionEvaluations: 10,
+    })
+    const execution = { iterations: 8, evaluations: 12, maxIterations: 10 }
+    const matches = (summary: StructuralAlgorithmSummary) =>
+      structuralAlgorithmSummaryMatches(summary, settings, 1, 40, 20, execution)
+    expect(matches(evidence)).toBe(true)
+    if (evidence.kind !== "beso") throw new Error("Expected BESO evidence")
+    expect(matches({ ...evidence, projectionEvaluations: 9 })).toBe(false)
+    expect(matches({ ...evidence, reintroducedCellCount: 41 })).toBe(false)
+    expect(matches({ ...evidence, achievedCellCount: 21 })).toBe(false)
+    expect(matches({ ...evidence, targetStatus: "not-reached" })).toBe(false)
+    expect(matches({ ...evidence, settings: { ...settings, evolutionRate: 0.3 } })).toBe(false)
+    for (const evolutionRate of [0, 0.51, Infinity])
+      expect(
+        structuralAlgorithmSettingsSchema.safeParse({ ...settings, evolutionRate }).success,
+      ).toBe(false)
+    expect(
+      structuralOptimizationSettingsSchema.safeParse({
+        ...algorithmInput(settings),
+        objective: { kind: "maximize-stiffness", retainedMassFraction: 0.7 },
+      }).success,
     ).toBe(false)
   })
   it("requires both algorithm counters to match the reported iteration count", () => {

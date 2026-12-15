@@ -1,9 +1,28 @@
 import type { StructuralOptimizationSummary } from "@vibeshape/domain/lightweighting"
 import { useTranslations } from "@vibeshape/i18n"
+import type { StructuralOptimizationResult } from "@vibeshape/structural-optimization/contract"
 import { FdmSupportDemand } from "./fdm-analysis-details"
 import { LightweightingAlgorithmDetails } from "./lightweighting-algorithm-details"
 
-export function LightweightingResults({ result }: { result: StructuralOptimizationSummary }) {
+type AnalysisResult = StructuralOptimizationSummary & Pick<StructuralOptimizationResult, "rounding">
+
+export function MassTargetStatus({
+  result,
+  onlyMisses = false,
+}: {
+  result: AnalysisResult
+  onlyMisses?: boolean
+}) {
+  const t = useTranslations("app.lightweighting")
+  if (result.objective?.kind !== "maximize-stiffness") return null
+  const reached = result.objective.targetStatus === "reached"
+  if (onlyMisses && reached) return null
+  if (result.rounding?.status === "applied")
+    return <p>{t(reached ? "gridTargetReached" : "gridTargetNotReached")}</p>
+  return <p>{t(reached ? "targetMassReached" : "targetMassNotReached")}</p>
+}
+
+export function LightweightingResults({ result }: { result: AnalysisResult }) {
   const t = useTranslations("app.lightweighting")
   const rows = [
     [t("volume"), result.baseline.volumeMm3, result.optimized.volumeMm3],
@@ -66,13 +85,7 @@ export function LightweightingResults({ result }: { result: StructuralOptimizati
               value: rounded(result.objective.achievedRetainedMassFraction * 100),
             })}
           </p>
-          <p>
-            {t(
-              result.objective.targetStatus === "reached"
-                ? "targetMassReached"
-                : "targetMassNotReached",
-            )}
-          </p>
+          <MassTargetStatus result={result} />
         </div>
       )}
       <p className="text-xs text-muted-foreground">
@@ -102,6 +115,14 @@ export function LightweightingResults({ result }: { result: StructuralOptimizati
           })}
         </p>
       ))}
+      {result.rounding?.status === "applied" && (
+        <p role="status">
+          {t("roundingApplied", { bound: rounded(result.rounding.minFeatureSizeBoundMm) })}
+        </p>
+      )}
+      {result.rounding?.status === "skipped" && (
+        <p role="status">{t("roundingSkipped", { reason: result.rounding.reason })}</p>
+      )}
       <LightweightingAlgorithmDetails result={result} />
       {result.fdm && <FdmSupportDemand summary={result.fdm} />}
       {result.warnings.map((warning, index) => (

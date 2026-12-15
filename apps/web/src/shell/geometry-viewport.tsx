@@ -3658,6 +3658,7 @@ function viewportAdditionalControls(
 }
 
 function TaskGeometryViewport(props: GeometryViewportProps) {
+  const t = useTranslations("app.shell.viewport")
   const task = useWorkspaceTask()
   const checkpoint = props.controller.assistantCheckpointPresentation
   const displayController = useMemo(
@@ -3679,12 +3680,13 @@ function TaskGeometryViewport(props: GeometryViewportProps) {
             faceIntersectionSelection: {
               // Tasks validate the nearest hit themselves, including curved and split faces.
               isCandidateEligible: () => true,
+              status: t("taskFaceSelection"),
               onSelect: interaction.onFacePick,
               consumeBackground: true,
             },
           }
         : null,
-    [interaction],
+    [interaction, t],
   )
   if (displayController) {
     return (

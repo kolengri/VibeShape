@@ -188,3 +188,4 @@ When a decision changes, do not rewrite its ADR retroactively. Create a new reco
 | [0159](0159-thicken-and-curved-face-offset.md) | Accepted | Thicken connected faces into a solid and Press Pull v2 curved-face offset with an attachment rule |
 | [0160](0160-derived-engineering-drawings.md) | Accepted | Derived 2D drawings from exact HLR projection with SVG, R12 DXF and PDF writers and a per-device preset |
 | [0161](0161-rune-rust-edition.md) | Accepted for the Rune edition | Shared Rune UI, Rust CAD and sketch solvers, editable archives, worker previews and isolated TypeScript authoring |
+| [0162](0162-generative-design-solid-constraints.md) | Accepted | Generative Design solid selectors, BESO and FEM-verified edge rounding |

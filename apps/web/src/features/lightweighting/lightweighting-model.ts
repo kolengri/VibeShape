@@ -194,19 +194,51 @@ function regionFields(min: readonly number[], max: readonly number[]): RegionFie
     max: [String(max[0]), String(max[1]), String(max[2])],
   }
 }
+const gridDivisions = { draft: 12, standard: 20, fine: 32 } as const
+export type StudyResolution = keyof typeof gridDivisions
+
+export function studyCellSize(source: LightweightingSource | null, resolution: StudyResolution) {
+  const { min, max } = source?.body.shape.bounds ?? { min: [0, 0, 0], max: [10, 10, 10] }
+  const span = Math.max(...max.map((value, index) => value - (min[index] ?? 0)))
+  // Rounding up can discard a whole layer during conservative voxelization.
+  return Math.max(0.01, Math.floor((span / gridDivisions[resolution]) * 1e6) / 1e6)
+}
+
+export function changeStudyResolution(fields: LightweightingFields, resolution: StudyResolution) {
+  const surface = fields.surfaceSelection
+  const cell = studyCellSize(surface?.source ?? null, resolution)
+  const prior = Number(fields.cellSizeMm)
+  const radius = Number(fields.optimization.filterRadiusMm)
+  const followCell = radius === prior * 1.5 || radius < cell
+  return {
+    ...fields,
+    cellSizeMm: String(cell),
+    optimization: {
+      ...fields.optimization,
+      filterRadiusMm: followCell ? String(cell * 1.5) : fields.optimization.filterRadiusMm,
+    },
+    ...(surface && Number(surface.depthMm) === prior
+      ? { surfaceSelection: { ...surface, depthMm: String(cell) } }
+      : {}),
+  }
+}
+
 export function initialLightweightingFields(
   source: LightweightingSource | null,
   caseName: string,
   graphical = false,
+  study = false,
 ): LightweightingFields {
   const bounds = source?.body.shape.bounds ?? { min: [0, 0, 0], max: [10, 10, 10] }
   const { min, max } = bounds
-  const cell = Number(
-    (Math.max(...max.map((value, index) => value - (min[index] ?? 0))) / 10).toPrecision(4),
-  )
+  const cell = study
+    ? studyCellSize(source, "standard")
+    : Number(
+        (Math.max(...max.map((value, index) => value - (min[index] ?? 0))) / 10).toPrecision(4),
+      )
   const slab = Math.max(cell / 2, 0.000001)
   return {
-    optimization: initialAlgorithmFields(cell),
+    optimization: initialAlgorithmFields(cell, study),
     objective: "minimize-mass",
     retainedMassPercent: "50",
     materialPresetId: "custom",
@@ -238,7 +270,7 @@ export function initialLightweightingFields(
             supportFaces: [],
             loadFaces: {},
             preserveFaces: [],
-            depthMm: String(Number(Math.max(cell, 0.01).toPrecision(4))),
+            depthMm: String(Math.max(cell, 0.01)),
           },
         }
       : {}),

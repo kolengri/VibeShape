@@ -41,6 +41,10 @@ or loads. Snapshot tests bind that private boundary reference to the original ca
 Exact-source contract regressions also cross the former local byte/topology admission thresholds
 while preserving unsafe-number, source association and native validity failures.
 
+Generative Design exercises BESO with two keep-outs, a protected pad and a verified rounded mesh
+in a Chromium worker. Native tests cover alternate greedy batches, reintroduction and equal-volume
+swaps, rotated and sub-cell tools, protected patches, tetrahedral volume and invalid results.
+
 Structural lightweighting runs analytical elasticity, constrained removal, multi-case scaling,
 infeasible baseline, and missing-support fixtures against the exact browser Pyodide runtime in
 `packages/structural-optimization/tests/wasm-solver.test.ts`. The test prepares pinned assets before

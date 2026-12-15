@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import type {
   StructuralOptimizationInput,
   StructuralOptimizationResult,
@@ -75,6 +75,62 @@ function specimen(lattice = false): StructuralOptimizationInput {
   }
 }
 
+function mountingBracket(): StructuralOptimizationInput {
+  const box = (min: number[], max: number[]) => {
+    const { mesh } = specimen()
+    return {
+      ...mesh,
+      vertices: mesh.vertices.map((value, i) =>
+        value === 0 ? (min[i % 3] ?? NaN) : (max[i % 3] ?? NaN),
+      ),
+    }
+  }
+  return {
+    ...specimen(),
+    mesh: box([-30, -15, -15], [30, 15, 15]),
+    supports: [{ min: [-30, -15, -15], max: [-30, 15, 15] }],
+    loadCases: [
+      { name: "Bending", region: { min: [30, -15, -15], max: [30, 15, 15] }, forceN: [0, 0, -10] },
+    ],
+    material: {
+      youngModulusMpa: 2000,
+      poissonRatio: 0.35,
+      yieldStrengthMpa: 40,
+      densityKgM3: 1200,
+    },
+    cellSizeMm: 5,
+    maxIterations: 12,
+    obstacleBodies: [-15, 15].map((x) => box([x - 3, -3, -20], [x + 3, 3, 20])),
+    preserveBodies: [box([-24.5, -4, -4], [-20.5, 4, 4])],
+    algorithm: { kind: "beso", filterRadiusMm: 10, evolutionRate: 0.1, volumeFraction: 0.5 },
+    fdm: {
+      buildDirection: "+z",
+      supportMode: "allowed",
+      minFeatureSizeMm: 1.2,
+      layerHeightMm: 0.2,
+      maxOverhangAngleDeg: 45,
+    },
+    roundEdges: true,
+  }
+}
+
+async function checkStudyControls(panel: Locator, mode: "Lightweighting" | "Generative Design") {
+  if (mode === "Generative Design") {
+    await expect(panel.getByLabel("SIMP penalization", { exact: true })).toBeVisible()
+    await operationChoice(panel, "Analysis resolution").select("fine")
+    await operationChoice(panel, "Optimization method").select("beso")
+    await expect(panel.getByLabel(/Evolution rate per iteration/)).toHaveValue("0.1")
+  }
+  await operationChoice(panel, "Optimization method").select("simp")
+  if (mode === "Lightweighting")
+    await expect(panel.getByLabel("Target retained volume (%)", { exact: true })).toHaveValue("50")
+  else
+    await expect(
+      panel.getByText("Each study scenario supplies its own retained-volume target.", {
+        exact: true,
+      }),
+    ).toBeVisible()
+}
 for (const mode of ["Lightweighting", "Generative Design"] as const) {
   test(`exposes clickable method settings in the ${mode} task panel at compact sizes`, async ({
     page,
@@ -89,17 +145,7 @@ for (const mode of ["Lightweighting", "Generative Design"] as const) {
     await expect(page.getByRole("treeitem", { name: "Part Box 1", exact: true })).toBeVisible()
     await openExplicitOptimization(page, mode)
     const panel = page.getByRole("region", { name: mode, exact: true })
-    await operationChoice(panel, "Optimization method").select("simp")
-    if (mode === "Lightweighting")
-      await expect(panel.getByLabel("Target retained volume (%)", { exact: true })).toHaveValue(
-        "50",
-      )
-    else
-      await expect(
-        panel.getByText("Each study scenario supplies its own retained-volume target.", {
-          exact: true,
-        }),
-      ).toBeVisible()
+    await checkStudyControls(panel, mode)
     await operationChoice(panel, "Optimization method").select("adaptive-lattice")
     await expect(
       panel.getByLabel("Minimum requested wall thickness (mm)", { exact: true }),
@@ -165,6 +211,67 @@ for (const mode of ["Lightweighting", "Generative Design"] as const) {
 
 test.describe("real structural browser worker", () => {
   test.use({ autoCreateProject: false })
+  test("rounds a BESO bracket after excluding two clearances and protecting a mounting pad", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.goto("/")
+    const result = await page.evaluate(
+      async ({ input, moduleUrl, runtimeBaseUrl }) => {
+        const {
+          generateStructuralDesigns,
+        }: {
+          generateStructuralDesigns: (
+            study: {
+              schemaVersion: 1
+              analysis: StructuralOptimizationInput
+              materials: {
+                id: string
+                name: string
+                material: StructuralOptimizationInput["material"]
+              }[]
+              retainedMassFractions: number[]
+            },
+            options: { runtimeBaseUrl: string },
+          ) => Promise<{
+            candidates: { result: StructuralOptimizationResult }[]
+            failures: { message: string }[]
+          }>
+        } = await import(moduleUrl)
+        const study = await generateStructuralDesigns(
+          {
+            schemaVersion: 1,
+            analysis: input,
+            materials: [{ id: "fixture", name: "Test material", material: input.material }],
+            retainedMassFractions: [0.75],
+          },
+          { runtimeBaseUrl },
+        )
+        const [candidate] = study.candidates
+        if (!candidate) throw new Error(JSON.stringify(study.failures))
+        const { algorithm, rounding, optimized, initialCellCount, finalCellCount } =
+          candidate.result
+        return { algorithm, rounding, optimized, initialCellCount, finalCellCount }
+      },
+      {
+        input: mountingBracket(),
+        moduleUrl: `/@fs${resolve("packages/structural-optimization/src/generative-design.ts")}`,
+        runtimeBaseUrl: new URL("/structural-runtime/", page.url()).href,
+      },
+    )
+    expect(result.initialCellCount).toBe(384)
+    expect(result.algorithm).toMatchObject({ kind: "beso", targetCellCount: 288 })
+    expect(result.finalCellCount).toBeLessThan(384)
+    expect(result.finalCellCount).toBeGreaterThanOrEqual(288)
+    expect(result.rounding?.status).toBe("applied")
+    expect(result.optimized.volumeMm3).toBeLessThan(result.finalCellCount * 125)
+    expect(result.optimized.safetyFactor).toBeGreaterThanOrEqual(2)
+    expect(result.optimized.maxDisplacementMm).toBeLessThanOrEqual(1)
+    await test.info().attach("rounded-bracket", {
+      body: JSON.stringify(result, null, 2),
+      contentType: "application/json",
+    })
+  })
   test("computes both methods, rejects stale cancellation, and restarts a terminated worker", async ({
     page,
   }) => {

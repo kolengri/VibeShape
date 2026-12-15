@@ -111,7 +111,15 @@ Private lattice/reference options and native face-hash arguments are not MCP set
 
 ### Algorithm settings
 
-Both paired transports accept optional `settings.algorithm`. Omission keeps feasible cell removal.
+Both paired transports accept optional `settings.algorithm`. Omission keeps feasible cell removal,
+which tries alternate ranked batches when the first removal fails. The editor's solid selectors,
+resolution presets and edge rounding are private study inputs. Do not send mesh arrays or
+`roundEdges` through these MCP tools.
+
+- BESO uses `{kind: "beso", volumeFraction, filterRadiusMm, evolutionRate}`. The fraction is
+  0.1–1 and must match any maximize-stiffness target. Set a radius of at least one cell and
+  an evolution rate of 0.01–0.5. The search can restore previously removed cells. Inspect
+  `targetStatus`, `achievedCellCount`, `reintroducedCellCount` and `projectionEvaluations`.
 
 - SIMP: `{kind: "simp", volumeFraction, filterRadiusMm, penalty}`. Fraction is 0.1–1 of the
   conservative baseline; filter radius is at least one cell and penalty is 1–5. When also supplying
@@ -128,10 +136,10 @@ Both paired transports accept optional `settings.algorithm`. Omission keeps feas
   conservative occupied-cube feature bound, and projection evidence. Do not call requested wall
   thickness a measured smooth-surface minimum.
 
-Browser and MCP validation require `densityIterations` or `thresholdPasses` to equal
+Browser and MCP validation require `densityIterations`, `evolutionIterations` or `thresholdPasses` to equal
 `summary.iterations`, which must not exceed the requested `maxIterations`.
 Projection evaluations must fit that search budget (SIMP permits one additional restoration
-projection) and match total FEM evaluations after baseline, density solves, and final validation.
+projection and BESO permits up to twelve per evolution iteration) and match total FEM evaluations after baseline, density solves, and final validation.
 A zero search budget permits no projection.
 
 Every accepted result is reanalyzed as full-solid cells for every load case. Relaxed SIMP metrics

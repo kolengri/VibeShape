@@ -445,7 +445,8 @@ describe("bounded structural worker client", () => {
       ] as const) {
         const output = algorithmResult(algorithm)
         const evidence = output.algorithm
-        if (!evidence) throw new Error("Expected algorithm evidence.")
+        if (!evidence || evidence.kind === "beso")
+          throw new Error("Expected SIMP or lattice evidence.")
         output.algorithm =
           evidence.kind === "simp"
             ? { ...evidence, densityIterations: iterations, projectionEvaluations: projections }

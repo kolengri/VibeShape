@@ -9,6 +9,7 @@ import {
   type Plane,
   Vector3,
 } from "three"
+import { createViewerGeometry } from "./mesh-geometry"
 import type { ViewerMesh, ViewerVector3 } from "./three-viewport"
 import { viewerSemanticColor } from "./viewer-semantic-color"
 
@@ -18,6 +19,11 @@ export type ViewerAnalysisOverlay =
       mesh: ViewerMesh
       faceIds: readonly number[]
       role: "support" | "load" | "preserve"
+    }>
+  | Readonly<{
+      kind: "body"
+      mesh: ViewerMesh
+      role: "preserve" | "keep-out"
     }>
   | Readonly<{
       kind: "force-arrow"
@@ -31,13 +37,14 @@ const roleTokens = {
   support: "--preselection",
   load: "--diagnostic-warning",
   preserve: "--sketch-reference-context",
+  "keep-out": "--diagnostic-error",
 } as const
 
 /** Disposable presentation over an explicitly captured mesh, never a topology authority. */
 export class AnalysisOverlayDecoration {
   readonly group = new Group()
   readonly #faceGeometry: (mesh: ViewerMesh, faceId: number) => BufferGeometry | null
-  readonly #faceRoles = new Map<Mesh, keyof typeof roleTokens>()
+  readonly #surfaceRoles = new Map<Mesh, keyof typeof roleTokens>()
   #themeObserver: MutationObserver | null = null
   #disposed = false
 
@@ -63,7 +70,13 @@ export class AnalysisOverlayDecoration {
     this.clear()
     for (const overlay of overlays ?? []) {
       if (overlay.kind === "face") this.addFaces(overlay)
-      else this.addArrow(overlay)
+      else if (overlay.kind === "body") {
+        this.addSurface(
+          createViewerGeometry(overlay.mesh),
+          overlay.role,
+          `body:${overlay.mesh.featureId}`,
+        )
+      } else this.addArrow(overlay)
     }
     this.group.traverse((object) => {
       object.raycast = () => {}
@@ -94,23 +107,27 @@ export class AnalysisOverlayDecoration {
       if (!Number.isInteger(faceId) || faceId < 0) continue
       const geometry = this.#faceGeometry(overlay.mesh, faceId)
       if (!geometry) continue
-      const surface = new Mesh(
-        geometry,
-        new MeshBasicMaterial({
-          color: viewerSemanticColor(roleTokens[overlay.role]),
-          opacity: 0.48,
-          transparent: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -4,
-          side: DoubleSide,
-        }),
-      )
-      surface.name = `analysis-${overlay.role}:${faceId}`
-      this.#faceRoles.set(surface, overlay.role)
-      surface.renderOrder = 5
-      this.group.add(surface)
+      this.addSurface(geometry, overlay.role, String(faceId))
     }
+  }
+
+  private addSurface(geometry: BufferGeometry, role: keyof typeof roleTokens, name: string) {
+    const surface = new Mesh(
+      geometry,
+      new MeshBasicMaterial({
+        color: viewerSemanticColor(roleTokens[role]),
+        opacity: 0.48,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        side: DoubleSide,
+      }),
+    )
+    surface.name = `analysis-${role}:${name}`
+    this.#surfaceRoles.set(surface, role)
+    surface.renderOrder = 5
+    this.group.add(surface)
   }
 
   private addArrow(overlay: Extract<ViewerAnalysisOverlay, { kind: "force-arrow" }>) {
@@ -152,7 +169,7 @@ export class AnalysisOverlayDecoration {
     for (const object of this.group.children) {
       if (object instanceof ArrowHelper) object.setColor(viewerSemanticColor(roleTokens.load))
       else if (object instanceof Mesh && object.material instanceof MeshBasicMaterial) {
-        const role = this.#faceRoles.get(object)
+        const role = this.#surfaceRoles.get(object)
         if (role) object.material.color.copy(viewerSemanticColor(roleTokens[role]))
       }
     }
@@ -166,6 +183,6 @@ export class AnalysisOverlayDecoration {
       for (const material of materials) material.dispose()
     })
     this.group.clear()
-    this.#faceRoles.clear()
+    this.#surfaceRoles.clear()
   }
 }

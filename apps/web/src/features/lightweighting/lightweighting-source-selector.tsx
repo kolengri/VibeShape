@@ -21,6 +21,7 @@ export type SourcePick = {
 export const SourcePickContext = createContext<
   ((pick: SourcePick | null) => void) | null | undefined
 >(undefined)
+export const SourcePickingActiveContext = createContext(false)
 
 function useSourcePick(enabled: boolean, choose: (selection: ViewerSelection) => boolean) {
   const register = useContext(SourcePickContext)
