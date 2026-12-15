@@ -84,9 +84,10 @@ export function DocumentRenameDialog({
       copy={copy}
       renderNameSuggestion={
         candidate
-          ? (accept) => (
+          ? (draft, accept) => (
               <ProjectNameSuggestion
                 key={candidate.revision}
+                draft={draft}
                 snapshot={candidate}
                 authority={controller.authoredSnapshot}
                 onSuggest={accept}
