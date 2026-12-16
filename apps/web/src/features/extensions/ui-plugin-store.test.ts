@@ -232,3 +232,24 @@ describe("local UI plugin installation ownership", () => {
     stopCorrupted()
   })
 })
+
+it("rejects recipe privileges for calculators both on install and on store reload", async () => {
+  const storage = memory()
+  const store = createUiPluginStore(storage, undefined, sharedMutationLock().lock)
+  const stop = await ready(store)
+  const pkg = await sample()
+  expect(await store.install(pkg, ["ui.command", "recipe.preview"])).toEqual({
+    ok: false,
+    error: "permission-denied",
+  })
+  expect((await store.install(pkg, pkg.manifest.capabilities)).ok).toBe(true)
+  stop()
+  const raw = storage.getItem(key)
+  if (!raw) throw new Error("Missing installed calculator")
+  storage.setItem(key, raw.replace('"ui.panel"', '"recipe.preview"'))
+  const reopened = createUiPluginStore(storage)
+  const close = await ready(reopened)
+  expect(reopened.getSnapshot().error).toBe("invalid-store")
+  expect(reopened.authorized(pkg.integrity, "recipe.preview")).toBe(false)
+  close()
+})

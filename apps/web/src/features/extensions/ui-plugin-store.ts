@@ -61,7 +61,11 @@ async function decodeStoredPlugin(
   entry: z.infer<typeof persistedSchema>["plugins"][number],
 ): Promise<UiPluginResult<InstalledUiPlugin>> {
   const pkg = await readUiPluginPackage(new TextEncoder().encode(entry.source))
-  if (!pkg.ok || pkg.value.integrity !== entry.integrity)
+  if (
+    !pkg.ok ||
+    pkg.value.integrity !== entry.integrity ||
+    !pkg.value.manifest.capabilities.every((capability) => entry.grants.includes(capability))
+  )
     return { ok: false, error: "invalid-store" }
   return { ok: true, value: { package: pkg.value, enabled: entry.enabled, grants: entry.grants } }
 }

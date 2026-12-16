@@ -27,8 +27,10 @@ unchanged. Native `.vshape` remains the complete editable backup. Script export 
 source assets/imports, topology-bound references, model-supported sketches, assemblies, textures,
 custom part metadata, History folders and retained repair intent instead of silently omitting them.
 
-Applied scripts become ordinary saved features. Source and recording state last only for the
-current editor session; keep the downloaded `.ts` file. There is no persistent associative Script
+Applied scripts become ordinary saved features. The draft and recording state last only for the
+current editor session. Keep the downloaded `.ts` file or use **Package as plugin** to create
+a [local command](ui-plugins.md) from the current source. Installed commands persist in this
+browser profile. The 64 KiB limit includes metadata and JSON escaping. There is no persistent associative Script
 feature, and source does not rerun when variables change or a project opens.
 
 Paired local and remote MCP clients can request `export_design_recipe` with the exact current

@@ -189,3 +189,4 @@ When a decision changes, do not rewrite its ADR retroactively. Create a new reco
 | [0160](0160-derived-engineering-drawings.md) | Accepted | Derived 2D drawings from exact HLR projection with SVG, R12 DXF and PDF writers and a per-device preset |
 | [0161](0161-rune-rust-edition.md) | Accepted for the Rune edition | Shared Rune UI, Rust CAD and sketch solvers, editable archives, worker previews and isolated TypeScript authoring |
 | [0162](0162-generative-design-solid-constraints.md) | Accepted | Generative Design solid selectors, BESO and FEM-verified edge rounding |
+| [0163](0163-local-design-recipe-plugins.md) | Accepted | User-packaged modeling commands with isolated preview and explicit application |

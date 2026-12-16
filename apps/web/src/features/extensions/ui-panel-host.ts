@@ -82,7 +82,9 @@ export function mountUiPluginPanel(input: {
   const authorized = () =>
     input.authorize(plugin.integrity, "ui.command") && input.authorize(plugin.integrity, "ui.panel")
   const panel = uiPluginPanelSchema.safeParse(
-    plugin.manifest.panels.find(({ id }) => id === input.panelId),
+    plugin.manifest.profile === "declarative-ui"
+      ? plugin.manifest.panels.find(({ id }) => id === input.panelId)
+      : undefined,
   )
   function onLoad() {
     if (closed) return

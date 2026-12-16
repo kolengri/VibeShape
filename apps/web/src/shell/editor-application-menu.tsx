@@ -75,6 +75,7 @@ function EditorApplicationDialogs({
         onCloseAutoFocus={onCloseAutoFocus}
       />
       <ExtensionsDialog
+        controller={controller}
         open={dialog === "extensions"}
         onOpenChange={onOpenChange}
         onCloseAutoFocus={onCloseAutoFocus}

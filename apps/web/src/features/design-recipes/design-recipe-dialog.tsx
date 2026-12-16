@@ -14,11 +14,13 @@ import { Textarea } from "@vibeshape/ui/components/textarea"
 import { useId } from "react"
 import { ApplyLabel } from "../../components/apply-label"
 import type { DocumentControllerState } from "../../document/document-controller"
-import { useDesignRecipe } from "./use-design-recipe"
+import { RecipePluginExport } from "../extensions/recipe-plugin-export"
+import { type PluginRecipe, useDesignRecipe } from "./use-design-recipe"
 
 type Session = ReturnType<typeof useDesignRecipe>
 type Props = {
   controller: DocumentControllerState
+  plugin?: PluginRecipe
   open: boolean
   onOpenChange: (open: boolean) => void
   onCloseAutoFocus?: (event: Event) => void
@@ -110,10 +112,17 @@ function RecipeFooter({ session }: { session: Session }) {
   )
 }
 
-export function DesignRecipeDialog({ controller, open, onOpenChange, onCloseAutoFocus }: Props) {
+export function DesignRecipeDialog({
+  controller,
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  plugin,
+}: Props) {
+  const extensions = useTranslations("app.extensions")
   const t = useTranslations("app.designRecipes")
   const editorId = useId()
-  const session = useDesignRecipe(controller, onOpenChange)
+  const session = useDesignRecipe(controller, onOpenChange, plugin)
   return (
     <Dialog open={open} onOpenChange={session.changeOpen}>
       <DialogContent
@@ -122,12 +131,18 @@ export function DesignRecipeDialog({ controller, open, onOpenChange, onCloseAuto
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>{t("description")}</DialogDescription>
+          <DialogTitle className="wrap-anywhere">
+            {plugin ? extensions("runTitle", { name: plugin.name }) : t("title")}
+          </DialogTitle>
+          <DialogDescription>{plugin ? extensions("runHelp") : t("description")}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
-          <RecipeActions session={session} hasSnapshot={Boolean(controller.authoredSnapshot)} />
-          <p className="text-sm text-muted-foreground">{t("recordingScope")}</p>
+          {!plugin && (
+            <>
+              <RecipeActions session={session} hasSnapshot={Boolean(controller.authoredSnapshot)} />
+              <p className="text-sm text-muted-foreground">{t("recordingScope")}</p>
+            </>
+          )}
           <label htmlFor={editorId} className="text-sm font-medium">
             {t("code")}
           </label>
@@ -136,11 +151,15 @@ export function DesignRecipeDialog({ controller, open, onOpenChange, onCloseAuto
             className="min-h-72 font-mono text-xs"
             value={session.code}
             spellCheck={false}
+            readOnly={Boolean(plugin)}
             disabled={Boolean(session.phase)}
             onChange={(event) => session.edit(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">{t("runtime")}</p>
           <RecipeStatus session={session} />
+          {!plugin && session.code && (
+            <RecipePluginExport source={session.code} disabled={Boolean(session.phase)} />
+          )}
         </DialogBody>
         <RecipeFooter session={session} />
       </DialogContent>

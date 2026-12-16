@@ -818,11 +818,13 @@ alerts and disable downloads. Download SVG, DXF and PDF save the previewed sheet
 success in the footer; the dialog stays open for further formats. Settings persist per project on
 the device. Closing returns focus to the launching control. See [drawings](drawings.md).
 
-## Local UI plugins
+## Local plugins
 
-**VibeShape → Plugins…** installs a local declarative package after capability review, invokes its
-commands in an isolated calculator panel, and offers Disable/Remove. Reload retains installations
-without opening a panel. See [UI plugins](ui-plugins.md) for the supported profile and limits.
+**VibeShape → Plugins…** installs a local package after capability review. Commands open
+either a calculator panel or a read-only recipe with separate preview and apply actions.
+**Scripts and macros… → Package as plugin** exports a modeling command. Reload retains
+installations without running them. Disable or remove a command package from the manager.
+See [local plugins](ui-plugins.md) for both profiles and limits.
 
 ## Assembly and reusable components
 

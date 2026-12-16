@@ -2,7 +2,7 @@ import { z } from "zod"
 import { parseUiPluginJson } from "./ui-plugin-json"
 
 export const UI_PLUGIN_FILE_BYTES = 64 * 1024
-export const uiPluginCapabilitySchema = z.enum(["ui.command", "ui.panel"])
+export const uiPluginCapabilitySchema = z.enum(["ui.command", "ui.panel", "recipe.preview"])
 const localId = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/)
 const boundedNumber = z.number().finite().min(-1e9).max(1e9)
 const label = z.string().trim().min(1).max(120)
@@ -49,23 +49,27 @@ export const uiPluginPanelSchema = z
     )
   })
 
-const uiPluginPackageSchema = z
+const pluginIdentity = {
+  schemaVersion: z.literal(1),
+  id: z
+    .string()
+    .max(160)
+    .regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/),
+  version: z
+    .string()
+    .max(32)
+    .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/),
+  name: label,
+  description: z.string().max(600),
+  license: z.string().trim().min(1).max(80),
+}
+
+const calculatorPluginSchema = z
   .strictObject({
-    schemaVersion: z.literal(1),
+    ...pluginIdentity,
     profile: z.literal("declarative-ui"),
-    id: z
-      .string()
-      .max(160)
-      .regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/),
-    version: z
-      .string()
-      .max(32)
-      .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/),
-    name: label,
-    description: z.string().max(600),
-    license: z.string().trim().min(1).max(80),
     capabilities: z
-      .array(uiPluginCapabilitySchema)
+      .array(z.enum(["ui.command", "ui.panel"]))
       .length(2)
       .refine((capabilities) => new Set(capabilities).size === 2),
     commands: z
@@ -82,6 +86,34 @@ const uiPluginPackageSchema = z
       plugin.commands.every(({ panelId }) => panels.has(panelId))
     )
   })
+
+export const recipePluginSchema = z.strictObject({
+  ...pluginIdentity,
+  profile: z.literal("design-recipe"),
+  capabilities: z
+    .array(z.enum(["ui.command", "recipe.preview"]))
+    .length(2)
+    .refine((capabilities) => new Set(capabilities).size === 2),
+  commands: z
+    .array(
+      z.strictObject({
+        id: localId,
+        label,
+        source: z
+          .string()
+          .max(UI_PLUGIN_FILE_BYTES)
+          .refine((source) => source.trim().length > 0),
+      }),
+    )
+    .min(1)
+    .max(4)
+    .refine((commands) => new Set(commands.map(({ id }) => id)).size === commands.length),
+})
+
+const uiPluginPackageSchema = z.discriminatedUnion("profile", [
+  calculatorPluginSchema,
+  recipePluginSchema,
+])
 
 export type UiPluginManifest = z.infer<typeof uiPluginPackageSchema>
 export type UiPluginCapability = z.infer<typeof uiPluginCapabilitySchema>
