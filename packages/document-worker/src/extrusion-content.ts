@@ -16,6 +16,8 @@ import {
   extrusionFeatureParametersV7Schema,
   extrusionFeatureParametersV8Schema,
   type FeatureRecord,
+  holePatternTranslations,
+  holeTreatmentContent,
   readDatumPlaneFeatureParameters,
   readExtrusionFeatureParameters,
   readHoleFeatureParameters,
@@ -27,7 +29,6 @@ import {
   type SketchRecord,
 } from "@vibeshape/domain"
 import { readFdmFeatureParameters } from "@vibeshape/domain/part-design-fdm"
-import { holeTreatmentContent } from "@vibeshape/domain/part-design-hole"
 import type { TopologyCandidate as ProtocolTopologyCandidate } from "@vibeshape/protocol"
 import {
   datumPlaneFeatureContentParametersSchema,
@@ -706,17 +707,21 @@ async function solveFeatureSketch(input: SketchFeatureContentInput, sketch: Sket
 
 function materializeHoleCenters(
   solution: Extract<SolveSketchRecordResult, { ok: true }>["solution"],
-  pointIds: NonNullable<ReturnType<typeof readHoleFeatureParameters>>["pointIds"],
+  parameters: NonNullable<ReturnType<typeof readHoleFeatureParameters>>,
   frame: SupportFrame,
 ) {
   const solved = new Map(solution.points.map((point) => [point.entityId, point]))
   const centers: [number, number, number][] = []
-  for (const id of pointIds) {
+  const offsets =
+    "pattern" in parameters ? holePatternTranslations(parameters.pattern) : [{ x: 0, y: 0 }]
+  for (const id of parameters.pointIds) {
     const point = solved.get(id)
     if (!point)
       return failure("org.vibeshape.feature.hole-point-missing", "selected-point-not-solved")
-    const center = supportPointToWorld(frame, point)
-    centers.push([center[0], center[1], center[2]])
+    for (const { x, y } of offsets) {
+      const center = supportPointToWorld(frame, { x: point.x + x, y: point.y + y })
+      centers.push([center[0], center[1], center[2]])
+    }
   }
   centers.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
   return { ok: true as const, centers }
@@ -739,7 +744,7 @@ async function prepareHoleContent(
   if (!frame) return failure("org.vibeshape.feature.sketch-support-missing", "support-unresolved")
   const result = await solveFeatureSketch(input, sketch)
   if (!result.ok) return result
-  const materialized = materializeHoleCenters(result.solution, parameters.pointIds, frame)
+  const materialized = materializeHoleCenters(result.solution, parameters, frame)
   if (!materialized.ok) return materialized
   return materializedHoleContent(feature, parameters, sketch, frame, materialized.centers)
 }

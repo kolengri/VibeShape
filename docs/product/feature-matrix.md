@@ -572,3 +572,12 @@ F3D source import uses bounded archive/record decoding and the ordinary source r
 Faithfully supported constants/sketches/operations become editable records; validated recovered
 solids become exact fallback imports. Unsupported or omitted semantics are reported before Apply.
 See [ADR-0145](../adr/0145-bounded-f3d-source-import.md) for the conservative mapping boundary.
+
+## Modeling and print preparation in the editor
+
+- [Hole patterns](hole-patterns.md) support up to 100 instances with editable pitch and angle.
+- [Subtract](boolean-clearance.md) accepts an optional per-side tool clearance.
+- [Fusion recovery](fusion-recovery.md) reconstructs supported solids as editable copies.
+- [Gridfinity](gridfinity.md) generates open bins, divided trays and baseplates.
+- [Print plates](print-plates.md) preserve named layouts in a project and export one plate per 3MF.
+- [Controls](navigation-controls.md) store mouse and keyboard preferences locally and connect to a SpaceMouse through WebHID.

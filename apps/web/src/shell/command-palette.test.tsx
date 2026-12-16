@@ -153,6 +153,17 @@ describe("EditorCommandPalette", () => {
     expect(screen.getByRole("option", { name: /^Linear pattern/ })).toBeTruthy()
   })
 
+  it.each([
+    ["hole pattern", /^Hole/],
+    ["fit clearance", /^Subtract/],
+  ] as const)("routes %s to the modeling operation", async (query, label) => {
+    const user = userEvent.setup()
+    renderPalette()
+    await user.type(screen.getByRole("combobox", { name: "Search commands" }), query)
+    expect(screen.getAllByRole("option")).toHaveLength(1)
+    expect(screen.getByRole("option", { name: label })).toBeTruthy()
+  })
+
   it("matches partial names and missing prerequisites for non-exact searches", async () => {
     const user = userEvent.setup()
     renderPalette()

@@ -3,11 +3,14 @@ import {
   boxFeatureType,
   createAngleQuantity,
   createLengthQuantity,
+  createScalarQuantity,
   documentSnapshotSchema,
   featureRecordSchema,
   holeFeatureType,
+  holeFeatureTypeHandlerV5,
   holeFeatureTypeV2,
   holeFeatureTypeV4,
+  holeFeatureTypeV5,
   sketchEntityIdSchema,
   sketchRecordSchema,
 } from "@vibeshape/domain"
@@ -177,6 +180,55 @@ describe("Hole sketch content preparation", () => {
         tipAngle: expect.closeTo((118 * Math.PI) / 180, 12),
       },
     })
+  })
+
+  it("expands the solved seed in its sketch frame and moves centers when pitch changes", async () => {
+    const source = fixture()
+    const parameters = {
+      ...source.feature.parameters,
+      pointIds: [source.pointA],
+      targetBody: { schemaVersion: 0, featureId: source.target.id, outputRole: "result" },
+      treatment: { kind: "simple" },
+      tipAngle: createAngleQuantity(180, "deg"),
+      pattern: {
+        first: {
+          count: createScalarQuantity(3),
+          pitch: createLengthQuantity(5, "mm", "#pitch"),
+          angle: createAngleQuantity(0, "deg"),
+        },
+        second: {
+          count: createScalarQuantity(2),
+          pitch: createLengthQuantity(4),
+          angle: createAngleQuantity(90, "deg"),
+        },
+      },
+    }
+    const prepare = createDocumentFeatureContentPreparer(() => ({
+      ok: true,
+      solution: source.solution,
+    }))
+    for (const pitch of [5, 8]) {
+      const evaluated = holeFeatureTypeHandlerV5.resolveParameters?.(
+        parameters,
+        new Map([["pitch", { dimension: "length", value: pitch }]]),
+      )
+      if (!evaluated?.ok) throw new Error("Expected resolved pattern.")
+      const feature = featureRecordSchema.parse({
+        ...source.feature,
+        type: holeFeatureTypeV5.type,
+        parameters: evaluated.parameters,
+      })
+      const result = await prepare({ document: source.document, feature })
+      if (!result?.ok) throw new Error("Expected prepared pattern.")
+      expect(result.parameters).toMatchObject({
+        centers: [20, 20 + pitch, 20 + 2 * pitch].flatMap((x) => [
+          [x, 0, 10],
+          [x, 0, 14],
+        ]),
+      })
+      expect(result.parameters).not.toHaveProperty("pattern")
+      expect(result.parameters).not.toHaveProperty("pointIds")
+    }
   })
 
   it("produces identical geometry parameters when authored identities change", async () => {

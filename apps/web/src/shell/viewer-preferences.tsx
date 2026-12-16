@@ -3,10 +3,16 @@ import {
   type PrinterProfile,
   printerProfileSchema,
 } from "@vibeshape/protocol"
+import {
+  defaultNavigationPreferences,
+  navigationPreferencesSchema,
+} from "@vibeshape/viewer/navigation-preferences"
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react"
 import { z } from "zod"
 import { useStore } from "zustand"
 import { createStore } from "zustand/vanilla"
+import { shortcutOverridesSchema } from "../commands/editor-shortcut-preferences"
+import { createSpaceMouseSession } from "../navigation/space-mouse"
 
 const STORAGE_KEY = "vibeshape.viewer-preferences.v1"
 const preferencesSchema = z
@@ -21,12 +27,19 @@ const preferencesSchema = z
     printerProfile: printerProfileSchema.nullable().catch(null).default(null),
     printBedVisible: z.boolean().default(false),
     groundGridVisible: z.boolean().default(true),
+    navigation: navigationPreferencesSchema
+      .catch(defaultNavigationPreferences)
+      .default(defaultNavigationPreferences),
+    shortcutOverrides: shortcutOverridesSchema.catch({}).default({}),
   })
   .strict()
 
 type Preferences = Omit<z.infer<typeof preferencesSchema>, "version">
 export type ViewerPreferencesState = Preferences & {
+  spaceMouse: ReturnType<typeof createSpaceMouseSession>
   actions: {
+    setNavigation: (navigation: Preferences["navigation"]) => void
+    setShortcutOverrides: (overrides: Preferences["shortcutOverrides"]) => void
     setPrinterProfile: (profile: PrinterProfile | null) => void
     setPrintBedVisible: (visible: boolean) => void
     setGroundGridVisible: (visible: boolean) => void
@@ -48,6 +61,8 @@ const defaults: Preferences = {
   lastExportFormat: null,
   exportMeshQuality: "default",
   exportDestination: "file",
+  navigation: defaultNavigationPreferences,
+  shortcutOverrides: {},
 }
 
 function browserStorage() {
@@ -62,7 +77,7 @@ export function createViewerPreferencesStore(storage: StorageLike | null = brows
   let initial = defaults
   try {
     const raw = storage?.getItem(STORAGE_KEY)
-    if (raw && raw.length <= 4096) {
+    if (raw && raw.length <= 32768) {
       const parsed = preferencesSchema.safeParse(JSON.parse(raw))
       if (parsed.success) {
         const { version: _version, ...preferences } = parsed.data
@@ -77,7 +92,12 @@ export function createViewerPreferencesStore(storage: StorageLike | null = brows
   }
   const store = createStore<ViewerPreferencesState>()((set) => ({
     ...initial,
+    spaceMouse: createSpaceMouseSession(),
     actions: {
+      setNavigation: (navigation) =>
+        set({ navigation: navigationPreferencesSchema.parse(navigation) }),
+      setShortcutOverrides: (overrides) =>
+        set({ shortcutOverrides: shortcutOverridesSchema.parse(overrides) }),
       setPrinterProfile: (profile) =>
         set(
           profile === null
@@ -105,6 +125,8 @@ export function createViewerPreferencesStore(storage: StorageLike | null = brows
       printerProfile,
       printBedVisible,
       groundGridVisible,
+      navigation,
+      shortcutOverrides,
     }) => {
       try {
         storage?.setItem(
@@ -120,6 +142,8 @@ export function createViewerPreferencesStore(storage: StorageLike | null = brows
             printerProfile,
             printBedVisible,
             groundGridVisible,
+            navigation,
+            shortcutOverrides,
           }),
         )
       } catch {
@@ -153,6 +177,12 @@ function ThemeEffect({ store }: { store: ReturnType<typeof createViewerPreferenc
 
 export function ViewerPreferencesProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => createViewerPreferencesStore())
+  useEffect(() => {
+    const { spaceMouse } = store.getState()
+    return () => {
+      void spaceMouse.disconnect()
+    }
+  }, [store])
   return (
     <PreferencesContext.Provider value={store}>
       <ThemeEffect store={store} />
@@ -165,4 +195,13 @@ export function useViewerPreferences<Result>(selector: (state: ViewerPreferences
   const store = useContext(PreferencesContext)
   if (!store) throw new Error("useViewerPreferences requires ViewerPreferencesProvider.")
   return useStore(store, selector)
+}
+
+const fallbackPreferences = createViewerPreferencesStore(null)
+
+/** Standalone preview and test viewports use the same camera defaults without a host. */
+export function useOptionalViewerPreferences<Result>(
+  selector: (state: ViewerPreferencesState) => Result,
+) {
+  return useStore(useContext(PreferencesContext) ?? fallbackPreferences, selector)
 }

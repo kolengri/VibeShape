@@ -183,12 +183,17 @@ function extendedMetadataLimitation(snapshot: {
   assets?: readonly unknown[]
   repairIntents?: readonly unknown[]
   partAppearances?: readonly unknown[]
+  printPlates?: readonly unknown[] | undefined
 }) {
-  if (snapshot.surfaceTextures?.length) return "Surface textures require native .vshape export."
-  if (snapshot.assets?.length) return "Source assets require native .vshape export."
-  if (snapshot.repairIntents?.length)
-    return "Retained repair History requires native .vshape export."
-  if (snapshot.partAppearances?.length) return "Part appearance requires native .vshape export."
+  for (const [entries, diagnostic] of [
+    [snapshot.surfaceTextures, "Surface textures require native .vshape export."],
+    [snapshot.assets, "Source assets require native .vshape export."],
+    [snapshot.repairIntents, "Retained repair History requires native .vshape export."],
+    [snapshot.partAppearances, "Part appearance requires native .vshape export."],
+    [snapshot.printPlates, "Print plates require native .vshape export."],
+  ] as const) {
+    if (entries?.length) return diagnostic
+  }
   return null
 }
 
@@ -301,14 +306,19 @@ const replayOptionsSchema = z
 
 function remapRecipe(recipe: DesignRecipe, target: DocumentSnapshotV1, createId: () => string) {
   const occupied = new Set([...uuidValues(target), ...uuidValues(recipe)])
-  const remapped = new Map<string, string>()
-  for (const id of uuidValues(recipe)) {
+  // Profile boundaries and ordered reference sets must stay canonical even when
+  // several UUIDv7 values are allocated within the same millisecond.
+  const sourceIds = [...uuidValues(recipe)].sort()
+  const freshIds: string[] = []
+  for (let index = 0; index < sourceIds.length; index++) {
     const fresh = createId()
     if (!commandIdSchema.safeParse(fresh).success || occupied.has(fresh))
       return failure("Recipe identities must be fresh, valid, and unique.")
-    remapped.set(id, fresh)
+    freshIds.push(fresh)
     occupied.add(fresh)
   }
+  freshIds.sort()
+  const remapped = new Map(sourceIds.map((id, index) => [id, freshIds[index]]))
   const names = new Set(target.variables.map((variable) => variable.name))
   const renamed = new Map<string, string>()
   for (const variable of recipe.variables) {

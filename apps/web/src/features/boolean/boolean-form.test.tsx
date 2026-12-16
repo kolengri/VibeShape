@@ -35,6 +35,10 @@ const copy = {
   targetDescription: "The solid that remains after subtraction.",
   toolDescription: "The solid removed from the target.",
   keepTools: "Keep tool solid",
+  clearance: "Fit clearance (mm)",
+  clearanceDescription: "Expand the cutting tool.",
+  invalidClearance: "Enter 0 or a valid positive gap.",
+  clearanceRequiresExactBodies: "Positive clearance requires two individual solids.",
   submit: "Subtract",
   cancel: "Cancel",
   missingInput: "Choose an available solid.",
@@ -126,6 +130,17 @@ afterEach(() => {
 })
 
 describe("BooleanForm", () => {
+  it("rejects positive clearance for whole-producer inputs", async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderForm()
+    const clearance = screen.getByRole("spinbutton", { name: copy.clearance })
+    await user.clear(clearance)
+    await user.type(clearance, "0.2")
+    await user.click(screen.getByRole("button", { name: copy.submit }))
+    expect(await screen.findByText(copy.clearanceRequiresExactBodies)).toBeTruthy()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
   it.each([["result"], ["pattern.instance.0", "pattern.instance.1"]].map((roles) => ({ roles })))(
     "retains legacy whole-producer scope from current collector options with %j roles",
     async ({ roles }) => {

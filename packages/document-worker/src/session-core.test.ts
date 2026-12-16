@@ -176,6 +176,35 @@ function createHarness(
 }
 
 describe("DocumentWorkerSession", () => {
+  it("validates customizer metadata but sends only the expression to the rebuild worker", async () => {
+    const { session, clients } = createHarness()
+    const base = document(3)
+    const slider = {
+      dimension: "length",
+      min: 7,
+      max: 112,
+      step: 7,
+      group: "Gridfinity",
+      configurations: {},
+    }
+    const snapshot = { ...base, variables: [{ ...base.variables[0], customizer: slider }] }
+    await session.rebuild({ document: snapshot, mesh })
+    const request = clients[0]?.requests[0]
+    if (request?.type !== "rebuildDocument") throw new Error("Missing rebuild")
+    expect(request.document.variables).toEqual([...base.variables])
+    expect(snapshot.variables[0]?.customizer).toEqual(slider)
+    await expect(
+      session.rebuild({
+        document: {
+          ...base,
+          variables: [{ ...base.variables[0], customizer: { ...slider, step: 0 } }],
+        },
+        mesh,
+      }),
+    ).rejects.toThrow()
+    expect(clients[0]?.requests).toHaveLength(1)
+  })
+
   it("keeps exact reconstruction on the active native session and never recovers transient face identities", async () => {
     const input = {
       source: {

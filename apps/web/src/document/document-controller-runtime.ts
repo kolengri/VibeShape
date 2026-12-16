@@ -133,6 +133,7 @@ import type { MoveHistoryItemCommand } from "@vibeshape/domain/history-document-
 import type { DocumentId, FeatureId } from "@vibeshape/domain/identifiers"
 import type { ModelDiagnosticsEvidence } from "@vibeshape/domain/model-diagnostics"
 import type { SetPartAppearanceChange } from "@vibeshape/domain/part-appearance"
+import { printPlatesSchema, type ReplacePrintPlatesChange } from "@vibeshape/domain/print-plates"
 import type { SourceAssetBlob } from "@vibeshape/domain/source-assets"
 import type { SurfaceTextureLayer } from "@vibeshape/domain/surface-textures"
 import {
@@ -193,6 +194,7 @@ import { createBrowserSurfaceTextureAutomationSession } from "../automation/surf
 import { createAssemblyTransaction } from "../features/assembly/assembly-model"
 import { lightweightingSource } from "../features/lightweighting/lightweighting-model"
 import { prepareDocumentPrint } from "../printing/prepare-document-print"
+import { exportSavedPrintPlate, printPlateExportFailure } from "../printing/print-plate-export"
 import { withAssemblySourceAppearances } from "./assembly-export-appearance"
 import { AssemblyInspectionSession } from "./assembly-inspection-session"
 import { AssistantCheckpointBaselines } from "./assistant-checkpoint-baselines"
@@ -2677,19 +2679,17 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
 
   async function commitAuthoredMetadata(
     baseRevision: number,
-    change: DocumentV2MetadataChange | SetPartAppearanceChange,
+    change: DocumentV2MetadataChange | SetPartAppearanceChange | ReplacePrintPlatesChange,
   ): Promise<DocumentMutationResult> {
     const active = session
     const blocked = authoredMetadataWriteBlock(active)
     if (!active || blocked) return authoredMetadataBlockedResult(blocked ?? "document-unavailable")
+    const needsV6 = change.kind === "part.set-appearance" || change.kind === "print-plates.replace"
     const result = await commitActiveAuthoredCommand(
       active,
-      (change.kind === "part.set-appearance"
-        ? documentV6MetadataCommandSchema
-        : documentV2MetadataCommandSchema
-      ).parse({
+      (needsV6 ? documentV6MetadataCommandSchema : documentV2MetadataCommandSchema).parse({
         kind: "org.vibeshape.document.metadata-command",
-        schemaVersion: change.kind === "part.set-appearance" ? 6 : 2,
+        schemaVersion: needsV6 ? 6 : 2,
         commandId: browserUuidV7(),
         documentId: active.snapshot.id,
         baseRevision,
@@ -2699,6 +2699,28 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
       }),
     )
     return result.ok ? { ok: true } : result
+  }
+
+  function saveActivePrintPlates(
+    projectId: string,
+    baseRevision: number,
+    input: unknown,
+  ): Promise<DocumentMutationResult> {
+    const parsed = printPlatesSchema.safeParse(input)
+    if (session?.snapshot.id !== projectId || !parsed.success)
+      return Promise.resolve({
+        ok: false,
+        diagnostic: {
+          code: "command-rejected",
+          message: "The active project or print plate layout is no longer valid.",
+          retryable: false,
+          sourceCode: null,
+        },
+      })
+    return commitAuthoredMetadata(baseRevision, {
+      kind: "print-plates.replace",
+      plates: parsed.data,
+    })
   }
 
   async function replaceSurfaceTextureLayers(
@@ -3284,6 +3306,38 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     })
   }
 
+  function exportActivePrintPlate(
+    projectId: string,
+    revision: number,
+    plateId: string,
+    meshQuality?: MeshExportQuality,
+  ) {
+    const active = session
+    const authority = active?.authoredSnapshot
+    const plate =
+      authority?.schemaVersion === 6 && authority.printPlates?.find(({ id }) => id === plateId)
+    if (
+      !active ||
+      active.snapshot.id !== projectId ||
+      active.snapshot.revision !== revision ||
+      !state.report ||
+      !plate
+    )
+      return Promise.resolve(
+        printPlateExportFailure(
+          "Open the current saved print plate before exporting it.",
+          "stale-revision",
+        ),
+      )
+    return exportSavedPrintPlate({
+      session: active,
+      report: state.report,
+      plate,
+      meshQuality,
+      isCurrent: () => session === active && active.snapshot.revision === revision,
+    })
+  }
+
   /** Exact HLR projection of the committed revision for the Drawing dialog and automation. */
   async function projectActiveDocumentDrawing(
     views: readonly DrawingViewId[],
@@ -3730,6 +3784,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     verifyActiveFrozenDefinition,
     commitAuthoredTransaction,
     commitAuthoredMetadata,
+    saveActivePrintPlates,
     replaceSurfaceTextureLayers,
     addFeature,
     updateFeature,
@@ -3745,6 +3800,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     removeSketch,
     solveActiveSketch,
     exportActiveDocument,
+    exportActivePrintPlate,
     projectActiveDocumentDrawing,
     materializeActiveDocumentSourceAssets,
     prepareActiveDocumentPrint,

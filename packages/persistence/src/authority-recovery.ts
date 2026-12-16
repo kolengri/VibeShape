@@ -432,45 +432,52 @@ export async function recoverAuthoritySnapshot(
       "corrupt-history",
       "Recovery cannot cross the document authority version boundary.",
     )
-  if (project.schemaVersion !== 1 && snapshot.revision < project.upgradeRevision)
+  requireRecoveredAuthoredRevision(project, snapshot.revision)
+  if ("assets" in snapshot) await requireSourceAssetBytes(database, snapshot.assets)
+  if (project.schemaVersion === 6) requireRecoveredV6Revision(project, snapshot.revision)
+  return { snapshot, corruptRecords }
+}
+
+function requireRecoveredAuthoredRevision(project: ProjectAuthorityRecord, revision: number) {
+  if ("upgradeRevision" in project && revision < project.upgradeRevision)
     throw persistenceInvariantError(
       "corrupt-history",
       "No valid V2 revision remains at the recorded upgrade boundary.",
     )
-  if (
-    project.schemaVersion >= 3 &&
-    "textureUpgradeRevision" in project &&
-    snapshot.revision < project.textureUpgradeRevision
-  )
+  if ("textureUpgradeRevision" in project && revision < project.textureUpgradeRevision)
     throw persistenceInvariantError(
       "corrupt-history",
       "Recovery cannot cross the committed texture authority boundary.",
     )
-  if (
-    project.schemaVersion >= 4 &&
-    "sourceUpgradeRevision" in project &&
-    snapshot.revision < project.sourceUpgradeRevision
-  )
+  if ("sourceUpgradeRevision" in project && revision < project.sourceUpgradeRevision)
     throw persistenceInvariantError(
       "corrupt-history",
       "No valid V3 revision remains at its source upgrade boundary.",
     )
-  if (
-    (project.schemaVersion === 5 || project.schemaVersion === 6) &&
-    snapshot.revision < project.repairUpgradeRevision
-  )
+  if ("repairUpgradeRevision" in project && revision < project.repairUpgradeRevision)
     throw persistenceInvariantError(
       "corrupt-history",
       "Recovery cannot cross committed repair authority.",
     )
-  if (snapshot.schemaVersion === 4 || snapshot.schemaVersion === 5 || snapshot.schemaVersion === 6)
-    await requireSourceAssetBytes(database, snapshot.assets)
-  if (project.schemaVersion === 6 && snapshot.revision < project.appearanceUpgradeRevision)
+}
+
+function requireRecoveredV6Revision(
+  project: Extract<ProjectAuthorityRecord, { schemaVersion: 6 }>,
+  revision: number,
+) {
+  if (revision < project.appearanceUpgradeRevision)
     throw persistenceInvariantError(
       "corrupt-history",
       "Recovery cannot cross committed appearance authority.",
     )
-  return { snapshot, corruptRecords }
+  if (
+    project.printPlatesUpgradeRevision !== undefined &&
+    revision < project.printPlatesUpgradeRevision
+  )
+    throw persistenceInvariantError(
+      "corrupt-history",
+      "Recovery cannot cross committed print plate authority.",
+    )
 }
 
 export async function recoverDocumentAuthority(

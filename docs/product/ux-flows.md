@@ -1039,3 +1039,15 @@ The transient readout reserves space above the world axes and respects measured 
 Keyboard and Select Other pickers retain feature/subshape names for identification. Measure's
 searchable element picker includes the radius in circular and cylindrical element labels and shows
 both radius and diameter. Ellipses and splines do not receive an invented circular radius.
+
+## Preparing a part for printing
+
+1. Start from a [Gridfinity template](gridfinity.md) or inspect a [Fusion import](fusion-recovery.md).
+   Review the generated solid before adding the editable features.
+2. Place [repeated holes](hole-patterns.md) from a sketch point or use a mating solid as a
+   [Subtract tool with clearance](boolean-clearance.md).
+3. Open [Print plates](print-plates.md), assign parts, set poses and save the layouts.
+   Export each saved plate separately and check the placement in the slicer.
+
+Use [Settings → Controls](navigation-controls.md) to adjust the default viewport gestures,
+set keyboard shortcuts or connect a SpaceMouse in a supported browser.

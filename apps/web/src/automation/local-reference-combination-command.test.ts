@@ -13,6 +13,7 @@ import {
   unionFeatureTypeV2,
 } from "@vibeshape/domain/part-design-body-combination"
 import { vi } from "../../../../tests/unit/support/bun-test"
+import { inspectedFeature } from "./local-inspection.test-support"
 import { createLocalToolExecutor } from "./local-tool-executor"
 
 const id = (n: number) => `0195b5ac-b250-7a2c-8c33-${String(n).padStart(12, "0")}`
@@ -170,7 +171,7 @@ describe("local Datum Plane and body combination draft tools", () => {
       for (const action of ["create", "update"]) {
         const host = {
           createDraft: vi.fn(),
-          inspectDraft: vi.fn(),
+          inspectDraft: vi.fn().mockResolvedValue(inspectedFeature(type)),
           applyCommand: vi.fn().mockResolvedValue({
             ok: false,
             diagnostic: { code: "stale-revision", message: "Draft changed.", retryable: true },

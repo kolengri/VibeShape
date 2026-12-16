@@ -1,4 +1,4 @@
-import type { MeshImportInspection, SourceImportInspection } from "@vibeshape/protocol"
+import type { SourceImportInspection } from "@vibeshape/protocol"
 import { Alert } from "@vibeshape/ui/components/alert"
 import type { GeometryViewport } from "@vibeshape/viewer/three-viewport"
 import { useEffect, useRef, useState } from "react"
@@ -9,7 +9,7 @@ export function ImportPreview({
   failedMessage,
   onReady,
 }: {
-  inspection: SourceImportInspection | MeshImportInspection
+  inspection: { outputs: readonly Pick<SourceImportInspection["outputs"][number], "mesh">[] }
   label: string
   failedMessage: string
   onReady: (ready: boolean) => void

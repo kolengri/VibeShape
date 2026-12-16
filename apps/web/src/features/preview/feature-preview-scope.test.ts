@@ -8,6 +8,11 @@ import {
   featureRecordSchema,
   sketchRecordSchema,
 } from "@vibeshape/domain"
+import { fdmFeatureType } from "@vibeshape/domain/part-design-fdm"
+import {
+  templateFeaturesBuilt,
+  templatePreviewDocument,
+} from "../design-recipes/template-preview-scope"
 import { scopeFeaturePreviewDocument } from "./feature-preview-scope"
 
 const id = (n: number) => `0195b5ac-b220-7a2c-8c33-${String(n).padStart(12, "0")}`
@@ -119,4 +124,23 @@ describe("exact feature preview scope", () => {
     const cyclic = { ...unknown, features: [feature(1, [2]), candidate] }
     expect(scopeFeaturePreviewDocument(cyclic, candidate.id)).toBe(cyclic)
   })
+})
+
+it("isolates recovery from failed siblings without omitting generated operations", () => {
+  const existing = feature(1)
+  const fdm = { ...feature(5), type: fdmFeatureType.type }
+  const stock = feature(2)
+  const tool = feature(3)
+  const bore = feature(4, [2, 3])
+  const added = [stock, tool, bore]
+  const snapshot = document([existing, fdm, ...added])
+  const recipe = { features: added, sketches: [] }
+  expect(templatePreviewDocument(snapshot, recipe).features).toEqual(added)
+  expect(
+    templatePreviewDocument(snapshot, { ...recipe, features: [tool, stock] }).features,
+  ).toEqual([stock, tool])
+  expect(snapshot.features).toHaveLength(5)
+  expect(
+    templateFeaturesBuilt(added, [{ featureId: bore.id, status: "blocked", blockedBy: [tool.id] }]),
+  ).toBe(false)
 })

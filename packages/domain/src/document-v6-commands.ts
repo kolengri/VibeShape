@@ -22,6 +22,7 @@ import {
   documentV6MetadataCommandSchema,
 } from "./document-v6-command-schemas"
 import { draftIdSchema } from "./identifiers"
+import type { ReplacePrintPlatesChange } from "./print-plates"
 
 const sourceSchema = z.union([
   documentSnapshotV2Schema,
@@ -57,7 +58,7 @@ export function reduceDocumentV6Event(
   if (value.baseRevision !== current.revision || value.revision !== current.revision + 1)
     return invalid("The authored base revision changed.", "stale-revision")
   if (source.data.schemaVersion !== 6 && value.type !== "org.vibeshape.document.metadata-changed")
-    return invalid("Only an appearance command can adopt V6 authority.")
+    return invalid("Only a V6 metadata command can adopt V6 authority.")
   const reduced = reduceContent(current, value, targetInput)
   if (!reduced.ok) return reduced
   const parsed = documentSnapshotV6Schema.safeParse({
@@ -67,7 +68,7 @@ export function reduceDocumentV6Event(
   })
   return parsed.success
     ? { ok: true, snapshot: parsed.data }
-    : invalid("The V6 event violates authored appearance invariants.")
+    : invalid("The V6 event violates authored metadata invariants.")
 }
 
 function reduceContent(
@@ -77,7 +78,9 @@ function reduceContent(
 ): DocumentV6Result {
   switch (event.type) {
     case "org.vibeshape.document.metadata-changed":
-      return reduceAppearance(current, event.change)
+      return event.change.kind === "print-plates.replace"
+        ? reducePrintPlates(current, event.change)
+        : reduceAppearance(current, event.change)
     case "org.vibeshape.document.authored-changed":
       return reduceAuthored(current, event)
     case "org.vibeshape.document.restored":
@@ -86,7 +89,10 @@ function reduceContent(
 }
 function reduceAppearance(
   current: DocumentSnapshotV6,
-  change: Extract<DocumentV6Event, { type: "org.vibeshape.document.metadata-changed" }>["change"],
+  change: Extract<
+    Extract<DocumentV6Event, { type: "org.vibeshape.document.metadata-changed" }>["change"],
+    { kind: "part.set-appearance" }
+  >,
 ): DocumentV6Result {
   if (![...current.parts, ...current.suspendedParts].some((part) => part.id === change.partId))
     return invalid("The authored part does not exist.")
@@ -94,6 +100,24 @@ function reduceAppearance(
   if (change.appearance !== null)
     partAppearances.push({ partId: change.partId, appearance: change.appearance })
   return { ok: true, snapshot: { ...current, partAppearances } }
+}
+
+function reducePrintPlates(
+  current: DocumentSnapshotV6,
+  change: ReplacePrintPlatesChange,
+): DocumentV6Result {
+  const known = new Set([...current.parts, ...current.suspendedParts].map(({ id }) => id))
+  const previous = new Map(current.printPlates?.map((plate) => [plate.id, plate]))
+  for (const plate of change.plates) {
+    const retained = new Set(previous.get(plate.id)?.parts.map(({ partId }) => partId))
+    if (plate.parts.some(({ partId }) => !known.has(partId) && !retained.has(partId)))
+      return invalid("A print plate references an unknown part.")
+  }
+  const { printPlates: _previous, ...snapshot } = current
+  return {
+    ok: true,
+    snapshot: change.plates.length ? { ...snapshot, printPlates: change.plates } : snapshot,
+  }
 }
 function reduceAuthored(
   current: DocumentSnapshotV6,
@@ -116,6 +140,7 @@ function reduceAuthored(
     snapshot: {
       ...promoteDocumentSnapshotV6(reduced.snapshot),
       partAppearances: current.partAppearances.filter((part) => retained.has(part.partId)),
+      ...(current.printPlates ? { printPlates: current.printPlates } : {}),
     },
   }
 }
@@ -147,7 +172,7 @@ export function applyDocumentV6MetadataCommand(
     .strict()
     .safeParse(optionsInput)
   if (!command.success || !options.success)
-    return invalid("The appearance command is invalid.", "invalid-command")
+    return invalid("The V6 metadata command is invalid.", "invalid-command")
   const { kind: _kind, payload, ...envelope } = command.data
   const event = documentV6EventSchema.safeParse({
     ...envelope,

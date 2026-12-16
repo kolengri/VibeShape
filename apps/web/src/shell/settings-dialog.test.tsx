@@ -66,7 +66,8 @@ describe("coherent browser and project settings", () => {
   it("shows one category at a time and navigates categories with the keyboard", async () => {
     setup()
     await userEvent.click(screen.getByRole("button", { name: "Settings" }))
-    expect(screen.getAllByRole("tab")).toHaveLength(7)
+    expect(screen.getAllByRole("tab")).toHaveLength(8)
+    expect(screen.getByRole("tab", { name: "Controls" })).toBeTruthy()
     expect(screen.getAllByRole("tabpanel")).toHaveLength(1)
     expect(screen.getByRole("tabpanel", { name: "Appearance" })).toBeTruthy()
     expect(screen.queryByRole("combobox", { name: "Length unit" })).toBeNull()
@@ -163,6 +164,16 @@ describe("coherent browser and project settings", () => {
       lastExportFormat: "step",
       exportMeshQuality: "default",
       exportDestination: "file",
+      navigation: {
+        middleDrag: "orbit",
+        rightDrag: "pan",
+        orbitSpeed: 1,
+        panSpeed: 1,
+        zoomSpeed: 1,
+        zoomToCursor: true,
+        reverseZoom: false,
+      },
+      shortcutOverrides: {},
     })
     expect(applyUnits).not.toHaveBeenCalled()
     await userEvent.keyboard("{Escape}")

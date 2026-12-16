@@ -8,6 +8,8 @@ export function featureForwardsDiagnosticMessage(
   type: Readonly<{ typeId: string; schemaVersion: number }>,
 ) {
   switch (type.typeId) {
+    case "org.vibeshape.feature.part-design.boolean":
+      return type.schemaVersion === 3
     case "org.vibeshape.feature.part-design.loft":
       return type.schemaVersion === 3
     case "org.vibeshape.feature.part-design.press-pull":

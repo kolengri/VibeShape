@@ -2,6 +2,7 @@ import type { DocumentRebuildOutcome } from "@vibeshape/application/persistent-d
 import {
   booleanFeatureType,
   booleanFeatureTypeV2,
+  booleanFeatureTypeV3,
   boxFeatureType,
   chamferFeatureType,
   chamferFeatureTypeV2,
@@ -285,7 +286,8 @@ export function isChamferFeature(feature: FeatureRecord) {
 export function isBooleanFeature(feature: FeatureRecord) {
   return (
     hasFeatureType(feature, booleanFeatureType.type) ||
-    hasFeatureType(feature, booleanFeatureTypeV2.type)
+    hasFeatureType(feature, booleanFeatureTypeV2.type) ||
+    hasFeatureType(feature, booleanFeatureTypeV3.type)
   )
 }
 

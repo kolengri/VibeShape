@@ -8,6 +8,7 @@ const type = (name: string, schemaVersion: number) => ({
 
 describe("featureForwardsDiagnosticMessage", () => {
   it.each([
+    ["boolean", 3],
     ["loft", 3],
     ["fillet", 1],
     ["fillet", 2],
@@ -24,6 +25,8 @@ describe("featureForwardsDiagnosticMessage", () => {
   })
 
   it.each([
+    ["boolean", 1],
+    ["boolean", 2],
     ["loft", 1],
     ["loft", 2],
     ["chamfer", 3],

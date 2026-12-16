@@ -19,6 +19,10 @@ export const booleanFeatureParametersV2Schema = z
     "Subtract requires distinct target and tool bodies.",
   )
 export type BooleanFeatureParametersV2 = Readonly<z.infer<typeof booleanFeatureParametersV2Schema>>
+export const subtractClearanceMmSchema = z.number().min(0.001).max(100_000)
+export const booleanFeatureParametersV3Schema = booleanFeatureParametersV2Schema.safeExtend({
+  clearanceMm: subtractClearanceMmSchema,
+})
 export const booleanFeatureTypeV2 = featureTypeDescriptorSchema.parse({
   schemaVersion: 0,
   type: {
@@ -31,6 +35,10 @@ export const booleanFeatureTypeV2 = featureTypeDescriptorSchema.parse({
   dependencies: { min: 1, max: 2 },
   references: { min: 0, max: 0 },
 })
+export const booleanFeatureTypeV3 = featureTypeDescriptorSchema.parse({
+  ...booleanFeatureTypeV2,
+  type: { ...booleanFeatureTypeV2.type, schemaVersion: 3 },
+})
 export function readBooleanFeatureParametersV2(
   feature: Pick<FeatureRecord, "type" | "parameters">,
 ): BooleanFeatureParametersV2 | null {
@@ -38,11 +46,18 @@ export function readBooleanFeatureParametersV2(
     ? (booleanFeatureParametersV2Schema.safeParse(feature.parameters).data ?? null)
     : null
 }
+export function readExactBooleanFeatureParameters(
+  feature: Pick<FeatureRecord, "type" | "parameters">,
+): (BooleanFeatureParametersV2 & Readonly<{ clearanceMm?: number }>) | null {
+  return featureTypeKey(feature.type) === featureTypeKey(booleanFeatureTypeV3.type)
+    ? (booleanFeatureParametersV3Schema.safeParse(feature.parameters).data ?? null)
+    : readBooleanFeatureParametersV2(feature)
+}
 export function booleanBodyDependencyIds(bodies: readonly BodyReference[]) {
   return [...new Set(bodies.map(({ featureId }) => featureId))]
 }
 export function hasCompleteBooleanBodyDependencies(feature: FeatureRecord) {
-  const parameters = readBooleanFeatureParametersV2(feature)
+  const parameters = readExactBooleanFeatureParameters(feature)
   return (
     parameters !== null &&
     feature.references.length === 0 &&
@@ -51,7 +66,7 @@ export function hasCompleteBooleanBodyDependencies(feature: FeatureRecord) {
   )
 }
 export function usesSlottedBodyInputs(feature: Pick<FeatureRecord, "type" | "parameters">) {
-  return isBodyCombinationV2(feature) || readBooleanFeatureParametersV2(feature) !== null
+  return isBodyCombinationV2(feature) || readExactBooleanFeatureParameters(feature) !== null
 }
 export const booleanFeatureTypeHandlerV2: TrustedFeatureTypeHandler = {
   type: booleanFeatureTypeV2.type,
@@ -70,5 +85,14 @@ export const booleanFeatureTypeHandlerV2: TrustedFeatureTypeHandler = {
   contentParameters(parameters) {
     const { operation } = booleanFeatureParametersV2Schema.parse(parameters)
     return { operation }
+  },
+}
+export const booleanFeatureTypeHandlerV3: TrustedFeatureTypeHandler = {
+  ...booleanFeatureTypeHandlerV2,
+  type: booleanFeatureTypeV3.type,
+  parametersSchema: booleanFeatureParametersV3Schema,
+  contentParameters(parameters) {
+    const { operation, clearanceMm } = booleanFeatureParametersV3Schema.parse(parameters)
+    return { operation, clearanceMm }
   },
 }

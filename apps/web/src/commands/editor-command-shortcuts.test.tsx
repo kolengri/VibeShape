@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react"
 import { vi } from "../../../../tests/unit/support/bun-test"
 import type { ResolvedEditorCommand } from "./editor-command"
 import { editorCommandEnabled, editorCommandIds } from "./editor-command"
-import { useEditorCommandShortcuts } from "./editor-command-shortcuts"
+import { matchesEditorShortcut, useEditorCommandShortcuts } from "./editor-command-shortcuts"
 
 const invokeLine = vi.fn()
 const invokeCenterRectangle = vi.fn()
@@ -564,4 +564,13 @@ describe("useEditorCommandShortcuts", () => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
     expect(invokeCancel).toHaveBeenCalledTimes(1)
   })
+})
+
+it.each(["1", "!"])("distinguishes shifted Digit1 producing %s from plain 1", (key) => {
+  const event = new KeyboardEvent("keydown", { key, code: "Digit1", shiftKey: true })
+  expect(matchesEditorShortcut(event, { key: "1" })).toBe(false)
+  expect(matchesEditorShortcut(event, { key: "1", modifiers: ["shift"] })).toBe(true)
+  const plain = new KeyboardEvent("keydown", { key: "1", code: "Digit1" })
+  expect(matchesEditorShortcut(plain, { key: "1" })).toBe(true)
+  expect(matchesEditorShortcut(plain, { key: "1", modifiers: ["shift"] })).toBe(false)
 })

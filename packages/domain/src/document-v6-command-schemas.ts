@@ -5,6 +5,12 @@ import {
   documentV5EventSchema,
 } from "./document-v5-command-schemas"
 import { setPartAppearanceChangeSchema } from "./part-appearance"
+import { replacePrintPlatesChangeSchema } from "./print-plates"
+
+const documentV6MetadataChangeSchema = z.discriminatedUnion("kind", [
+  setPartAppearanceChangeSchema,
+  replacePrintPlatesChangeSchema,
+])
 
 export const documentV6CommandEnvelopeSchema = documentV5CommandEnvelopeSchema.extend({
   schemaVersion: z.literal(6),
@@ -14,11 +20,11 @@ export const documentV6EventEnvelopeSchema = documentV5EventEnvelopeSchema.exten
 })
 export const documentV6MetadataCommandSchema = documentV6CommandEnvelopeSchema.extend({
   kind: z.literal("org.vibeshape.document.metadata-command"),
-  payload: setPartAppearanceChangeSchema,
+  payload: documentV6MetadataChangeSchema,
 })
 export const documentV6MetadataEventSchema = documentV6EventEnvelopeSchema.extend({
   type: z.literal("org.vibeshape.document.metadata-changed"),
-  change: setPartAppearanceChangeSchema,
+  change: documentV6MetadataChangeSchema,
 })
 export const documentV6AuthoredEventSchema = documentV6EventEnvelopeSchema.extend({
   type: z.literal("org.vibeshape.document.authored-changed"),

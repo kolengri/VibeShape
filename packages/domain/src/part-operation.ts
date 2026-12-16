@@ -51,7 +51,7 @@ import {
   SPLIT_NEGATIVE_OUTPUT_ROLE,
   SPLIT_POSITIVE_OUTPUT_ROLE,
 } from "./part-design-split"
-import { readBooleanFeatureParametersV2 } from "./part-design-subtract"
+import { readExactBooleanFeatureParameters } from "./part-design-subtract"
 import { sweepFeatureType, sweepFeatureTypeV2 } from "./part-design-sweep"
 import { readThickenFeatureParameters, thickenPreservesSource } from "./part-design-thicken"
 import { readThreadFeatureParameters } from "./part-design-thread"
@@ -143,7 +143,7 @@ function classifyFanOutOperation(
 }
 
 function classifyExactSubtract(feature: FeatureRecordV1): PartOperation | null {
-  const boolean = readBooleanFeatureParametersV2(feature)
+  const boolean = readExactBooleanFeatureParameters(feature)
   if (boolean)
     return {
       kind: "modify",

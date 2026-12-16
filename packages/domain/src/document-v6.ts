@@ -5,6 +5,7 @@ import type { DocumentSnapshotV3 } from "./document-v3-schema"
 import type { DocumentSnapshotV4 } from "./document-v4"
 import { type DocumentSnapshotV5, documentSnapshotV5Schema } from "./document-v5"
 import { type PartAppearance, partAppearanceSchema } from "./part-appearance"
+import { type PrintPlate, printPlatesSchema } from "./print-plates"
 
 /** Appearance is authored PartId metadata, independent of transient feature/body presentation. */
 export const documentSnapshotV6Schema = z
@@ -12,10 +13,11 @@ export const documentSnapshotV6Schema = z
     ...documentSnapshotV5Schema.shape,
     schemaVersion: z.literal(6),
     partAppearances: z.array(partAppearanceSchema).max(8_192),
+    printPlates: printPlatesSchema.optional(),
   })
   .strict()
   .superRefine((snapshot, context) => {
-    const { partAppearances, ...previous } = snapshot
+    const { partAppearances, printPlates: _printPlates, ...previous } = snapshot
     const parsed = documentSnapshotV5Schema.safeParse({ ...previous, schemaVersion: 5 })
     if (!parsed.success)
       for (const issue of parsed.error.issues)
@@ -36,11 +38,16 @@ export type DocumentSnapshotV6 = Readonly<
   Omit<DocumentSnapshotV5, "schemaVersion"> & {
     schemaVersion: 6
     partAppearances: readonly PartAppearance[]
+    printPlates?: readonly PrintPlate[] | undefined
   }
 >
 
 export function projectDocumentSnapshotV6ToV5(snapshot: DocumentSnapshotV6): DocumentSnapshotV5 {
-  const { partAppearances: _appearances, ...previous } = documentSnapshotV6Schema.parse(snapshot)
+  const {
+    partAppearances: _appearances,
+    printPlates: _printPlates,
+    ...previous
+  } = documentSnapshotV6Schema.parse(snapshot)
   return documentSnapshotV5Schema.parse({ ...previous, schemaVersion: 5 })
 }
 

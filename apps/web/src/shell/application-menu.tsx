@@ -17,6 +17,7 @@ import {
   DrawingIcon,
   ExtensionsIcon,
   FilesIcon,
+  GridIcon,
   HelpIcon,
   ImageIcon,
   ImportGeometryIcon,
@@ -25,6 +26,7 @@ import {
   LibraryIcon,
   NewProjectIcon,
   PenLine,
+  PrintIcon,
   Settings,
 } from "@vibeshape/ui/components/icons"
 import { type ReactNode, useRef, useState } from "react"
@@ -56,6 +58,9 @@ type MenuDialog =
   | "library"
   | "extensions"
   | "recipes"
+  | "gridfinity"
+  | "fusion-recovery"
+  | "print-plates"
 
 export type ApplicationMenuDialogProps = {
   dialog: MenuDialog | null
@@ -177,6 +182,14 @@ function ProjectOutputMenu({
   )
 }
 
+function hasFusionAsset({ authoredSnapshot }: DocumentControllerState) {
+  return (
+    authoredSnapshot &&
+    "assets" in authoredSnapshot &&
+    authoredSnapshot.assets.some((asset) => asset.filename.toLowerCase().endsWith(".f3d"))
+  )
+}
+
 function ApplicationProjectMenu({
   controller,
   unitChangesBlocked,
@@ -266,13 +279,41 @@ function ApplicationProjectMenu({
         {t("library")}
       </DropdownMenuItem>
       {!hideModelExport && (
-        <ProjectOutputMenu
-          controller={controller}
-          onRenderPicture={onRenderPicture}
-          onCreateDrawing={onCreateDrawing}
-          launchDialog={launchDialog}
-        />
+        <>
+          <DropdownMenuItem
+            aria-haspopup="dialog"
+            disabled={unitChangesBlocked}
+            onSelect={() => launchDialog("print-plates")}
+          >
+            <PrintIcon aria-hidden="true" />
+            {t("printPlates")}
+          </DropdownMenuItem>
+          <ProjectOutputMenu
+            controller={controller}
+            onRenderPicture={onRenderPicture}
+            onCreateDrawing={onCreateDrawing}
+            launchDialog={launchDialog}
+          />
+        </>
       )}
+      {hasFusionAsset(controller) && (
+        <DropdownMenuItem
+          aria-haspopup="dialog"
+          disabled={unitChangesBlocked}
+          onSelect={() => launchDialog("fusion-recovery")}
+        >
+          <ImportGeometryIcon aria-hidden="true" />
+          {t("fusionRecovery")}
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem
+        aria-haspopup="dialog"
+        disabled={unitChangesBlocked}
+        onSelect={() => launchDialog("gridfinity")}
+      >
+        <GridIcon aria-hidden="true" />
+        {t("gridfinity")}
+      </DropdownMenuItem>
       <ScriptsMenuItem controller={controller} onSelect={() => launchDialog("recipes")} />
     </DropdownMenuGroup>
   )

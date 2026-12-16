@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { readImportedFeatureParameters } from "../../packages/domain/src/part-design-import"
+import { openApplicationMenuItem } from "./application-menu-support"
 import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
 import { chooseImportSource } from "./source-import-ui-support"
@@ -70,4 +71,42 @@ test("imports a local F3D archive through its worker, reports unsupported histor
   expect(undone.project.snapshot.features).toEqual(before.project.snapshot.features)
   expect(undone.project.snapshot.sketches).toEqual(before.project.snapshot.sketches)
   expect(undone.project.snapshot.variables).toEqual(before.project.snapshot.variables)
+})
+
+test("repairs a captured Fusion body without losing its measured source", async ({ page }) => {
+  test.setTimeout(120000)
+  await page.goto("/")
+  await saved(page)
+  const dialog = await chooseImportSource(page, await readFile(fixture), "damaged.f3d")
+  await dialog.getByRole("button", { name: "Inspect source" }).click()
+  await dialog.getByRole("checkbox", { name: "Keep exact bodies only" }).check({ timeout: 40000 })
+  await dialog.getByRole("button", { name: "Apply import" }).click()
+  await expect(dialog).not.toBeVisible({ timeout: 40000 })
+  await saved(page)
+  await page.reload()
+  await saved(page)
+  await openApplicationMenuItem(page, "Recover Fusion bodies…")
+  const recovery = page.getByRole("dialog", { name: "Recover Fusion bodies" })
+  await expect(recovery).toContainText("Box · 100 × 100 × 100 mm")
+  await recovery.getByRole("button", { name: "Preview geometry" }).click()
+  await expect(recovery.getByText(/editable features/).or(recovery.getByRole("alert"))).toBeVisible(
+    { timeout: 40000 },
+  )
+  await expect(recovery.getByRole("alert")).toHaveCount(0, { timeout: 1000 })
+  await recovery.getByRole("button", { name: "Add to project" }).click()
+  await expect(recovery).not.toBeVisible({ timeout: 15000 })
+  await saved(page)
+  const {
+    project: { snapshot },
+  } = await saveProject(page)
+  expect(snapshot.variables).toHaveLength(0)
+  expect(snapshot.sketches).toHaveLength(0)
+  expect(snapshot.features).toHaveLength(2)
+  expect(snapshot.features.at(-1)?.type.typeId).toBe("org.vibeshape.feature.part-design.box")
+  expect(snapshot.parts.map((part) => part.visible)).toEqual([false, true])
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await saved(page)
+  const original = (await saveProject(page)).project.snapshot
+  expect(original.parts.map((part) => part.visible)).toEqual([true])
+  expect(original.features).toEqual(snapshot.features.slice(0, 1))
 })

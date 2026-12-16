@@ -10,7 +10,7 @@ import { type BodyReference, bodyReferenceSchema } from "@vibeshape/domain/body-
 import { readRevolveFeatureParameters } from "@vibeshape/domain/part-design"
 import { readCoilFeatureParameters } from "@vibeshape/domain/part-design-coil"
 import { readFdmFeatureParameters } from "@vibeshape/domain/part-design-fdm"
-import { readBooleanFeatureParametersV2 } from "@vibeshape/domain/part-design-subtract"
+import { readExactBooleanFeatureParameters } from "@vibeshape/domain/part-design-subtract"
 import type { FeatureEvaluatedResponse } from "@vibeshape/protocol"
 import { useMemo } from "react"
 import { terminalModelBodies } from "./model-bodies"
@@ -29,7 +29,7 @@ function savedBodies(feature: FeatureRecord | undefined): readonly BodyReference
   if (!feature) return []
   const fdm = readFdmFeatureParameters(feature)
   if (fdm && "targetBody" in fdm && fdm.targetBody) return [fdm.targetBody]
-  const boolean = readBooleanFeatureParametersV2(feature)
+  const boolean = readExactBooleanFeatureParameters(feature)
   if (boolean) return [boolean.targetBody, boolean.toolBody]
   const revolve = readRevolveFeatureParameters(feature)
   if (revolve?.targetBody) return [revolve.targetBody]

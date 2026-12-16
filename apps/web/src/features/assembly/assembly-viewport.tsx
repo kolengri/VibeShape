@@ -9,6 +9,7 @@ import type {
   ViewerMesh,
 } from "@vibeshape/viewer/three-viewport"
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useViewportNavigation } from "../../navigation/use-viewport-navigation"
 import {
   PrintViewportStatus,
   usePrintViewportFactory,
@@ -174,8 +175,10 @@ export function AssemblyViewport({
 }) {
   const t = useTranslations("app.assembly")
   const view = useAssemblyViewportRenderer(inspection, selectedId, onSelect, autoFit, readOnly)
+  const region = useRef<HTMLElement>(null)
+  useViewportNavigation(view.viewport, region, view.ready && !view.failed && !readOnly)
   return (
-    <section className="relative h-full min-h-0" aria-label={t("viewportRegion")}>
+    <section ref={region} className="relative h-full min-h-0" aria-label={t("viewportRegion")}>
       <canvas
         ref={view.canvas}
         role="img"

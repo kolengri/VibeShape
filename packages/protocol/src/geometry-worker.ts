@@ -466,6 +466,12 @@ export const booleanFeatureContentParametersSchema = z
   .object({ operation: z.literal("subtract") })
   .strict()
 
+export const booleanClearanceContentParametersSchema = booleanFeatureContentParametersSchema.extend(
+  {
+    clearanceMm: cadLengthSchema,
+  },
+)
+
 export const filletFeatureContentParametersSchema = z.object({ radius: cadLengthSchema }).strict()
 
 export const chamferFeatureContentParametersSchema = z

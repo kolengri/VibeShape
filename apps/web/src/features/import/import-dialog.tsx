@@ -1,6 +1,7 @@
 import { useTranslations } from "@vibeshape/i18n"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
+import { CheckboxField } from "@vibeshape/ui/components/checkbox-field"
 import {
   Dialog,
   DialogBody,
@@ -32,7 +33,11 @@ import { type ImportTaskState, type ReadyImport, useImportTask } from "./use-imp
 function importContext(controller: DocumentControllerState): ImportDocumentContext | null {
   const version = controller.authoredSnapshot?.schemaVersion
   const snapshot = controller.report?.snapshot
-  if (!snapshot || (version !== 2 && version !== 3 && version !== 4 && version !== 5)) return null
+  if (
+    !snapshot ||
+    (version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6)
+  )
+    return null
   return {
     documentId: snapshot.id,
     revision: snapshot.revision,
@@ -109,9 +114,11 @@ function ImportUnitEvidence({ ready }: { ready: ReadyImport }) {
 }
 
 function ImportInspection({
+  state,
   ready,
   onReady,
 }: {
+  state: ImportTaskState
   ready: ReadyImport
   onReady: (ready: boolean) => void
 }) {
@@ -135,13 +142,24 @@ function ImportInspection({
         </>
       )}
       {ready.prepared.representation === "exact-solid" && ready.prepared.f3d && (
-        <F3dImportReport
-          report={ready.prepared.f3d.report}
-          editableExtrusion={
-            "unitEvidence" in ready.inspection &&
-            f3dCylinderMatches(ready.prepared.f3d, ready.inspection)
-          }
-        />
+        <>
+          <F3dImportReport
+            report={ready.prepared.f3d.report}
+            editableExtrusion={
+              !state.exactOnly &&
+              "unitEvidence" in ready.inspection &&
+              f3dCylinderMatches(ready.prepared.f3d, ready.inspection)
+            }
+          />
+          <CheckboxField
+            label={t("exactOnly")}
+            description={t("exactOnlyDetail")}
+            checked={state.exactOnly}
+            disabled={state.activity !== "idle"}
+            onChange={(event) => state.setExactOnly(event.target.checked)}
+          />
+          <p className="text-xs text-muted-foreground">{t("recoveryHint")}</p>
+        </>
       )}
       <ImportPreview
         inspection={ready.inspection}
@@ -199,7 +217,9 @@ function ImportTask({
             {t("inspect")}
           </Button>
         </fieldset>
-        {state.ready && <ImportInspection ready={state.ready} onReady={state.setPreviewReady} />}
+        {state.ready && (
+          <ImportInspection state={state} ready={state.ready} onReady={state.setPreviewReady} />
+        )}
         {state.activity === "inspecting" && (
           <p role="status" className="text-sm text-muted-foreground">
             {t("inspecting")}

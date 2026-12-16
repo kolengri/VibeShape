@@ -1,23 +1,31 @@
 import {
   authoredHoleFeatureType,
   createAngleQuantity,
+  createLengthQuantity,
+  createScalarQuantity,
   evaluateExpression,
   evaluateVariableDefinitions,
   expectedHoleDependencyIds,
   type FeatureId,
   type FeatureRecord,
   featureRecordSchema,
+  type HolePattern,
   holeFeatureParametersSchema,
   holeFeatureParametersV2Schema,
   holeFeatureParametersV3Schema,
   holeFeatureParametersV4Schema,
+  holeFeatureParametersV5Schema,
+  holePatternDirectionSchema,
+  holePatternSchema,
   holeTipAngleSchema,
+  MAX_SKETCH_PATTERN_INSTANCES,
   readHoleBodyTarget,
   readHoleFeatureParameters,
   type SketchEntityId,
   type SketchRecord,
   type VariableDefinition,
 } from "@vibeshape/domain"
+import { useFormatter, useTranslations } from "@vibeshape/i18n"
 import { Button } from "@vibeshape/ui/components/button"
 import { FieldError } from "@vibeshape/ui/components/field"
 import { Form, useFieldContext, useFieldError } from "@vibeshape/ui/integrations/tanstack-form"
@@ -25,8 +33,9 @@ import { useEffect, useId, useRef, useState } from "react"
 import { TaskPanelContentProvider } from "../../components/task-panel-layout"
 import type { FeatureMutationResult } from "../../document/document-controller"
 import {
-  type defaultAngleExpression,
+  defaultAngleExpression,
   defaultLengthExpression,
+  formatDisplayLength,
   normalizeExpressionWithDisplayUnit,
 } from "../../document/document-display-units"
 import { bodyReferencePickCandidate } from "../part-design/body-reference-picking"
@@ -140,12 +149,54 @@ type Values = {
   includedAngle: string
   drillPoint: boolean
   tipAngle: string
+  patternEnabled: boolean
+  patternSecond: boolean
+  patternFirstCount: string
+  patternFirstPitch: string
+  patternFirstAngle: string
+  patternSecondCount: string
+  patternSecondPitch: string
+  patternSecondAngle: string
 }
 
 type ParseContext = Pick<HoleFormProps, "mode" | "sketches" | "options" | "variables" | "copy"> & {
   featureId: FeatureId
   displayUnit: Parameters<typeof defaultLengthExpression>[1]
   angleUnit: Parameters<typeof defaultAngleExpression>[1]
+  patternT: ReturnType<typeof useTranslations<"app.shell.taskPanel.hole.pattern">>
+}
+
+function patternInitialValues(
+  displayUnit: ParseContext["displayUnit"],
+  axisUnit: ParseContext["angleUnit"],
+  pattern?: HolePattern,
+) {
+  const first = pattern?.first
+  const second = pattern?.second
+  return {
+    patternEnabled: pattern !== undefined,
+    patternSecond: second !== undefined,
+    patternFirstCount: first?.count.source.expression ?? String(first?.count.value ?? 3),
+    patternFirstPitch: first
+      ? quantityExpression(first.pitch)
+      : defaultLengthExpression(20, displayUnit),
+    patternFirstAngle: patternAngleExpression(first, 0, axisUnit),
+    patternSecondCount: second?.count.source.expression ?? String(second?.count.value ?? 2),
+    patternSecondPitch: second
+      ? quantityExpression(second.pitch)
+      : defaultLengthExpression(20, displayUnit),
+    patternSecondAngle: patternAngleExpression(second, Math.PI / 2, axisUnit),
+  }
+}
+
+function patternAngleExpression(
+  direction: HolePattern["first"] | undefined,
+  fallback: number,
+  unit: ParseContext["angleUnit"],
+) {
+  if (!direction) return defaultAngleExpression(fallback, unit)
+  const { source } = direction.angle
+  return source.expression ?? `${source.value} ${source.unit}`
 }
 
 function initialValues(context: ParseContext): Values {
@@ -184,7 +235,7 @@ function holeDrillPointValues(parsed: NonNullable<ReturnType<typeof readHoleFeat
     tipAngle: source.expression ?? `${source.value} ${source.unit}`,
   }
 }
-function editInitialValues({ mode, displayUnit }: ParseContext): Values {
+function editInitialValues({ mode, displayUnit, angleUnit }: ParseContext): Values {
   if (mode.kind !== "edit") throw new Error("Expected edit mode")
   const parsed = readHoleFeatureParameters(mode.feature)
   if (!parsed) throw new Error("Invalid Hole parameters")
@@ -205,10 +256,15 @@ function editInitialValues({ mode, displayUnit }: ParseContext): Values {
     extent: parsed.extent,
     ...holeRecessValues(parsed, displayUnit),
     ...holeDrillPointValues(parsed),
+    ...patternInitialValues(
+      displayUnit,
+      angleUnit,
+      "pattern" in parsed ? parsed.pattern : undefined,
+    ),
   }
 }
 
-function createInitialValues({ sketches, options, displayUnit }: ParseContext): Values {
+function createInitialValues({ sketches, options, displayUnit, angleUnit }: ParseContext): Values {
   const option = options[0]
   return {
     sketchId: sketches[0]?.id ?? "",
@@ -224,6 +280,7 @@ function createInitialValues({ sketches, options, displayUnit }: ParseContext): 
     includedAngle: "90 deg",
     drillPoint: false,
     tipAngle: DEFAULT_TIP_ANGLE,
+    ...patternInitialValues(displayUnit, angleUnit),
   }
 }
 
@@ -253,14 +310,22 @@ function holeSelectionIssues(
 ) {
   const issues: Record<string, string> = {}
   if (!sketch) issues.sketchId = context.copy.missingSketch
-  if (!target) issues.targetBodyKey = context.copy.missingTarget
-  if (target?.missing)
-    issues.targetBodyKey = context.copy.missingTargetRole ?? context.copy.missingTarget
+  const targetIssue = holeTargetIssue(context, sketch, target)
+  if (targetIssue) issues.targetBodyKey = targetIssue
   if (!validHolePointSelection(values.pointIds, sketch)) issues.pointIds = context.copy.missingPoint
-  if (incompatibleHoleSupport(sketch, target)) {
-    issues.targetBodyKey = context.copy.incompatibleTarget ?? context.copy.missingTarget
-  }
+  if (values.patternEnabled && values.pointIds.length !== 1)
+    issues.pointIds = context.patternT("selectSeed")
   return issues
+}
+
+function holeTargetIssue(
+  { copy }: ParseContext,
+  sketch: SketchRecord | undefined,
+  target: HoleTargetOption | undefined,
+) {
+  if (!target) return copy.missingTarget
+  if (incompatibleHoleSupport(sketch, target)) return copy.incompatibleTarget ?? copy.missingTarget
+  if (target.missing) return copy.missingTargetRole ?? copy.missingTarget
 }
 
 function incompatibleHoleSupport(
@@ -370,6 +435,77 @@ function parseDrillPoint(values: Values, context: ParseContext) {
     : { ok: false as const, issues: { tipAngle: context.copy.invalidTipAngle } }
 }
 
+function patternExpressionValue(
+  expression: string,
+  dimension: "scalar" | "length" | "angle",
+  variables: Parameters<typeof evaluateExpression>[1],
+) {
+  const evaluated = evaluateExpression(expression, variables)
+  return evaluated.ok && evaluated.value.dimension === dimension ? evaluated.value.value : null
+}
+
+function parsePatternDirection(
+  values: Values,
+  context: ParseContext,
+  axis: "First" | "Second",
+  variables: Parameters<typeof evaluateExpression>[1],
+) {
+  const countField = `pattern${axis}Count` as const
+  const pitchField = `pattern${axis}Pitch` as const
+  const angleField = `pattern${axis}Angle` as const
+  const countText = values[countField].trim()
+  const pitchText = normalizeExpressionWithDisplayUnit(values[pitchField], context.displayUnit)
+  const angleText = normalizeExpressionWithDisplayUnit(values[angleField], context.angleUnit)
+  const count = patternExpressionValue(countText, "scalar", variables)
+  const pitch = patternExpressionValue(pitchText, "length", variables)
+  const angle = patternExpressionValue(angleText, "angle", variables)
+  const direction = holePatternDirectionSchema.safeParse({
+    count: count === null ? null : createScalarQuantity(count, countText),
+    pitch: pitch === null ? null : createLengthQuantity(pitch, "mm", pitchText),
+    angle: angle === null ? null : createAngleQuantity(angle, "rad", angleText),
+  })
+  if (direction.success) return { ok: true as const, direction: direction.data }
+  const t = context.patternT
+  const issues: Record<string, string> = {}
+  for (const { path } of direction.error.issues) {
+    if (path[0] === "count")
+      issues[countField] = t("invalidCount", { max: MAX_SKETCH_PATTERN_INSTANCES })
+    if (path[0] === "pitch") issues[pitchField] = t("invalidPitch")
+    if (path[0] === "angle") issues[angleField] = t("invalidAngle")
+  }
+  return {
+    ok: false as const,
+    issues,
+  }
+}
+
+function parseHolePattern(values: Values, context: ParseContext) {
+  if (!values.patternEnabled) return { ok: true as const, pattern: undefined }
+  const variables = evaluateVariableDefinitions(context.variables)
+  const t = context.patternT
+  if (!variables.ok) return { ok: false as const, issues: { patternEnabled: t("invalidLayout") } }
+  const first = parsePatternDirection(values, context, "First", variables.valuesByName)
+  if (!first.ok) return first
+  const second = values.patternSecond
+    ? parsePatternDirection(values, context, "Second", variables.valuesByName)
+    : null
+  if (second && !second.ok) return second
+  const pattern = holePatternSchema.safeParse({
+    first: first.direction,
+    ...(second ? { second: second.direction } : {}),
+  })
+  if (pattern.success) return { ok: true as const, pattern: pattern.data }
+  const field = pattern.error.issues[0]?.path[1]
+  return { ok: false as const, issues: patternLayoutIssues(field, t) }
+}
+
+function patternLayoutIssues(field: PropertyKey | undefined, t: ParseContext["patternT"]) {
+  if (field === "count")
+    return { patternSecondCount: t("invalidTotal", { max: MAX_SKETCH_PATTERN_INSTANCES }) }
+  if (field === "angle") return { patternSecondAngle: t("parallelDirections") }
+  return { patternFirstPitch: t("invalidLayout") }
+}
+
 /** The form's authored intent, routed through the domain's single Hole version owner. */
 function holeFormFeatureType(
   values: Values,
@@ -381,6 +517,7 @@ function holeFormFeatureType(
     ...(drillPoint.tipAngle ? { tipAngle: drillPoint.tipAngle } : {}),
     ...(values.treatment !== "simple" ? { treatment: values.treatment } : {}),
     ...(target.outputRole !== undefined ? { targetBody: target.outputRole } : {}),
+    ...(values.patternEnabled ? { pattern: true } : {}),
   })
 }
 
@@ -392,6 +529,7 @@ function parseHoleVersion(
   target: Extract<ReturnType<typeof holeSelection>, { ok: true }>["target"],
   treatment: Extract<ReturnType<typeof parseHoleTreatment>, { ok: true }>["treatment"],
   drillPoint: Extract<ReturnType<typeof parseDrillPoint>, { ok: true }>,
+  pattern: HolePattern | undefined,
 ) {
   const type = holeFormFeatureType(values, context, drillPoint, target)
   const recessed = {
@@ -410,13 +548,25 @@ function parseHoleVersion(
     ...(drillPoint.tipAngle ? { tipAngle: drillPoint.tipAngle } : {}),
   }
   const parsed =
-    type.schemaVersion === 4
-      ? holeFeatureParametersV4Schema.safeParse(recessed)
-      : type.schemaVersion === 3
-        ? holeFeatureParametersV3Schema.safeParse(recessed)
-        : parseHoleParameters(values, dimensions, sketch.id, target)
+    type.schemaVersion === 5
+      ? holeFeatureParametersV5Schema.safeParse({
+          ...recessed,
+          pattern,
+          ...(values.extent === "blind" ? { tipAngle: drillPoint.tipAngle ?? FLAT_TIP_ANGLE } : {}),
+        })
+      : type.schemaVersion === 4
+        ? holeFeatureParametersV4Schema.safeParse(recessed)
+        : type.schemaVersion === 3
+          ? holeFeatureParametersV3Schema.safeParse(recessed)
+          : parseHoleParameters(values, dimensions, sketch.id, target)
   return { parsed, type }
 }
+function holeFeatureIdentity({ mode, featureId }: ParseContext) {
+  return mode.kind === "edit"
+    ? mode.feature
+    : { schemaVersion: 0, id: featureId, suppressed: false, label: mode.featureLabel }
+}
+
 function parseValues(values: Values, context: ParseContext) {
   const selection = holeSelection(values, context)
   const dimensions = holeDimensions(values, context)
@@ -424,10 +574,12 @@ function parseValues(values: Values, context: ParseContext) {
   if (!treatment.ok) return { ok: false as const, issues: treatment.issues }
   const drillPoint = parseDrillPoint(values, context)
   if (!drillPoint.ok) return { ok: false as const, issues: drillPoint.issues }
+  const pattern = parseHolePattern(values, context)
+  if (!pattern.ok) return pattern
   if (!selection.ok || !dimensions.ok)
     return { ok: false as const, issues: { ...selection.issues, ...dimensions.issues } }
   const { sketch, target } = selection
-  const { mode, featureId, copy } = context
+  const { copy } = context
   const version = parseHoleVersion(
     values,
     context,
@@ -436,13 +588,12 @@ function parseValues(values: Values, context: ParseContext) {
     target,
     treatment.treatment,
     drillPoint,
+    pattern.pattern,
   )
   if (!version.parsed.success)
     return { ok: false as const, issues: { treatment: copy.invalidRecess } }
   const feature = featureRecordSchema.parse({
-    ...(mode.kind === "edit"
-      ? mode.feature
-      : { schemaVersion: 0, id: featureId, suppressed: false, label: mode.featureLabel }),
+    ...holeFeatureIdentity(context),
     type: version.type,
     parameters: version.parsed.data,
     dependencies: expectedHoleDependencyIds(
@@ -673,6 +824,8 @@ export function HoleForm(props: HoleFormProps) {
     onPickingContextChange,
   } = props
   const state = useParameterFormState(variables)
+  const patternT = useTranslations("app.shell.taskPanel.hole.pattern")
+  const formatter = useFormatter()
   const { displayUnits, message, suggestions, clearSubmissionErrors } = state
   const [featureId] = useState(() =>
     mode.kind === "edit" ? mode.feature.id : mode.createFeatureId(),
@@ -686,6 +839,7 @@ export function HoleForm(props: HoleFormProps) {
     featureId,
     displayUnit: displayUnits.length,
     angleUnit: displayUnits.angle,
+    patternT,
   }
   const [initial] = useState(() => initialValues(context))
   const form = useCadForm({
@@ -819,6 +973,95 @@ export function HoleForm(props: HoleFormProps) {
                     )}
                   </form.AppField>
                 )}
+              </form.Subscribe>
+              <form.AppField name="patternEnabled">
+                {(field) => (
+                  <field.CheckboxField
+                    label={patternT("enable")}
+                    description={patternT("description")}
+                    onValueChange={clearSubmissionErrors}
+                  />
+                )}
+              </form.AppField>
+              <form.Subscribe selector={(formState) => formState.values}>
+                {(values) => {
+                  if (!values.patternEnabled) return null
+                  const parsed = parseHolePattern(values, context)
+                  const pattern = parsed.ok ? parsed.pattern : undefined
+                  const span = ({ count, pitch }: HolePattern["first"]) =>
+                    formatDisplayLength(
+                      (count.value - 1) * pitch.value,
+                      displayUnits.length,
+                      (value) => formatter.number(value, { maximumFractionDigits: 3 }),
+                    )
+                  return (
+                    <>
+                      {(["First", "Second"] as const).map((axis) => (
+                        <div key={axis} className="contents">
+                          {axis === "Second" && (
+                            <form.AppField name="patternSecond">
+                              {(field) => (
+                                <field.CheckboxField
+                                  label={patternT("secondDirection")}
+                                  onValueChange={clearSubmissionErrors}
+                                />
+                              )}
+                            </form.AppField>
+                          )}
+                          {(axis === "First" || values.patternSecond) && (
+                            <>
+                              <form.AppField name={`pattern${axis}Count`}>
+                                {(field) => (
+                                  <field.VariableExpressionField
+                                    id={`hole-pattern-${axis.toLowerCase()}-count`}
+                                    label={patternT(axis === "First" ? "count" : "secondCount")}
+                                    suggestions={suggestions}
+                                    onValueChange={clearSubmissionErrors}
+                                  />
+                                )}
+                              </form.AppField>
+                              <form.AppField name={`pattern${axis}Pitch`}>
+                                {(field) => (
+                                  <field.LengthExpressionField
+                                    id={`hole-pattern-${axis.toLowerCase()}-pitch`}
+                                    label={patternT(axis === "First" ? "pitch" : "secondPitch")}
+                                    suggestions={suggestions}
+                                    onValueChange={clearSubmissionErrors}
+                                  />
+                                )}
+                              </form.AppField>
+                              <form.AppField name={`pattern${axis}Angle`}>
+                                {(field) => (
+                                  <field.VariableExpressionField
+                                    id={`hole-pattern-${axis.toLowerCase()}-angle`}
+                                    label={patternT(axis === "First" ? "angle" : "secondAngle")}
+                                    description={patternT("angleDescription")}
+                                    suggestions={suggestions}
+                                    onValueChange={clearSubmissionErrors}
+                                  />
+                                )}
+                              </form.AppField>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                      {pattern ? (
+                        <p className="text-muted-foreground text-xs">
+                          {pattern.second
+                            ? patternT("gridSpan", {
+                                count: pattern.first.count.value * pattern.second.count.value,
+                                first: span(pattern.first),
+                                second: span(pattern.second),
+                              })
+                            : patternT("span", {
+                                count: pattern.first.count.value,
+                                first: span(pattern.first),
+                              })}
+                        </p>
+                      ) : null}
+                    </>
+                  )
+                }}
               </form.Subscribe>
               <form.AppField name="diameter">
                 {(field) => (

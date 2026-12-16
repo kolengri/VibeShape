@@ -15,6 +15,7 @@ import {
 import { sourceAssetBlobSchema } from "@vibeshape/domain/source-assets"
 import { z } from "zod"
 import {
+  printPlatesAdoptionRevision,
   requireAuthorityProject,
   storeAuthorityEvent,
   storeAuthoritySnapshot,
@@ -448,6 +449,7 @@ function portableAuthorityHead(
   storedAt: string,
   backupAt: string | null,
 ) {
+  const printPlatesUpgradeRevision = printPlatesAdoptionRevision(project.versionedEvents)
   return {
     2: projectRecordV2Schema,
     3: projectRecordV3Schema,
@@ -468,6 +470,7 @@ function portableAuthorityHead(
     ...("appearanceUpgradeRevision" in project
       ? { appearanceUpgradeRevision: project.appearanceUpgradeRevision }
       : {}),
+    ...(printPlatesUpgradeRevision !== undefined ? { printPlatesUpgradeRevision } : {}),
     documentId: project.snapshot.id,
     name: project.snapshot.name,
     headRevision: project.snapshot.revision,

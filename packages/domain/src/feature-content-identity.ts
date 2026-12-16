@@ -5,7 +5,7 @@ import { featureGeometryDependencies } from "./feature-dependencies"
 import { type FeatureRecord, featureParametersSchema, featureTypeSchema } from "./feature-graph"
 import type { FeatureTypeRegistry } from "./feature-type-registry"
 import { featureIdSchema, moduleVersionSchema, technicalIdentifierSchema } from "./identifiers"
-import { readBooleanFeatureParametersV2, usesSlottedBodyInputs } from "./part-design-subtract"
+import { readExactBooleanFeatureParameters, usesSlottedBodyInputs } from "./part-design-subtract"
 import { topoRefContentSchema } from "./topology"
 
 const MAX_DEPENDENCIES = 1_024
@@ -288,7 +288,7 @@ function canonicalBodyInputContent(
 ):
   | { ok: true; schemaVersion: 0 | 1 | 2; fields: Readonly<Record<string, unknown>> }
   | { ok: false; diagnostic: FeatureContentIdentityDiagnostic } {
-  const boolean = readBooleanFeatureParametersV2(feature)
+  const boolean = readExactBooleanFeatureParameters(feature)
   const bodies = boolean
     ? [boolean.targetBody, boolean.toolBody]
     : featureGeometryDependencies(feature)

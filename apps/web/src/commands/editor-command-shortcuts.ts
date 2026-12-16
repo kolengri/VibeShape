@@ -29,7 +29,10 @@ function getParsedShortcuts(shortcut: EditorCommandShortcut) {
   return compiled
 }
 
-function matchesShortcut(event: KeyboardEvent, shortcut: EditorCommandShortcut) {
+export function matchesEditorShortcut(event: KeyboardEvent, shortcut: EditorCommandShortcut) {
+  // Some layouts produce a digit with Shift. Keep that binding distinct from the plain digit.
+  if (/^[0-9]$/.test(shortcut.key) && event.shiftKey !== !!shortcut.modifiers?.includes("shift"))
+    return false
   return getParsedShortcuts(shortcut).some(
     (parsed) =>
       matchesKeyboardEvent(event, parsed, "windows") || matchesKeyboardEvent(event, parsed, "mac"),
@@ -37,16 +40,18 @@ function matchesShortcut(event: KeyboardEvent, shortcut: EditorCommandShortcut) 
 }
 
 export function isPaletteShortcut(event: KeyboardEvent) {
-  return matchesShortcut(event, paletteShortcut)
+  return matchesEditorShortcut(event, paletteShortcut)
+}
+
+function hasTypeaheadTarget(event: KeyboardEvent) {
+  return (
+    event.target instanceof Element &&
+    event.target.closest('[role="menu"], [role="listbox"], [role="combobox"]') !== null
+  )
 }
 
 function isContextShortcut(event: KeyboardEvent) {
-  if (!matchesShortcut(event, contextShortcut)) return false
-  // Menu and select typeahead can move focus without preventing the key event.
-  return !(
-    event.target instanceof Element &&
-    event.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')
-  )
+  return matchesEditorShortcut(event, contextShortcut) && !hasTypeaheadTarget(event)
 }
 
 function shouldIgnoreEditorShortcut(event: KeyboardEvent) {
@@ -67,7 +72,7 @@ function matchingEditorCommand(event: KeyboardEvent, commands: readonly Resolved
     ({ descriptor, eligibility }) =>
       eligibility.enabled &&
       descriptor.shortcut !== undefined &&
-      matchesShortcut(event, descriptor.shortcut),
+      matchesEditorShortcut(event, descriptor.shortcut),
   )
   return matches.length === 1 ? matches[0] : undefined
 }
@@ -76,7 +81,7 @@ function canInvokeFromTarget(event: KeyboardEvent, command: ResolvedEditorComman
   return (
     !hasTextInputTarget(event.target) ||
     command.descriptor.shortcut?.key === "Escape" ||
-    command.descriptor.id === editorCommandIds.openShortcutHelp
+    (command.descriptor.id === editorCommandIds.openShortcutHelp && event.key === "F1")
   )
 }
 
@@ -106,7 +111,7 @@ function invokeMatchingEditorCommand(
   commands: readonly ResolvedEditorCommand[],
 ) {
   const command = matchingEditorCommand(event, commands)
-  if (!command || !canInvokeFromTarget(event, command)) return
+  if (!command || hasTypeaheadTarget(event) || !canInvokeFromTarget(event, command)) return
   event.preventDefault()
   command.invoke()
 }

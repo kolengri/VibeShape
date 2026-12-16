@@ -49,6 +49,15 @@ export async function requireAuthorityProject(
   return parseAuthorityProject(record)
 }
 
+export function printPlatesAdoptionRevision(events: readonly DocumentAuthorityEvent[]) {
+  return events.find(
+    (event) =>
+      event.schemaVersion === 6 &&
+      event.type === "org.vibeshape.document.metadata-changed" &&
+      event.change.kind === "print-plates.replace",
+  )?.revision
+}
+
 export async function validAuthoritySnapshot(
   value: unknown,
 ): Promise<DocumentAuthoritySnapshot | null> {

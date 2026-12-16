@@ -28,11 +28,12 @@ export {
 import { z } from "zod"
 import { type BodyReference, bodyReferenceSchema } from "./body-reference"
 import { bodyFaceRefSchema } from "./body-topology-reference"
-import { booleanFeatureTypeHandlerV2 } from "./part-design-subtract"
+import { booleanFeatureTypeHandlerV2, booleanFeatureTypeHandlerV3 } from "./part-design-subtract"
 
 export {
   booleanFeatureParametersV2Schema,
   booleanFeatureTypeV2,
+  booleanFeatureTypeV3,
   readBooleanFeatureParametersV2,
 } from "./part-design-subtract"
 
@@ -56,6 +57,7 @@ import {
   holeFeatureTypeHandlerV2,
   holeFeatureTypeHandlerV3,
   holeFeatureTypeHandlerV4,
+  holeFeatureTypeHandlerV5,
 } from "./part-design-hole"
 import { importedFeatureTypeHandler } from "./part-design-import"
 import { loftFeatureTypeHandler, loftFeatureTypeHandlerV2 } from "./part-design-loft"
@@ -2378,6 +2380,7 @@ export const partDesignFeatureTypeHandlers: readonly TrustedFeatureTypeHandler[]
     },
   },
   booleanFeatureTypeHandlerV2,
+  booleanFeatureTypeHandlerV3,
   {
     type: extrusionFeatureTypeV6.type,
     parametersSchema: extrusionFeatureParametersV6Schema,
@@ -2418,6 +2421,7 @@ export const partDesignFeatureTypeHandlers: readonly TrustedFeatureTypeHandler[]
   holeFeatureTypeHandlerV2,
   holeFeatureTypeHandlerV3,
   holeFeatureTypeHandlerV4,
+  holeFeatureTypeHandlerV5,
   placementFeatureTypeHandler,
   mirrorFeatureTypeHandler,
   mirrorFeatureTypeHandlerV2,
