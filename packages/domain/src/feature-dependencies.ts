@@ -38,7 +38,7 @@ import { readPressPullFeatureParameters } from "./part-design-press-pull"
 import { readScaleFeatureParameters } from "./part-design-scale"
 import { readShellFeatureParameters } from "./part-design-shell"
 import { readSplitFeatureParameters, readSplitFeatureParametersV2 } from "./part-design-split"
-import { booleanBodyDependencyIds, readBooleanFeatureParametersV2 } from "./part-design-subtract"
+import { booleanBodyDependencyIds, readExactBooleanFeatureParameters } from "./part-design-subtract"
 import { readSweepFeatureParameters, readSweepFeatureParametersV2 } from "./part-design-sweep"
 import { readThickenFeatureParameters, thickenPreservesSource } from "./part-design-thicken"
 import { readThreadFeatureParameters } from "./part-design-thread"
@@ -102,7 +102,7 @@ function exactBodyTarget(feature: FeatureRecord) {
   return null
 }
 function consumedSubtractBodies(
-  parameters: NonNullable<ReturnType<typeof readBooleanFeatureParametersV2>>,
+  parameters: NonNullable<ReturnType<typeof readExactBooleanFeatureParameters>>,
 ) {
   return parameters.keepTools
     ? [parameters.targetBody]
@@ -113,7 +113,7 @@ function declaredBodyDependencyIds(feature: FeatureRecord): readonly FeatureId[]
   if (fdm) return fdmTargetDependencyIds(fdm)
   const coil = readCoilFeatureParameters(feature)
   if (coil) return coil.targetBody ? [coil.targetBody.featureId] : []
-  const boolean = readBooleanFeatureParametersV2(feature)
+  const boolean = readExactBooleanFeatureParameters(feature)
   if (boolean) return booleanBodyDependencyIds(consumedSubtractBodies(boolean))
   if (mirrorPreservesSource(feature)) return []
   if (thickenPreservesSource(feature)) return []
@@ -153,7 +153,7 @@ export function featureBodyDependencies(
   if (compound) return compound.slots.map(({ targetBody }) => targetBody)
   const union = readUnionFeatureParameters(feature)
   if (union) return union.bodies
-  const boolean = readBooleanFeatureParametersV2(feature)
+  const boolean = readExactBooleanFeatureParameters(feature)
   if (boolean) return consumedSubtractBodies(boolean)
   const target = exactBodyTarget(feature)
   if (target) return [{ featureId: target.featureId, outputRole: target.outputRole }]

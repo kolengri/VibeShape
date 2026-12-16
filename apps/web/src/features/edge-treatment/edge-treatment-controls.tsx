@@ -4,6 +4,7 @@ import { ChoiceField } from "@vibeshape/ui/components/choice-field"
 import { FieldError } from "@vibeshape/ui/components/field"
 import { FieldHelp } from "@vibeshape/ui/components/field-help"
 import { Scan } from "@vibeshape/ui/components/icons"
+import { useFormContext } from "@vibeshape/ui/integrations/tanstack-form"
 import { cn } from "@vibeshape/ui/lib/cn"
 import type { ComponentProps } from "react"
 import { useId, useMemo, useRef, useState } from "react"
@@ -28,7 +29,9 @@ import {
 import type { EdgeTreatmentFormCopy, EdgeTreatmentOperation } from "./edge-treatment-form"
 import {
   clearTreatmentSelection,
+  type TreatmentTransfer,
   type TreatmentValues,
+  transferTreatment,
   treatmentReferences,
   withTreatmentScope,
 } from "./edge-treatment-model"
@@ -37,6 +40,8 @@ import type { EdgeTreatmentPick } from "./edge-treatment-picking"
 import { SelectedTargetList, SelectedTargetRow } from "./edge-treatment-selected-row"
 
 export type TreatmentControlsProps = {
+  initialSelected?: TreatmentValues | null
+  onSwitchOperation?: ((transfer: TreatmentTransfer) => void) | undefined
   v3: boolean
   values: TreatmentValues
   onChange: (values: TreatmentValues) => void
@@ -622,18 +627,58 @@ function ChamferControls({ props }: { props: PreparedTreatmentControlsProps }) {
   )
 }
 
+function SwitchTreatment({
+  operation,
+  onSwitch,
+}: {
+  operation: EdgeTreatmentOperation
+  onSwitch: () => void
+}) {
+  const t = useTranslations("app.shell.taskPanel.edgeTreatment")
+  const form = useFormContext()
+  return (
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(pending) => (
+        <div className="grid gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            aria-describedby="edge-switch-help"
+            onClick={onSwitch}
+          >
+            {operation === "fillet" ? t("switchToChamfer") : t("switchToFillet")}
+          </Button>
+          <p id="edge-switch-help" className="text-xs text-muted-foreground">
+            {t("switchHelp")}
+          </p>
+        </div>
+      )}
+    </form.Subscribe>
+  )
+}
+
 export function EdgeTreatmentControls(input: TreatmentControlsProps) {
   const resolution = useMemo(
     () => prepareTreatmentReferenceResolution(input.candidates),
     [input.candidates],
   )
   const props = { ...input, resolution }
-  const selectedIntent = useRef<TreatmentValues | null>(null)
+  const selectedIntent = useRef<TreatmentValues | null>(input.initialSelected ?? null)
   const allUnavailable = edgeTreatmentRequiresV3(
     props.options.find(({ id }) => id === props.values.targetFeatureId),
   )
   return (
     <>
+      {props.onSwitchOperation && !props.disabled && (
+        <SwitchTreatment
+          operation={props.operation}
+          onSwitch={() =>
+            props.onSwitchOperation?.(transferTreatment(props.values, selectedIntent.current))
+          }
+        />
+      )}
       {props.values.scope === "all" ? (
         <ReferencePickField
           id="edge-treatment-target"

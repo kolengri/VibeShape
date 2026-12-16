@@ -19,7 +19,11 @@ import {
   revolveFeatureParametersV7Schema,
   revolveFeatureTypeV7,
 } from "./part-design"
-import { booleanFeatureTypeV2, readBooleanFeatureParametersV2 } from "./part-design-subtract"
+import {
+  booleanFeatureTypeV2,
+  booleanFeatureTypeV3,
+  readBooleanFeatureParametersV2,
+} from "./part-design-subtract"
 import { classifyPartOperation } from "./part-operation"
 import { createSketchProfileSet, sketchProfileSelectorSchema } from "./sketch-profile-selector"
 import { createAngleQuantity } from "./units"
@@ -195,6 +199,59 @@ it("keeps geometry identity stable across tool retention and producer UUID rebin
   })
   expect(identity(swapped)).not.toEqual(baseline)
 })
+
+it("keeps clearance in ordered geometry identity and out of tool retention", () => {
+  const nominal = subtract()
+  const feature = {
+    ...nominal,
+    type: booleanFeatureTypeV3.type,
+    parameters: { ...nominal.parameters, clearanceMm: 0.2 },
+  }
+  const featureRegistry = registry()
+  const identity = (candidate: typeof nominal) =>
+    createFeatureContentIdentity(featureRegistry, {
+      feature: candidate,
+      environment,
+      dependencies: candidate.dependencies.map((featureId) => ({
+        featureId,
+        contentHash: "a".repeat(64),
+      })),
+    })
+  const cleared = identity(feature)
+  expect(cleared).toMatchObject({
+    ok: true,
+    identity: {
+      schemaVersion: 2,
+      feature: {
+        parameters: { operation: "subtract", clearanceMm: 0.2 },
+        inputSlots: [
+          { inputIndex: 0, outputRole: targetBody.outputRole },
+          { inputIndex: 0, outputRole: toolBody.outputRole },
+        ],
+      },
+    },
+  })
+  const retained = { ...feature, parameters: { ...feature.parameters, keepTools: true } }
+  expect(identity(retained)).toEqual(cleared)
+  expect(featureBodyDependencies(retained)).toEqual<unknown>([targetBody])
+  expect(featureBodyDependencies(feature)).toEqual<unknown>([targetBody, toolBody])
+  expect(
+    identity({ ...feature, parameters: { ...feature.parameters, clearanceMm: 0.3 } }),
+  ).not.toEqual(cleared)
+  expect(identity(nominal)).not.toEqual(cleared)
+  expect(featureRegistry.validateFeature({ ...feature, type: booleanFeatureTypeV2.type }).ok).toBe(
+    false,
+  )
+  for (const clearanceMm of [0, -0.2, 0.0001, 100_001]) {
+    expect(
+      featureRegistry.validateFeature({
+        ...feature,
+        parameters: { ...feature.parameters, clearanceMm },
+      }).ok,
+    ).toBe(false)
+  }
+})
+
 it.each([false, true])(
   "projects exact Subtract keepTools=%s terminal roles and preserves siblings",
   (keepTools) => {

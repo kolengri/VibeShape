@@ -62,6 +62,8 @@ import { isSurfaceTextureToolName } from "@vibeshape/automation-api/surface-text
 import type { AutomationHost, AutomationHostResult } from "@vibeshape/automation-host/host"
 import type { CommandActor, FeatureRecord } from "@vibeshape/domain"
 import { structuralMaterialCatalog } from "@vibeshape/domain/lightweighting-materials"
+import { holeFeatureTypeV5 } from "@vibeshape/domain/part-design-hole"
+import { booleanFeatureTypeV3 } from "@vibeshape/domain/part-design-subtract"
 import type { MeshExportQuality } from "@vibeshape/protocol"
 import type { ActiveAutomationInfo } from "../document/document-controller"
 import type { createBrowserAssemblyAutomationSession } from "./assembly-automation-session"
@@ -265,23 +267,66 @@ function isVariableCommand(operation: LocalOperation): operation is Extract<
   )
 }
 
-/**
- * Reads the saved type of a versioned feature being updated so its version owner can keep it.
- * When the draft record cannot be read, field presence routes the update and the command itself
- * reports any stale revision or missing feature.
- */
+type EditorUpdateProtection = Readonly<{
+  type: FeatureRecord["type"]
+  missing: readonly [code: string, message: string]
+  blocked: readonly [code: string, message: string]
+}>
+
+const protectedClearanceUpdate: EditorUpdateProtection = {
+  type: booleanFeatureTypeV3.type,
+  missing: ["subtract-update-inspection-unavailable", "Inspect the saved cut before updating it."],
+  blocked: [
+    "subtract-clearance-editor-only",
+    "Edit this cut with fit clearance in the VibeShape editor.",
+  ],
+}
+const savedTypeUpdates: Partial<Record<LocalOperation["tool"], EditorUpdateProtection | null>> = {
+  update_cone: null,
+  update_press_pull: null,
+  update_hole: {
+    type: holeFeatureTypeV5.type,
+    missing: ["hole-update-inspection-unavailable", "Inspect the saved hole before updating it."],
+    blocked: ["hole-pattern-editor-only", "Edit this hole pattern in the VibeShape editor."],
+  },
+  update_boolean: protectedClearanceUpdate,
+  update_body_subtract: protectedClearanceUpdate,
+}
+
+function editorUpdateRejection(
+  protection: EditorUpdateProtection,
+  type: FeatureRecord["type"] | null,
+  inspected: AutomationHostResult<unknown> | undefined,
+) {
+  if (!type)
+    return inspected?.ok === false ? diagnostic(inspected) : localFailure(...protection.missing)
+  if (
+    type.typeId === protection.type.typeId &&
+    type.schemaVersion === protection.type.schemaVersion
+  )
+    return localFailure(...protection.blocked)
+  return null
+}
+
+function inspectedFeatureType(
+  result: Awaited<ReturnType<AutomationHost["inspectDraft"]>> | undefined,
+) {
+  if (!result?.ok) return null
+  const { view } = result.value
+  return view.kind === "org.vibeshape.cad.inspection.detail" && view.data.entityKind === "feature"
+    ? view.data.record.type
+    : null
+}
+
+/** Reads the saved type for versioned updates and protects newer editor-owned features. */
 async function savedFeatureType(
   session: LocalSessionPort,
   actor: CommandActor,
   operation: Extract<LocalOperation, { arguments: { commandId: string; draftId: string } }>,
-): Promise<FeatureRecord["type"] | null> {
-  if (
-    operation.tool !== "update_cone" &&
-    operation.tool !== "update_hole" &&
-    operation.tool !== "update_press_pull"
-  )
-    return null
+) {
+  const protection = savedTypeUpdates[operation.tool]
   const input = operation.arguments
+  if (protection === undefined || !("featureId" in input)) return { ok: true as const, type: null }
   const result = await session.host.inspectDraft(actor, {
     schemaVersion: 1,
     draftId: input.draftId,
@@ -293,10 +338,9 @@ async function savedFeatureType(
       entity: { kind: "feature", id: input.featureId },
     },
   })
-  const view = result?.ok ? result.value.view : null
-  return view?.kind === "org.vibeshape.cad.inspection.detail" && view.data.entityKind === "feature"
-    ? view.data.record.type
-    : null
+  const type = inspectedFeatureType(result)
+  const rejected = protection && editorUpdateRejection(protection, type, result)
+  return rejected ?? { ok: true as const, type }
 }
 
 function draftCommandRequest(
@@ -373,7 +417,8 @@ async function dispatchDraftCommand(
   const anchored = await withAnchoredModelSplines(session, actor, operation, signal)
   if (!anchored.ok) return anchored
   const savedType = await savedFeatureType(session, actor, anchored.operation)
-  const request = draftCommandRequest(anchored.operation, actor, session.documentId, savedType)
+  if (!savedType.ok) return savedType
+  const request = draftCommandRequest(anchored.operation, actor, session.documentId, savedType.type)
   const result = await session.host.applyCommand(actor, request)
   return result.ok ? { ok: true as const, value: result.value } : diagnostic(result)
 }

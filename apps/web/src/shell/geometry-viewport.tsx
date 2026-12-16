@@ -84,6 +84,7 @@ import type { SketchProjectionStoreApi } from "../features/sketch/sketch-project
 import { selectedSketchSupportFromController } from "../features/sketch/sketch-support"
 import { SurfaceTextureViewportTools } from "../features/surface-texture/surface-texture-viewport-tools"
 import { useTexturedMeshes } from "../features/surface-texture/use-textured-meshes"
+import { useViewportNavigation } from "../navigation/use-viewport-navigation"
 import {
   PrintViewportStatus,
   usePrintViewportFactory,
@@ -3983,6 +3984,11 @@ function GeometryViewport(props: GeometryViewportProps) {
   } = useGeometryViewportHost(props)
   const { canvasRef, viewportRef } = model
   useGeometryViewportCapture(props, model, sketchReferenceRegionRef)
+  useViewportNavigation(
+    viewportRef,
+    sketchReferenceRegionRef,
+    !model.rendererPending && !model.rendererFailed && !props.readOnlyPresentation,
+  )
   return (
     <section
       ref={sketchReferenceRegionRef}

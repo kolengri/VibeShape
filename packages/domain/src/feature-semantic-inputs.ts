@@ -6,6 +6,7 @@ import type { SketchId } from "./identifiers"
 import {
   booleanFeatureType,
   booleanFeatureTypeV2,
+  booleanFeatureTypeV3,
   boxFeatureType,
   chamferFeatureType,
   chamferFeatureTypeV2,
@@ -53,6 +54,7 @@ import {
   holeFeatureTypeV2,
   holeFeatureTypeV3,
   holeFeatureTypeV4,
+  holeFeatureTypeV5,
   readHoleFeatureParameters,
 } from "./part-design-hole"
 import { importedFeatureType } from "./part-design-import"
@@ -129,6 +131,7 @@ const emptySemanticInputTypeKeys = new Set(
     torusFeatureType,
     booleanFeatureType,
     booleanFeatureTypeV2,
+    booleanFeatureTypeV3,
     datumPlaneFeatureType,
     datumPlaneFeatureTypeV1,
     datumPointFeatureType,
@@ -269,6 +272,7 @@ const pointOrLineProjections = new Map([
   [featureTypeKey(holeFeatureTypeV2.type), holeSketchSemanticInputs],
   [featureTypeKey(holeFeatureTypeV3.type), holeSketchSemanticInputs],
   [featureTypeKey(holeFeatureTypeV4.type), holeSketchSemanticInputs],
+  [featureTypeKey(holeFeatureTypeV5.type), holeSketchSemanticInputs],
   [featureTypeKey(fdmFeatureType.type), fdmSketchSemanticInputs],
 ])
 

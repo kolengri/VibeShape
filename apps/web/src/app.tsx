@@ -25,6 +25,7 @@ import {
 import { resolveBuiltInEditorCommands } from "./commands/built-in-editor-commands"
 import { editorCommandIds, type ResolvedEditorCommand } from "./commands/editor-command"
 import { useEditorCommandShortcuts } from "./commands/editor-command-shortcuts"
+import { withEditorShortcuts } from "./commands/editor-shortcut-preferences"
 import { getDesktopHost } from "./desktop/desktop-host"
 import {
   addSketch,
@@ -1151,6 +1152,18 @@ function commandMenuAction(
     : undefined
 }
 
+function useConfiguredCommands(
+  defaultCommands: ReturnType<typeof resolveEditorApplicationCommands>,
+  assemblyActive: boolean,
+  bindings: Omit<Parameters<typeof useEditorCommandShortcuts>[0], "commands">,
+) {
+  const shortcutOverrides = useViewerPreferences((state) => state.shortcutOverrides)
+  const modelCommands = withEditorShortcuts(defaultCommands, shortcutOverrides)
+  const commands = assemblyModeCommands(modelCommands, assemblyActive)
+  useEditorCommandShortcuts({ ...bindings, commands })
+  return { commands, modelCommands }
+}
+
 function EditorApplication({
   controller,
 }: Readonly<{ controller: ReturnType<typeof useDocumentController> }>) {
@@ -1186,7 +1199,7 @@ function EditorApplication({
     sketchShortcutReturnFocusRef,
     setSketchShortcutToolbarOpenWithAnchor,
   } = useSketchShortcutToolbar(sketchShortcutToolbarAvailable)
-  const modelCommands = resolveEditorApplicationCommands(
+  const defaultCommands = resolveEditorApplicationCommands(
     controller,
     session,
     sessionActions,
@@ -1210,9 +1223,7 @@ function EditorApplication({
       },
     },
   )
-  const commands = assemblyModeCommands(modelCommands, assemblyMode.active)
-  useEditorCommandShortcuts({
-    commands,
+  const { commands, modelCommands } = useConfiguredCommands(defaultCommands, assemblyMode.active, {
     paletteOpen: session.commandPaletteOpen,
     sketchShortcutToolbarAvailable,
     sketchShortcutToolbarOpen,

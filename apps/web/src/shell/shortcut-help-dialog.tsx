@@ -47,6 +47,7 @@ export function ShortcutHelpDialog({
       {
         id: descriptor.id,
         label: copy.label(descriptor),
+        keywords: copy.keywords(descriptor.labelKey),
         keys: editorCommandShortcutLabel(descriptor.shortcut),
         context: copy.group(descriptor.group),
         reason: eligibility.enabled ? null : copy.disabledReason(eligibility.reason),
@@ -59,6 +60,13 @@ export function ShortcutHelpDialog({
       label: t("palette"),
       keys: editorCommandShortcutLabel({ key: "k", modifiers: ["mod"] }),
       context: t("global"),
+      reason: null,
+    },
+    {
+      id: "context-search",
+      label: t("palette"),
+      keys: "S",
+      context: t("outsideSketch"),
       reason: null,
     },
     {
@@ -84,7 +92,7 @@ export function ShortcutHelpDialog({
     },
     ...entries,
   ].filter((row) =>
-    `${row.label} ${row.keys} ${row.context}`
+    `${row.label} ${row.keys} ${row.context} ${"keywords" in row ? row.keywords.join(" ") : ""}`
       .toLocaleLowerCase()
       .includes(query.trim().toLocaleLowerCase()),
   )

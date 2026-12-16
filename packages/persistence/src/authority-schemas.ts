@@ -152,10 +152,11 @@ export const projectRecordV6Schema = z
     ...projectRecordV5Schema.shape,
     schemaVersion: z.literal(6),
     appearanceUpgradeRevision: revisionSchema,
+    printPlatesUpgradeRevision: revisionSchema.optional(),
   })
   .strict()
   .superRefine((project, context) => {
-    const { appearanceUpgradeRevision, ...previous } = project
+    const { appearanceUpgradeRevision, printPlatesUpgradeRevision, ...previous } = project
     const parsed = projectRecordV5Schema.safeParse({ ...previous, schemaVersion: 5 })
     if (!parsed.success)
       for (const issue of parsed.error.issues)
@@ -167,6 +168,15 @@ export const projectRecordV6Schema = z
       context.addIssue({
         code: "custom",
         message: "Appearance adoption must follow repair authority and have a committed snapshot.",
+      })
+    if (
+      printPlatesUpgradeRevision !== undefined &&
+      (printPlatesUpgradeRevision < appearanceUpgradeRevision ||
+        printPlatesUpgradeRevision > project.latestSnapshotRevision)
+    )
+      context.addIssue({
+        code: "custom",
+        message: "Print plate adoption requires a committed V6 snapshot.",
       })
   })
 export const snapshotRecordV6Schema = snapshotRecordV1Schema.extend({ schemaVersion: z.literal(6) })

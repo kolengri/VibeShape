@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react"
 import { vi } from "../../../../tests/unit/support/bun-test"
 import type { ResolvedEditorCommand } from "./editor-command"
 import { editorCommandEnabled, editorCommandIds } from "./editor-command"
-import { useEditorCommandShortcuts } from "./editor-command-shortcuts"
+import { matchesEditorShortcut, useEditorCommandShortcuts } from "./editor-command-shortcuts"
 
 const invokeLine = vi.fn()
 const invokeCenterRectangle = vi.fn()
@@ -418,16 +418,36 @@ describe("useEditorCommandShortcuts", () => {
     expect(paletteChange).not.toHaveBeenCalled()
   })
 
-  it("opens the sketch shortcut toolbar with S only while sketch editing is available", async () => {
+  it("routes S to search outside a sketch and to the sketch toolbar while editing", async () => {
     const user = userEvent.setup()
     const { rerender } = render(<ShortcutHarness />)
 
     await user.keyboard("s")
     expect(sketchShortcutToolbarChange).not.toHaveBeenCalled()
+    expect(paletteChange).toHaveBeenCalledWith(true)
 
     rerender(<ShortcutHarness sketchShortcutToolbarAvailable />)
     await user.keyboard("s")
     expect(sketchShortcutToolbarChange).toHaveBeenCalledWith(true)
+    expect(paletteChange).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps S available for typing, composition, modifiers and modal controls", () => {
+    render(
+      <ShortcutHarness>
+        <div role="dialog" aria-modal="true" />
+      </ShortcutHarness>,
+    )
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "s" })
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "s" })
+    for (const options of [
+      { isComposing: true },
+      { repeat: true },
+      { shiftKey: true },
+      { ctrlKey: true },
+    ])
+      fireEvent.keyDown(document.body, { key: "s", ...options })
+    expect(paletteChange).not.toHaveBeenCalled()
   })
 
   it("does not open the sketch shortcut toolbar while typing", async () => {
@@ -544,4 +564,13 @@ describe("useEditorCommandShortcuts", () => {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
     expect(invokeCancel).toHaveBeenCalledTimes(1)
   })
+})
+
+it.each(["1", "!"])("distinguishes shifted Digit1 producing %s from plain 1", (key) => {
+  const event = new KeyboardEvent("keydown", { key, code: "Digit1", shiftKey: true })
+  expect(matchesEditorShortcut(event, { key: "1" })).toBe(false)
+  expect(matchesEditorShortcut(event, { key: "1", modifiers: ["shift"] })).toBe(true)
+  const plain = new KeyboardEvent("keydown", { key: "1", code: "Digit1" })
+  expect(matchesEditorShortcut(plain, { key: "1" })).toBe(true)
+  expect(matchesEditorShortcut(plain, { key: "1", modifiers: ["shift"] })).toBe(false)
 })

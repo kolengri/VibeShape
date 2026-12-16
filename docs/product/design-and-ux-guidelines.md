@@ -581,9 +581,9 @@ History uses compact, named feature icons by default, with equal 4 px padding ab
 
 ### Command Palette
 
-- `Ctrl/Cmd+K` opens a searchable list of registered application commands.
+- `Ctrl/Cmd+K` opens a searchable list of registered application commands. Outside sketch editing, `S` opens the same list when no text field, IME, modal or typeahead control owns the key.
 - Results show command name, group, shortcut, and current enabled state.
-- Search matches localized names and synonyms. Entering a full command name narrows results to that name. If all exact matches are disabled, Enter leaves the palette open with their prerequisites visible. Editing the query restores broader matches.
+- Search matches localized names and synonyms. A full command name takes priority over aliases. An exact alias narrows results to every command sharing it, including disabled commands. Hyphens and whitespace are interchangeable in exact searches. For example, `rectangular pattern` finds both Pattern and Linear pattern. F1 also searches command keywords for registered shortcuts. If all exact matches are disabled, Enter leaves the palette open with their prerequisites visible. Editing the query restores broader matches.
 - Disabled results explain their missing precondition and do not disappear merely because context changed.
 - Recent commands MAY improve ranking locally; no usage data leaves the device.
 - The palette does not become a second implementation of command behavior.

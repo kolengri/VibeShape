@@ -235,6 +235,8 @@ and model-edge owners, with existing sketch-support references. New Revolve rema
 Get roles from current `model_body_measurements` or `draft_body_measurements`, preserve selectors on
 update, and repair missing roles explicitly. These tools accept no caller content hashes or native
 indices. Local and paired remote transports use ordinary owned draft preview, review and Apply.
+Positive fit clearance uses Subtract v3 in the editor. Both named MCP update tools reject that
+version to preserve the saved gap. Open the subtraction in the VibeShape editor to edit it.
 
 
 `create_union`/`update_union` and `create_compound`/`update_compound` use schema v2: two to eight distinct exact bodies selected by `{ schemaVersion: 0, featureId, outputRole }`. Multiple roles from the same producer are supported; dependencies list each producer once in first-occurrence order, and references are empty. Use inspected roles for saved bodies. Known newly authored single-solid Box/Extrude/Revolve/Union outputs use `result`; do not invent roles for arbitrary multi-body features. Inspect the roles of a multi-profile New Revolve v8 rather than predicting whether its profiles merged.
@@ -256,6 +258,8 @@ Use 1–256 stable point IDs from an inspected sketch, a positive typed diameter
 Adding `treatment` selects Hole v3 and requires `targetBody`: `{kind:"simple"}`, `{kind:"counterbore",diameter,depth}`, or `{kind:"countersink",diameter,angle}`. Recess dimensions are length quantities; countersink angle is the included angle quantity between 10 and 170 degrees. The recess diameter exceeds the hole diameter, and a blind recess must leave positive cylindrical depth. Preserve treatment and quantity expressions when updating. Preview the actual recess before committing.
 
 Adding `tipAngle` to a blind Hole with `targetBody` selects Hole v4 with a drill point; `treatment` then defaults to `{kind:"simple"}` when omitted. `tipAngle` is an included-angle quantity from 60 to 180 degrees: use 118 degrees for a standard twist drill and 180 degrees for a flat bottom. `depth` remains the full-diameter cylindrical depth measured to the shoulder; the conical tip of height `diameter / 2 / tan(tipAngle / 2)` is added beyond it, so a blind hole near the far face needs that extra material. Counterbore and countersink behave as in v3. Through-all holes reject `tipAngle`. Resubmit `tipAngle` with its expression on every update. `update_hole` keeps a saved v3 or v4 version while `targetBody` is present (omitting `targetBody` still requests legacy whole-result scope); omitted `treatment` is simple, and omitting `tipAngle` on a saved v4 blind hole writes a flat 180-degree point.
+
+Hole v5 stores a linear or two-direction hole pattern authored in the editor. The paired MCP tools can inspect and export a patterned model. Use **Edit hole** in the editor to change the pattern. `update_hole` rejects v5 records with `hole-pattern-editor-only` to preserve their authored spacing and direction.
 
 ## Extrusion endpoints and body scope
 

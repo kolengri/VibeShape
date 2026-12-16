@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test"
 import { createHash } from "node:crypto"
-import { readUiPluginPackage, type UiPluginResult } from "./ui-plugin-package"
+import {
+  readUiPluginPackage,
+  type UiPluginManifest,
+  type UiPluginResult,
+} from "./ui-plugin-package"
 import { sampleUiPlugin } from "./ui-plugin-sample"
 
 function accepted<T>(result: UiPluginResult<T>) {
@@ -15,7 +19,7 @@ describe("declarative UI plugin packages", () => {
     const pkg = accepted(await readUiPluginPackage(original))
     expect(pkg.integrity).toBe(createHash("sha256").update(original).digest("hex"))
     expect(pkg.source).toBe(new TextDecoder().decode(original))
-    expect(pkg.manifest.commands[0]?.panelId).toBe("fit")
+    expect(pkg.manifest.commands[0]).toMatchObject({ panelId: "fit" })
     const changed = accepted(await readUiPluginPackage(new TextEncoder().encode(`${pkg.source}\n`)))
     expect(changed.integrity).not.toBe(pkg.integrity)
   })
@@ -83,5 +87,40 @@ describe("declarative UI plugin packages", () => {
       error: "invalid-package",
     })
     expect(Object.prototype).not.toHaveProperty("polluted")
+  })
+})
+
+describe("design recipe plugins", () => {
+  const command = { id: "make", label: "Make", source: "  export default {};\n" }
+  const recipe: UiPluginManifest = {
+    schemaVersion: 1,
+    profile: "design-recipe",
+    id: "org.example.test",
+    name: "Test",
+    version: "1.0.0",
+    description: "",
+    license: "MIT",
+    capabilities: ["ui.command", "recipe.preview"],
+    commands: [command, { ...command, id: "next", label: "Next" }],
+  }
+
+  it("preserves each command's reviewed source and rejects mixed profiles or ambiguous commands", async () => {
+    const pkg = accepted(await readUiPluginPackage(bytes(recipe)))
+    expect(pkg.manifest).toEqual(recipe)
+    for (const invalid of [
+      { capabilities: ["ui.command", "ui.panel"] },
+      { capabilities: ["recipe.preview", "recipe.preview"] },
+      { capabilities: ["ui.command", "model.command"] },
+      { panels: [] },
+      { commands: [] },
+      { commands: [command, command] },
+      { commands: [{ ...command, source: "  " }] },
+      { commands: [{ ...command, panelId: "fit" }] },
+      { commands: Array.from({ length: 5 }, (_, i) => ({ ...command, id: `cmd${i}` })) },
+    ])
+      expect(await readUiPluginPackage(bytes({ ...recipe, ...invalid }))).toEqual({
+        ok: false,
+        error: "invalid-package",
+      })
   })
 })

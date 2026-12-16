@@ -670,6 +670,18 @@ export function commitAuthoredMetadata(
   return runtimes.active().commitAuthoredMetadata(...args)
 }
 
+export function saveActivePrintPlates(
+  ...args: Parameters<DocumentControllerRuntime["saveActivePrintPlates"]>
+) {
+  return runtimes.active().saveActivePrintPlates(...args)
+}
+
+export function exportActivePrintPlate(
+  ...args: Parameters<DocumentControllerRuntime["exportActivePrintPlate"]>
+) {
+  return runtimes.active().exportActivePrintPlate(...args)
+}
+
 export function replaceSurfaceTextureLayers(
   ...args: Parameters<DocumentControllerRuntime["replaceSurfaceTextureLayers"]>
 ): ReturnType<DocumentControllerRuntime["replaceSurfaceTextureLayers"]> {

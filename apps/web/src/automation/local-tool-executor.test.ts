@@ -13,6 +13,7 @@ import {
   draftIdSchema,
   featureIdSchema,
   generateUuidV7,
+  holeFeatureTypeV5,
   parseDocumentCommand,
 } from "@vibeshape/domain"
 import { createLengthQuantity } from "@vibeshape/domain/units"
@@ -21,6 +22,7 @@ import {
   quickLightweightingValue,
 } from "../../../../packages/automation-api/src/quick-lightweighting.test-fixtures"
 import { vi } from "../../../../tests/unit/support/bun-test"
+import { inspectedFeature } from "./local-inspection.test-support"
 import { createLocalToolExecutor } from "./local-tool-executor"
 
 const id = (offset = 0) =>
@@ -49,6 +51,62 @@ const edgeReference = (featureId: ReturnType<typeof featureIdSchema.parse>, role
 })
 
 describe("local automation tool executor", () => {
+  it("protects the saved hole pattern from a named legacy update", async () => {
+    const host = {
+      createDraft: vi.fn(),
+      inspectDraft: vi.fn().mockResolvedValue(inspectedFeature(holeFeatureTypeV5.type)),
+      applyCommand: vi.fn(),
+      previewDraft: vi.fn(),
+      commitDraft: vi.fn(),
+      discardDraft: vi.fn(),
+    }
+    const actor = commandActorSchema.parse({
+      type: "mcp",
+      clientId: "org.example.client",
+      sessionId: id(1),
+    })
+    const executor = createLocalToolExecutor(
+      {
+        documentId: id(2),
+        revision: 3,
+        host,
+        readCad: vi.fn(),
+        readInfo: () => null,
+        exportRevisionBound: vi.fn(),
+      },
+      actor,
+    )
+    const operation = localOperationSchema.parse({
+      tool: "update_hole",
+      arguments: {
+        draftId: id(3),
+        baseRevision: 3,
+        commandId: id(4),
+        featureId: id(5),
+        dependencies: [id(6)],
+        references: [],
+        suppressed: false,
+        parameters: {
+          sketchId: id(7),
+          pointIds: [id(8)],
+          diameter: createLengthQuantity(5),
+          direction: "forward",
+          extent: "through-all",
+        },
+      },
+    })
+    await expect(executor.execute(operation)).resolves.toMatchObject({
+      ok: false,
+      diagnostic: { code: "hole-pattern-editor-only" },
+    })
+    host.inspectDraft.mockResolvedValue(undefined)
+    await expect(executor.execute(operation)).resolves.toMatchObject({
+      ok: false,
+      diagnostic: { code: "hole-update-inspection-unavailable" },
+    })
+    expect(host.applyCommand).not.toHaveBeenCalled()
+  })
+
   it("routes chat only to the explicit read port and preserves cancellation and project guards", async () => {
     const host = {
       createDraft: vi.fn(),

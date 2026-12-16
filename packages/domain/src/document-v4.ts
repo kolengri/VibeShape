@@ -55,7 +55,7 @@ export function promoteDocumentSnapshotV4(
     | DocumentSnapshotV6,
 ): DocumentSnapshotV4 {
   if (snapshot.schemaVersion === 6) {
-    const { partAppearances: _appearances, ...previous } = snapshot
+    const { partAppearances: _appearances, printPlates: _printPlates, ...previous } = snapshot
     return promoteDocumentSnapshotV4({ ...previous, schemaVersion: 5 })
   }
   if (snapshot.schemaVersion === 5) {

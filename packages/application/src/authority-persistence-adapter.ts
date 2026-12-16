@@ -88,6 +88,7 @@ function checkpointContent(snapshot: AuthoredAuthoritySnapshot) {
     repairIntents: "repairIntents" in snapshot ? snapshot.repairIntents : [],
     suspendedParts: "repairIntents" in snapshot ? snapshot.suspendedParts : [],
     partAppearances: snapshot.schemaVersion === 6 ? snapshot.partAppearances : [],
+    printPlates: snapshot.schemaVersion === 6 ? (snapshot.printPlates ?? []) : [],
   })
 }
 

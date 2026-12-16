@@ -337,6 +337,41 @@
         "saveFailed": "The sketch could not be renamed. Its current name is unchanged."
       }
     },
+    "printPlates": {
+      "title": "Print plates",
+      "description": "Save layouts with the project. X and Y locate the center of each rotated part on the bed. The bed center is 0, 0.",
+      "plate": "Print plate",
+      "empty": "Add a plate to start a print layout.",
+      "addPlate": "Add plate",
+      "removePlate": "Remove plate",
+      "newName": "Plate {number}",
+      "name": "Plate name",
+      "width": "Bed width (mm)",
+      "depth": "Bed depth (mm)",
+      "height": "Print height (mm)",
+      "margin": "Bed margin (mm)",
+      "part": "Part to assign",
+      "choosePart": "Choose a part",
+      "assignPart": "Assign part",
+      "removePart": "Remove {name}",
+      "x": "X (mm)",
+      "y": "Y (mm)",
+      "rotationX": "Rotate X (°)",
+      "rotationY": "Rotate Y (°)",
+      "rotationZ": "Rotate Z (°)",
+      "missingPart": "Missing part {id}",
+      "partUnavailable": "This part has no current printable body. Restore it in the model or remove it from this plate.",
+      "footprints": "Top view of part bounds",
+      "outside": "Outside the print volume in the preview: {parts}",
+      "invalid": "Enter a plate name, valid bed dimensions, and finite positions. Rotations must be between −180° and 180°.",
+      "stale": "The project changed. Close and reopen Print plates to edit the current layout.",
+      "unavailable": "Print plates require a project with authored parts.",
+      "failed": "Print plates could not complete the action. {details}",
+      "save": "Save plates",
+      "export": "Export plate (.3mf)",
+      "cancel": "Cancel",
+      "close": "Close"
+    },
     "printPreparation": {
       "title": "Prepare print",
       "description": "Rotate and seat a print copy, optionally generate thin walls with one-layer breakaway contacts, then inspect the result. Design geometry and history stay unchanged.",
@@ -519,6 +554,7 @@
         "list": "Registered keyboard shortcuts",
         "empty": "No matching shortcuts",
         "palette": "Command palette",
+        "outsideSketch": "Outside sketch editing",
         "sketchToolbar": "Sketch shortcut toolbar",
         "deleteSelection": "Delete selected sketch geometry",
         "renameHistoryItem": "Rename the focused sketch or feature",
@@ -610,15 +646,15 @@
         },
         "createFillet": {
           "label": "Fillet",
-          "keywords": "round|radius|all edges|edge treatment"
+          "keywords": "round|radius|all edges|edge treatment|round edges|edge fillet"
         },
         "createHole": {
           "label": "Hole",
-          "keywords": "drill|sketch points|blind hole|through all|diameter"
+          "keywords": "drill|sketch points|blind hole|through all|diameter|hole pattern|hole array|pattern holes|hole spacing"
         },
         "createChamfer": {
           "label": "Chamfer",
-          "keywords": "bevel|distance|all edges|edge treatment"
+          "keywords": "bevel|distance|all edges|edge treatment|bevel edges|edge chamfer"
         },
         "createRevolve": {
           "label": "Revolve",
@@ -630,11 +666,11 @@
         },
         "createSubtract": {
           "label": "Subtract",
-          "keywords": "boolean cut|remove solid|difference"
+          "keywords": "boolean cut|remove solid|difference|combine cut|cut body|cut|fit clearance|cut with clearance"
         },
         "measure": {
           "label": "Measure",
-          "keywords": "measure|volume|surface area|bounds"
+          "keywords": "measure|volume|surface area|bounds|bounding box"
         },
         "toggleAllSketchVisibility": {
           "label": "Toggle all sketches",
@@ -758,7 +794,7 @@
         },
         "sketchLinearPattern": {
           "label": "Linear pattern",
-          "keywords": "linear sketch pattern|array geometry|repeat selection|grid copies"
+          "keywords": "linear sketch pattern|array geometry|repeat selection|grid copies|rectangular pattern|linear array"
         },
         "sketchMirror": {
           "label": "Mirror",
@@ -843,7 +879,7 @@
         },
         "sketchUse": {
           "label": "Use external geometry",
-          "keywords": "use external geometry|project geometry|reference edge|reference sketch"
+          "keywords": "use external geometry|project geometry|reference edge|reference sketch|convert entities"
         },
         "sketchUndo": {
           "label": "Undo",
@@ -931,7 +967,7 @@
         },
         "patternPart": {
           "label": "Pattern",
-          "keywords": "repeat|array|pattern|part"
+          "keywords": "repeat|array|pattern|part|body pattern|rectangular pattern|linear array|pattern on path|circular body pattern"
         },
         "threadPart": {
           "label": "Thread",
@@ -943,7 +979,7 @@
         },
         "unionParts": {
           "label": "Union",
-          "keywords": "join|fuse|union|parts"
+          "keywords": "join|fuse|union|parts|combine join|boolean union"
         },
         "createFdm": {
           "label": "FDM tools",
@@ -963,7 +999,7 @@
         },
         "pressPull": {
           "label": "Press Pull",
-          "keywords": "offset face|push|pull|extend|cut|planar face|curved face|cylinder radius"
+          "keywords": "offset face|push|pull|push pull|move face|extend|cut|planar face|curved face|cylinder radius"
         },
         "createConnectMounts": {
           "label": "Connect Mounts",
@@ -1252,6 +1288,9 @@
         },
         "legacyBodyLabel": "{label} · all bodies (legacy scope)",
         "edgeTreatment": {
+          "switchToFillet": "Switch to Fillet",
+          "switchToChamfer": "Switch to Chamfer",
+          "switchHelp": "Keeps the selection and size expression. Resets operation-specific settings.",
           "scopeLabel": "Edges",
           "allEdges": "All edges",
           "target": "Target body",
@@ -1714,6 +1753,10 @@
           "targetDescription": "The solid that remains after subtraction.",
           "toolDescription": "The solid removed from the target.",
           "keepTools": "Keep tool solid",
+          "clearance": "Fit clearance (mm)",
+          "clearanceDescription": "Expand the cutting tool by this gap in every direction. Use 0 for an exact fit.",
+          "invalidClearance": "Enter 0 or a gap between 0.001 mm and 100,000 mm.",
+          "clearanceRequiresExactBodies": "Positive clearance requires two individual solids. Choose single-solid outputs or set the gap to 0.",
           "create": "Subtract",
           "update": "Update subtraction",
           "cancel": "Cancel",
@@ -1998,7 +2041,28 @@
           "drillPointDescription": "Add a conical drill-point tip below the blind depth.",
           "tipAngle": "Tip angle",
           "tipAngleDescription": "Enter an included angle from 60 to 180 degrees or a variable expression. 118 degrees matches a standard twist drill; 180 degrees is flat.",
-          "invalidTipAngle": "Enter a tip angle from 60 to 180 degrees."
+          "invalidTipAngle": "Enter a tip angle from 60 to 180 degrees.",
+          "pattern": {
+            "enable": "Linear pattern",
+            "description": "Repeat one selected center at a fixed pitch.",
+            "secondDirection": "Second pattern direction",
+            "count": "Count",
+            "pitch": "Pitch",
+            "angle": "Pattern angle",
+            "secondCount": "Second count",
+            "secondPitch": "Second pitch",
+            "secondAngle": "Second pattern angle",
+            "angleDescription": "Measured from sketch +X toward +Y.",
+            "selectSeed": "Select exactly one sketch point for the pattern.",
+            "invalidCount": "Enter a whole number from 2 to {max, number}, including the seed.",
+            "invalidTotal": "Use at most {max, number} holes across both directions.",
+            "invalidPitch": "Enter a length greater than 10⁻⁹ mm and at most 1,000,000 mm.",
+            "invalidAngle": "Enter an angle or an angle expression.",
+            "parallelDirections": "Choose an angle that is nonparallel to the first direction.",
+            "invalidLayout": "Enter a layout with distinct hole centers.",
+            "span": "{count, number} holes · {first} center-to-center span",
+            "gridSpan": "{count, number} holes · {first} by {second} center-to-center spans"
+          }
         },
         "createSphere": "Create sphere",
         "sphere": {
@@ -2322,6 +2386,9 @@
         "importSketch": "Import sketch…",
         "library": "Library…",
         "extensions": "Plugins…",
+        "gridfinity": "Gridfinity…",
+        "fusionRecovery": "Recover Fusion bodies…",
+        "printPlates": "Print plates…",
         "openingProjects": "Opening projects…",
         "projectCreationFailed": "Could not create a project. The current project remains open.",
         "projectNavigationFailed": "Finish or cancel the current edit and wait for saving to complete, then open Projects again.",
@@ -2613,6 +2680,44 @@
       "autoHideConsumedSketches": "Automatically hide sketches used by successful Extrude features",
       "autoHideDescription": "Manual visibility choices are preserved. Sketches remain visible while you edit them.",
       "close": "Close settings",
+      "controls": {
+        "title": "Controls",
+        "camera": "Viewport navigation",
+        "middleDrag": "Middle-button drag",
+        "rightDrag": "Right-button drag",
+        "orbit": "Orbit",
+        "pan": "Pan",
+        "zoom": "Zoom",
+        "orbitSpeed": "Orbit speed",
+        "panSpeed": "Pan speed",
+        "zoomSpeed": "Zoom speed",
+        "speedValue": "{speed, number}×",
+        "zoomToCursor": "Zoom toward the pointer",
+        "reverseZoom": "Reverse zoom direction",
+        "resetNavigation": "Reset navigation",
+        "shortcuts": "Keyboard shortcuts",
+        "command": "Command",
+        "shortcut": "Shortcut",
+        "shortcutHelp": "Focus the shortcut field and press a letter, number, or function key, with optional Ctrl/⌘, Alt, or Shift. Tab leaves the field.",
+        "unassignedShortcut": "Unassigned",
+        "shortcutConflict": "This shortcut is assigned to {command}. Clear that binding first.",
+        "unsupportedShortcut": "This key combination is reserved or unavailable. Choose a different shortcut.",
+        "clearShortcut": "Clear shortcut",
+        "resetShortcut": "Reset shortcut",
+        "resetAllShortcuts": "Reset all shortcuts",
+        "spaceMouse": "SpaceMouse",
+        "connect": "Connect SpaceMouse",
+        "disconnect": "Disconnect SpaceMouse",
+        "deviceStatus": {
+          "idle": "Connect a SpaceMouse for viewport navigation in this tab.",
+          "connecting": "Waiting for a SpaceMouse connection.",
+          "connected": "SpaceMouse connected. Move the pointer over a viewport to navigate.",
+          "disconnecting": "Disconnecting SpaceMouse.",
+          "disconnected": "SpaceMouse disconnected. Reconnect it to resume.",
+          "failed": "SpaceMouse connection failed. Check that the device is available and try again.",
+          "unavailable": "SpaceMouse requires a browser with WebHID support. Mouse and keyboard navigation are available."
+        }
+      },
       "compactTreeDescription": "On small screens, use Show model tree above the task panel. Desktop panel widths and visibility are retained.",
       "description": "Appearance, workspace, and export preferences are saved in this browser. Project units are saved in the project.",
       "done": "Done",
@@ -3686,6 +3791,9 @@
       "f3dSummary": "Recovered {bodies} exact bodies, {sketches} editable sketches and {parameters} numeric parameters.",
       "f3dEditableExtrusion": "The circular extrusion matches the measured source body and will remain an editable native feature.",
       "f3dExactFallback": "Recovered bodies retain exact geometry. Unsupported feature history remains unavailable.",
+      "recoveryHint": "After applying, use Recover Fusion bodies in the application menu to rebuild supported solids as editable features. Source records do not reliably identify individual bodies.",
+      "exactOnly": "Keep exact bodies only",
+      "exactOnlyDetail": "Skip editable sketches, variables and extrusion conversion. Use this if a recovered record prevents import.",
       "f3dUnsupported": "Unsupported or adapted records: {count}",
       "f3dUnitEvidence": "F3D internal centimeters were converted to millimeters; no unit override is applied.",
       "f3dUnitDescription": "F3D declares internal centimeter coordinates. The importer recovers supported exact bodies and reports unsupported records."
@@ -4430,17 +4538,32 @@
     },
     "extensions": {
       "title": "Plugins",
-      "description": "Install local declarative UI plugins for commands and interactive calculators. Plugins have no access to projects or the network.",
+      "description": "Install local calculators or modeling commands. Create your own plugin in Scripts and macros.",
       "close": "Close plugins",
       "loading": "Loading installed plugins…",
       "empty": "No plugins installed. Download the example to try a fit-clearance calculator.",
       "installFile": "Install plugin…",
       "fileLabel": "Choose plugin package (.vsui.json)",
       "reviewTitle": "Review plugin",
-      "reviewDescription": "This plugin can add commands and display an isolated panel. Installation is local to this browser.",
+      "reviewDescription": "Review the requested capabilities. Files stay in this browser profile. Publisher identity is unverified.",
       "permissions": "Capabilities",
       "capabilityCommand": "Add commands",
       "capabilityPanel": "Display an isolated panel",
+      "capabilityRecipe": "Run isolated TypeScript on request. Only you can apply the proposed geometry.",
+      "inspectCommand": "View source for {label}",
+      "license": "License — {license}",
+      "runTitle": "Plugin — {name}",
+      "runHelp": "Review the installed source. Run it in isolation to validate new geometry. Apply adds the result to your project in one undoable step.",
+      "packageScript": "Package as plugin",
+      "packageHelp": "This file includes the entire script and any exported design data. Use a unique ID such as com.example.spacers and a version such as 1.0.0. Install the file from Plugins.",
+      "metadata": {
+        "name": "Plugin name",
+        "id": "Plugin ID",
+        "version": "Plugin version",
+        "license": "License"
+      },
+      "invalidMetadata": "Enter a name and license, a lowercase ID such as com.example.spacers and a version such as 1.0.0.",
+      "downloadPlugin": "Download plugin",
       "installAndEnable": "Install and enable",
       "cancel": "Cancel",
       "enabled": "Enabled",
@@ -4461,7 +4584,7 @@
       "resetStoreDescription": "Remove local plugin packages and permissions to recover the plugin store. Projects stay unchanged.",
       "version": "Version {version}",
       "errors": {
-        "invalidPackage": "This is not a supported declarative UI plugin package.",
+        "invalidPackage": "Choose a valid VibeShape calculator or design recipe package.",
         "packageTooLarge": "The plugin package exceeds the 64 KiB limit.",
         "invalidUtf8": "The plugin file must contain valid UTF-8 text.",
         "integrityMismatch": "The saved plugin package failed its integrity check. Reinstall the original file.",
@@ -4913,6 +5036,45 @@
       "saved": "Customizer saved.",
       "failed": "Could not save the customizer."
     },
+    "fusionRecovery": {
+      "title": "Recover Fusion bodies",
+      "description": "Rebuild a measured F3D solid as an independent editable copy. Preview checks the shape against the imported body. Applying hides the original and keeps its exact source. Undo restores it.",
+      "body": "Imported body",
+      "option": "{index}. {name} · {filename}",
+      "empty": "Import an F3D file or show its original exact body in the model tree first.",
+      "proposal": "{operation} · {width, number} × {depth, number} × {height, number} mm. Check the preview. Measurements cannot recover the original constraints or prove an identical shape.",
+      "box": "Box",
+      "cylinder": "Cylinder",
+      "sphere": "Sphere",
+      "chamfer": "Cylinder with matching end chamfers",
+      "tube": "Cylinder with a through bore",
+      "drilledBox": "Box with a through bore",
+      "unsupported": "No supported reconstruction matches this body. Keep the exact solid and add new features to it. Recovery recognizes axis-aligned boxes, spheres, upright cylinders, centered bores and matching cylinder end chamfers.",
+      "mismatch": "The rebuilt shape differs from the imported body. The exact solid is unchanged."
+    },
+    "nativeTemplates": {
+      "preview": "Preview geometry",
+      "previewing": "Checking geometry…",
+      "apply": "Add to project",
+      "cancel": "Cancel",
+      "stale": "The project changed. Preview again before applying.",
+      "failed": "The model could not be rebuilt. Check the dimensions and project history.",
+      "unavailable": "The preview could not be displayed.",
+      "geometry": "Generated solid",
+      "summary": "{count, number} editable features · {volume, number} mm³ · One Undo removes the entire result.",
+      "gridTitle": "Gridfinity",
+      "gridDescription": "Choose a lipless bin, a divided tray or an open baseplate. Each cell has a 42 mm pitch. Bin height stays editable in Variables.",
+      "kind": "Template",
+      "bin": "Open bin",
+      "tray": "Divided tray",
+      "plate": "Baseplate",
+      "columns": "Columns",
+      "rows": "Rows",
+      "height": "Height (7 mm units)",
+      "wall": "Wall thickness (mm)",
+      "dimensions": "{width, number} × {depth, number} × {height, number} mm",
+      "invalid": "Use 1–4 whole cells per side, 1–16 height units and walls from 0.8 to 3 mm."
+    },
     "designRecipes": {
       "title": "Scripts and macros",
       "description": "Export modeling history as TypeScript, record new History items, or run a script and inspect its validated geometry before applying.",
@@ -4924,7 +5086,7 @@
       "code": "TypeScript source",
       "recording": "Recording new History items. Close this dialog, model normally, then return here to stop.",
       "recordingScope": "Recording captures new item identities and copies their dependencies and variables. Edits to existing items are not recorded.",
-      "runtime": "Scripts run in an isolated interpreter with no browser, storage, network, time, or random access. Use loops and Math, then export default a VibeShape recipe. Source is session-only; saved features do not rerun the script.",
+      "runtime": "Scripts run in an isolated interpreter with no browser, storage, network, time, or random access. Use loops and Math, then export default a VibeShape recipe. Saved features do not rerun the script.",
       "exportReady": "Design script ready. Review or download the source.",
       "recorded": "Recorded {count} new items and included {dependencies} dependency items.",
       "previewReady": "Geometry validated: {features} features, {sketches} sketches, {variables} variables will be appended.",

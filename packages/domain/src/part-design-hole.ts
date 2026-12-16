@@ -3,6 +3,7 @@ import { type BodyReference, bodyReferenceSchema } from "./body-reference"
 import type { FeatureParameters, FeatureRecord } from "./feature-graph"
 import { featureTypeDescriptorSchema } from "./feature-type-contracts"
 import type { TrustedFeatureTypeHandler } from "./feature-type-registry"
+import { holePatternSchema, holePatternTranslations, resolveHolePattern } from "./hole-pattern"
 import { type FeatureId, sketchEntityIdSchema, sketchIdSchema } from "./identifiers"
 import { angleQuantitySchema, lengthQuantitySchema } from "./units"
 import {
@@ -161,15 +162,25 @@ export const holeTipAngleSchema = angleQuantitySchema.refine(
  * depth to the shoulder; the conical tip extends beyond it by radius / tan(tipAngle / 2).
  * Through-all holes have no drill point and keep the version 3 recess contract.
  */
+const blindHoleParametersV4Schema = blindHoleParametersV2Schema
+  .extend({ treatment: holeTreatmentSchema, tipAngle: holeTipAngleSchema })
+  .strict()
+const throughAllHoleParametersV4Schema = throughAllHoleParametersV2Schema
+  .extend({ treatment: holeTreatmentSchema })
+  .strict()
 export const holeFeatureParametersV4Schema = z
-  .discriminatedUnion("extent", [
-    blindHoleParametersV2Schema
-      .extend({ treatment: holeTreatmentSchema, tipAngle: holeTipAngleSchema })
-      .strict(),
-    throughAllHoleParametersV2Schema.extend({ treatment: holeTreatmentSchema }).strict(),
-  ])
+  .discriminatedUnion("extent", [blindHoleParametersV4Schema, throughAllHoleParametersV4Schema])
   .superRefine(holeRecessIssues)
 export type HoleFeatureParametersV4 = Readonly<z.infer<typeof holeFeatureParametersV4Schema>>
+
+const holePatternFields = { pattern: holePatternSchema, pointIds: z.tuple([sketchEntityIdSchema]) }
+export const holeFeatureParametersV5Schema = z
+  .discriminatedUnion("extent", [
+    blindHoleParametersV4Schema.extend(holePatternFields),
+    throughAllHoleParametersV4Schema.extend(holePatternFields),
+  ])
+  .superRefine(holeRecessIssues)
+type HoleFeatureParametersV5 = Readonly<z.infer<typeof holeFeatureParametersV5Schema>>
 
 export const holeFeatureType = featureTypeDescriptorSchema.parse({
   schemaVersion: 0,
@@ -207,13 +218,21 @@ export const holeFeatureTypeV4 = featureTypeDescriptorSchema.parse({
   type: { ...holeFeatureTypeV2.type, schemaVersion: 4 },
 })
 
-/** Every registered Hole version; editor and registry consumers enumerate holes from this list. */
-export const holeFeatureTypes = [
-  holeFeatureType,
-  holeFeatureTypeV2,
-  holeFeatureTypeV3,
-  holeFeatureTypeV4,
+export const holeFeatureTypeV5 = featureTypeDescriptorSchema.parse({
+  ...holeFeatureTypeV2,
+  type: { ...holeFeatureTypeV2.type, schemaVersion: 5 },
+})
+
+const holeSchemas = [
+  [holeFeatureType, holeFeatureParametersSchema],
+  [holeFeatureTypeV2, holeFeatureParametersV2Schema],
+  [holeFeatureTypeV3, holeFeatureParametersV3Schema],
+  [holeFeatureTypeV4, holeFeatureParametersV4Schema],
+  [holeFeatureTypeV5, holeFeatureParametersV5Schema],
 ] as const
+
+/** Every registered Hole version; editor and registry consumers enumerate holes from this list. */
+export const holeFeatureTypes = holeSchemas.map(([descriptor]) => descriptor)
 
 /** True for any registered Hole version, independent of whether its parameters still parse. */
 export function isHoleFeatureRecord(feature: Pick<FeatureRecord, "type">) {
@@ -237,30 +256,17 @@ export function readHoleFeatureParameters(
   | HoleFeatureParametersV2
   | HoleFeatureParametersV3
   | HoleFeatureParametersV4
+  | HoleFeatureParametersV5
   | null {
-  const schema = isHoleType(feature)
-    ? holeFeatureParametersSchema
-    : isHoleType(feature, holeFeatureTypeV2.type)
-      ? holeFeatureParametersV2Schema
-      : isHoleType(feature, holeFeatureTypeV3.type)
-        ? holeFeatureParametersV3Schema
-        : isHoleType(feature, holeFeatureTypeV4.type)
-          ? holeFeatureParametersV4Schema
-          : null
-  if (!schema) return null
-  const parsed = schema.safeParse(feature.parameters)
-  return parsed.success ? parsed.data : null
+  const parsed = holeSchemas
+    .find(([descriptor]) => isHoleType(feature, descriptor.type))?.[1]
+    .safeParse(feature.parameters)
+  return parsed?.success ? parsed.data : null
 }
 
 export function readHoleBodyTarget(
   feature: Pick<FeatureRecord, "type" | "parameters">,
 ): BodyReference | null {
-  if (
-    !isHoleType(feature, holeFeatureTypeV2.type) &&
-    !isHoleType(feature, holeFeatureTypeV3.type) &&
-    !isHoleType(feature, holeFeatureTypeV4.type)
-  )
-    return null
   const parsed = readHoleFeatureParameters(feature)
   return parsed && "targetBody" in parsed ? parsed.targetBody : null
 }
@@ -545,16 +551,50 @@ export const holeFeatureTypeHandlerV4: TrustedFeatureTypeHandler = {
   },
 }
 
+export const holeFeatureTypeHandlerV5: TrustedFeatureTypeHandler = {
+  type: holeFeatureTypeV5.type,
+  parametersSchema: holeFeatureParametersV5Schema,
+  resolveParameters(parameters, variables) {
+    const parsed = holeFeatureParametersV5Schema.safeParse(parameters)
+    if (!parsed.success) return { ok: true, parameters }
+    const { pattern, ...base } = parsed.data
+    const resolved = resolveDrillPointHole(base, variables)
+    if (!resolved.ok) return resolved
+    const layout = resolveHolePattern(pattern, variables)
+    return layout.ok
+      ? {
+          ok: true,
+          parameters: {
+            ...holeFeatureParametersV4Schema.parse(resolved.parameters),
+            pattern: layout.pattern,
+          },
+        }
+      : expressionFailure(layout.path, layout.diagnostic)
+  },
+  validateFeature(feature) {
+    const { pattern: _pattern, ...parameters } = holeFeatureParametersV5Schema.parse(
+      feature.parameters,
+    )
+    return holeFeatureTypeHandlerV4.validateFeature?.({ ...feature, parameters }) ?? []
+  },
+  contentParameters(parameters) {
+    const { pattern, ...base } = holeFeatureParametersV5Schema.parse(parameters)
+    const content = holeFeatureTypeHandlerV4.contentParameters?.(base)
+    return { ...(content as object), translations: holePatternTranslations(pattern) }
+  },
+}
+
 /**
  * The single owner of the Hole version route for new and edited records, in priority order:
- * a tip angle authors v4; a saved v4 stays v4; a recess treatment authors v3; a saved v3 stays
- * v3; an exact `targetBody` authors v2; otherwise legacy whole-result v1.
+ * a pattern authors v5; a tip angle or saved v4 selects v4; a recess treatment or saved v3
+ * selects v3; an exact `targetBody` selects v2; otherwise legacy whole-result v1.
  */
 export function authoredHoleFeatureType(
   savedType: FeatureRecord["type"] | null,
   parameters: object,
 ) {
   const saved = savedType ? { type: savedType } : null
+  if ("pattern" in parameters) return holeFeatureTypeV5.type
   if ("tipAngle" in parameters || (saved && isHoleType(saved, holeFeatureTypeV4.type)))
     return holeFeatureTypeV4.type
   if ("treatment" in parameters || (saved && isHoleType(saved, holeFeatureTypeV3.type)))

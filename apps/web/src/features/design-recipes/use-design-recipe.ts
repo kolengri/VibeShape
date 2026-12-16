@@ -13,12 +13,21 @@ import { applyDesignRecipePreview, previewDesignRecipe } from "./design-recipe-p
 import { runDesignScript } from "./script-client"
 import { designScriptExample } from "./script-example"
 
+export type PluginRecipe = Readonly<{
+  name: string
+  source: string
+  authorized: () => boolean
+}>
+
 export function useDesignRecipe(
   controller: DocumentControllerState,
   onOpenChange: (open: boolean) => void,
+  plugin?: PluginRecipe,
 ) {
   const t = useTranslations("app.designRecipes")
-  const [code, setCode] = useState("")
+  const extensions = useTranslations("app.extensions")
+  const [draft, setCode] = useState("")
+  const code = plugin?.source ?? draft
   const [recording, setRecording] = useState<MacroRecording | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -34,6 +43,13 @@ export function useDesignRecipe(
     controller.report?.mode === "read-write" &&
     controller.saveStatus !== "saving"
   useEffect(() => () => operation.current?.abort(), [])
+  const allowed = () => {
+    if (!plugin || plugin.authorized()) return true
+    setError(extensions("errors.permissionDenied"))
+    setPrepared(null)
+    setStatus(null)
+    return false
+  }
   const fail = (value: unknown) => setError(value instanceof Error ? value.message : t("failed"))
   const capture = () => {
     const result = exportDesignRecipe(snapshot)
@@ -81,7 +97,7 @@ export function useDesignRecipe(
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
   const preview = async () => {
-    if (locked.current) return
+    if (locked.current || !writable || !allowed()) return
     locked.current = true
     const abort = new AbortController()
     operation.current = abort
@@ -91,7 +107,9 @@ export function useDesignRecipe(
     setStatus(null)
     try {
       const recipe = await runDesignScript(code, abort.signal)
+      if (abort.signal.aborted || !allowed()) return
       const result = await previewDesignRecipe(recipe, abort.signal)
+      if (abort.signal.aborted || !allowed()) return
       setPrepared(result)
       setStatus(
         t("previewReady", {
@@ -109,7 +127,7 @@ export function useDesignRecipe(
     }
   }
   const apply = async () => {
-    if (locked.current || !prepared) return
+    if (locked.current || !prepared || !current || !writable || !allowed()) return
     locked.current = true
     setPhase("apply")
     setError(null)

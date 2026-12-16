@@ -68,6 +68,28 @@ export type TreatmentValues = {
   /** Fillet only: linear radius laws keyed by their selected edge target. */
   variableRadii: readonly FilletVariableRadiusDraft[]
 }
+export type TreatmentTransfer = Pick<
+  TreatmentValues,
+  "targetFeatureId" | "distance" | "scope" | "references" | "targets"
+>
+
+export function transferTreatment(
+  values: TreatmentValues,
+  selected: TreatmentValues | null,
+): TreatmentTransfer {
+  const { targetFeatureId, distance, scope, references } = values
+  const { targets } = scope === "all" ? withTreatmentScope(values, "selected", selected) : values
+  return {
+    targetFeatureId,
+    distance,
+    scope,
+    references,
+    targets: targets.map((target) =>
+      target.kind === "edge" ? { kind: "edge", edge: target.edge } : target,
+    ),
+  }
+}
+
 export type TreatmentIssues = Partial<Record<keyof TreatmentValues, string>>
 type TreatmentValidationCopy = EdgeTreatmentFormCopy & {
   missingCatalogue: string

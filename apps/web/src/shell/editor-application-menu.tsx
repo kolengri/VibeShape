@@ -1,8 +1,11 @@
 import type { DocumentControllerState } from "../document/document-controller"
 import { DocumentExportDialog } from "../document/document-export-dialog"
+import { GridfinityDialog } from "../features/design-recipes/gridfinity-dialog"
+import { FusionRecoveryDialog } from "../features/import/fusion-recovery-dialog"
 import { ImportDialog } from "../features/import/import-dialog"
 import { LibraryDialog } from "../features/library/library-dialog"
 import { PlanarImportDialog } from "../features/planar-import/import-dialog"
+import { PrintPlatesDialog } from "../printing/print-plates-dialog"
 import { ApplicationMenu, type ApplicationMenuDialogProps } from "./application-menu"
 import { ExtensionsDialog } from "./extensions-dialog"
 import { useViewerPreferences } from "./viewer-preferences"
@@ -74,7 +77,30 @@ function EditorApplicationDialogs({
         onOpenChange={onOpenChange}
         onCloseAutoFocus={onCloseAutoFocus}
       />
+      {dialog === "gridfinity" && (
+        <GridfinityDialog
+          controller={controller}
+          onOpenChange={onOpenChange}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      )}
+      {dialog === "print-plates" && (
+        <PrintPlatesDialog
+          controller={controller}
+          open
+          onOpenChange={onOpenChange}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      )}
+      {dialog === "fusion-recovery" && (
+        <FusionRecoveryDialog
+          controller={controller}
+          onOpenChange={onOpenChange}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      )}
       <ExtensionsDialog
+        controller={controller}
         open={dialog === "extensions"}
         onOpenChange={onOpenChange}
         onCloseAutoFocus={onCloseAutoFocus}

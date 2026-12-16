@@ -11,10 +11,16 @@ This document describes the target contract accepted with reduced scope by [ADR-
 [ADR-0109](../adr/0109-local-declarative-ui-plugins.md) adds the first installable product subset:
 local data-only `.vsui.json` workspace plugins with commands and bounded numeric calculator panels.
 The manager validates and integrity-pins packages, reviews UI capabilities, retains a bounded local
-installation store, and revokes active sessions on disable/removal or cross-tab changes. It executes
-only a host-owned renderer in an opaque iframe, not package code. See [UI plugins](../product/ui-plugins.md)
+installation store, and revokes active sessions on disable/removal or cross-tab changes. For calculator commands
+it runs a host-owned renderer in an opaque iframe. See [UI plugins](../product/ui-plugins.md)
 for the format, limits and workflow. This experimental profile has no document or MCP access and is
 separate from the future executable `.vsext` contract described below.
+
+[ADR-0163](../adr/0163-local-design-recipe-plugins.md) adds an independent `design-recipe`
+profile. The manager stores immutable source with command and preview grants. On request,
+the [recipe interpreter](../adr/0146-isolated-design-recipes-and-macros.md) produces data for
+host validation. Only explicit Apply can append registered features to the active design.
+The document has no dependency on the installed package.
 
 ## Goals and non-goals
 

@@ -59,6 +59,17 @@ async function inspectPreparedSource(prepared: PreparedImportSource) {
     }),
   )
 }
+function sourceForApply(source: PreparedImportSource, exactOnly: boolean) {
+  return exactOnly && source.representation === "exact-solid"
+    ? { ...source, f3d: undefined }
+    : source
+}
+
+function importFileOptions(file: File | null) {
+  const format = file ? importFormat(file.name) : null
+  return { format, requiresUnits: format !== "3mf" && format !== "f3d" }
+}
+
 export function useImportTask({
   context,
   disabled,
@@ -77,6 +88,7 @@ export function useImportTask({
   const [ready, setReady] = useState<ReadyImport | null>(null)
   const [activity, setActivity] = useState<Activity>("idle")
   const [message, setMessage] = useState<string | null>(null)
+  const [exactOnly, setExactOnly] = useState(false)
   const [previewReady, setPreviewReady] = useState(false)
   const lock = useRef(false),
     active = useRef(true)
@@ -87,6 +99,7 @@ export function useImportTask({
     }
   }, [])
   const clear = () => {
+    setExactOnly(false)
     setReady(null)
     setPreviewReady(false)
     setMessage(null)
@@ -114,8 +127,7 @@ export function useImportTask({
       publish(() => setActivity("idle"))
     }
   }
-  const format = file ? importFormat(file.name) : null
-  const requiresUnits = format !== "3mf" && format !== "f3d"
+  const { format, requiresUnits } = importFileOptions(file)
   const actionEnabled = !disabled && activity === "idle"
   const canInspect = actionEnabled && hasImportSourceUnitIntent(file, unit)
   const inspect = async () => {
@@ -144,7 +156,7 @@ export function useImportTask({
         setMessage(null)
         const transaction = createImportTransaction(
           ready.context,
-          ready.prepared,
+          sourceForApply(ready.prepared, exactOnly),
           ready.inspection,
           copy.featureLabel(ready.prepared.filename),
         )
@@ -166,6 +178,8 @@ export function useImportTask({
     activity,
     message: stale ? copy.staleRevision : message,
     stale,
+    exactOnly,
+    setExactOnly,
     previewReady,
     canInspect,
     canApply: actionEnabled && ready !== null && previewReady && !stale,

@@ -36,7 +36,7 @@ import type {
   GeometryKernelEngine,
 } from "@vibeshape/geometry-worker/engine"
 import { preparePrintMeshes } from "@vibeshape/print-analysis"
-import type { PrintPreparationSettings } from "@vibeshape/protocol"
+import type { PrintPlateExport, PrintPreparationSettings } from "@vibeshape/protocol"
 import {
   assemblyConstraintFailureSchema,
   DOCUMENT_PROTOCOL_VERSION,
@@ -72,6 +72,7 @@ import {
   exportIncludesMesh,
 } from "./mesh-source-export"
 import { inspectMeshSource, rebuildImportedMesh } from "./mesh-source-import"
+import { placePrintPlateBody } from "./print-plate-placement"
 import { createSketchDisplayRecords } from "./sketch-display"
 import { validateRebuildSourceMaterialization } from "./source-materialization"
 import {
@@ -265,7 +266,7 @@ async function exportThreeMfDocument(
   state: FeatureRebuildState,
   features: readonly FeatureEvaluationDependency[],
   names: ReadonlyMap<string, string>,
-  settings?: PrintPreparationSettings,
+  options: { settings?: PrintPreparationSettings; plate?: PrintPlateExport },
   textureOptions?: TextureExportRequestOptions,
 ) {
   const result = await collectDocumentPrintMeshes(
@@ -277,14 +278,17 @@ async function exportThreeMfDocument(
   )
   validatePrintMeshExportIdentity(result, features)
   const labels = new Map(document.features.map(({ id, label }) => [id, label]))
-  const meshes = result.meshes.map((mesh, index) => ({
-    name: exportBodyName(mesh, names) ?? labels.get(mesh.featureId) ?? `Body ${index + 1}`,
-    vertices: [...mesh.vertices],
-    triangles: [...mesh.triangles],
-  }))
-  const printPreparation = settings ? preparePrintMeshes({ meshes, settings }) : undefined
+  const meshes = result.meshes.map((mesh, index) => {
+    const name = exportBodyName(mesh, names) ?? labels.get(mesh.featureId) ?? `Body ${index + 1}`
+    const vertices = [...mesh.vertices]
+    if (options.plate) placePrintPlateBody(name, vertices, options.plate, index)
+    return { name, vertices, triangles: [...mesh.triangles] }
+  })
+  const printPreparation = options.settings
+    ? preparePrintMeshes({ meshes, settings: options.settings })
+    : undefined
   const exported = writeThreeMfMeshes({
-    title: document.name,
+    title: options.plate?.title ?? document.name,
     meshes: printPreparation?.meshes ?? meshes,
     assembly: meshes.length > 1 || Boolean(printPreparation),
   })
@@ -359,7 +363,10 @@ function writeDocumentExport(
       state,
       features,
       names,
-      request.printPreparation,
+      {
+        ...(request.printPreparation ? { settings: request.printPreparation } : {}),
+        ...(request.printPlate ? { plate: request.printPlate } : {}),
+      },
       textureOptions,
     )
   if (hasMeshes) return exportDocumentMeshStl(engine, document.id, state, features, textureOptions)

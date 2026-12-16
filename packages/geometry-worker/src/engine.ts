@@ -1,4 +1,5 @@
 import {
+  booleanClearanceContentParametersSchema,
   booleanFeatureContentParametersSchema,
   boxFeatureContentParametersSchema,
   type ChamferFeatureContentParametersV3,
@@ -250,6 +251,7 @@ import {
 } from "./occt-shapes"
 import { shellOcctShape } from "./occt-shell"
 import { inspectOcctSourceImport, rebuildOcctSourceImport } from "./occt-source-import"
+import { cutOcctShapeWithClearance, SubtractClearanceError } from "./occt-subtract-clearance"
 import { createOcctSweep } from "./occt-sweep"
 import { ThickenError, thickenOcctShape } from "./occt-thicken"
 import { threadOcctShape } from "./occt-thread"
@@ -437,6 +439,8 @@ const TORUS_FEATURE_TYPE_KEY =
   "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.torus#1"
 const BOOLEAN_FEATURE_TYPE_V2_KEY =
   "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.boolean#2"
+const BOOLEAN_FEATURE_TYPE_V3_KEY =
+  "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.boolean#3"
 const BOOLEAN_FEATURE_TYPE_KEY =
   "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.boolean#1"
 const FILLET_FEATURE_TYPE_KEY =
@@ -1110,7 +1114,9 @@ function planeSemanticRole(
   ])
 }
 
-type BooleanContentParameters = ReturnType<typeof booleanFeatureContentParametersSchema.parse>
+type BooleanContentParameters = ReturnType<typeof booleanFeatureContentParametersSchema.parse> & {
+  clearanceMm?: number
+}
 const CHAMFER_FEATURE_TYPE_V3_KEY =
   "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.chamfer#3"
 const FILLET_FEATURE_TYPE_V3_KEY =
@@ -1162,7 +1168,7 @@ type HoleContentParameters =
   | ReturnType<typeof holeFeatureContentParametersV4Schema.parse>
 
 function holeContentSchema(schemaVersion: number) {
-  if (schemaVersion === 4) return holeFeatureContentParametersV4Schema
+  if (schemaVersion === 4 || schemaVersion === 5) return holeFeatureContentParametersV4Schema
   return schemaVersion === 3
     ? holeFeatureContentParametersV3Schema
     : holeFeatureContentParametersSchema
@@ -1659,14 +1665,18 @@ function exactSubtractInputsAreValid(input: FeatureEvaluationInput) {
   return ordered && distinct
 }
 
-function parseExactBooleanFeature(input: FeatureEvaluationInput): FeatureParseResult {
+function parseExactBooleanFeature(
+  input: FeatureEvaluationInput,
+  clearance = false,
+): FeatureParseResult {
   if (!exactSubtractInputsAreValid(input))
     return invalidInputCardinality(
       "Exact Subtract requires two distinct ordered body slots from one or two producers.",
     )
-  const parameters = booleanFeatureContentParametersSchema.safeParse(
-    input.content.feature.parameters,
-  )
+  const schema = clearance
+    ? booleanClearanceContentParametersSchema
+    : booleanFeatureContentParametersSchema
+  const parameters = schema.safeParse(input.content.feature.parameters)
   return parameters.success
     ? { ok: true, feature: { kind: "boolean", parameters: parameters.data } }
     : featureFailure("invalid-feature-parameters", "Boolean content parameters are invalid.")
@@ -2851,6 +2861,7 @@ const FEATURE_PARSERS = new Map<string, (input: FeatureEvaluationInput) => Featu
   [SWEEP_FEATURE_TYPE_KEY, parseSweepFeature],
   [BOOLEAN_FEATURE_TYPE_KEY, parseBooleanFeature],
   [BOOLEAN_FEATURE_TYPE_V2_KEY, parseExactBooleanFeature],
+  [BOOLEAN_FEATURE_TYPE_V3_KEY, (input) => parseExactBooleanFeature(input, true)],
   [FILLET_FEATURE_TYPE_KEY, (input) => parseEdgeTreatmentFeature(input, "fillet")],
   [CHAMFER_FEATURE_TYPE_V3_KEY, parseChamferV3Feature],
   [FILLET_FEATURE_TYPE_V3_KEY, parseFilletV3Feature],
@@ -2897,6 +2908,10 @@ const FEATURE_PARSERS = new Map<string, (input: FeatureEvaluationInput) => Featu
   ],
   [
     "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.hole#4",
+    parseHoleFeatureV2,
+  ],
+  [
+    "org.vibeshape.core.part-design@0.1.0:org.vibeshape.feature.part-design.hole#5",
     parseHoleFeatureV2,
   ],
 ])
@@ -3195,11 +3210,14 @@ function createSelectedEdgeTreatmentShape(
 
 function createBooleanFeatureShape(
   opencascade: OpenCascadeInstance,
+  parameters: BooleanContentParameters,
   dependencyShapes: readonly Shape3D[],
 ) {
   const [target, tool] = dependencyShapes
   if (!target || !tool) throw new Error("Boolean dependency shapes are unavailable.")
-  return cutOcctShapes(opencascade, target, tool)
+  return parameters.clearanceMm === undefined
+    ? cutOcctShapes(opencascade, target, tool)
+    : cutOcctShapeWithClearance(opencascade, target, tool, parameters.clearanceMm)
 }
 
 type HoleCutterParameters = Readonly<{
@@ -3553,7 +3571,7 @@ function createFeatureShape(
     case "fdm":
       return createOcctFdmFeature(opencascade, feature.parameters, dependencyShapes[0])
     case "boolean": {
-      return createBooleanFeatureShape(opencascade, dependencyShapes)
+      return createBooleanFeatureShape(opencascade, feature.parameters, dependencyShapes)
     }
     case "hole":
       return createHoleFeatureShape(opencascade, feature.parameters, dependencyShapes)
@@ -5051,6 +5069,7 @@ const actionableGeometryErrors = [
   ScaleError,
   ThickenError,
   PressPullError,
+  SubtractClearanceError,
 ]
 
 function featureGeometryFailure(error: unknown, cleanupSucceeded: boolean) {

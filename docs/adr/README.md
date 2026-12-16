@@ -189,3 +189,9 @@ When a decision changes, do not rewrite its ADR retroactively. Create a new reco
 | [0160](0160-derived-engineering-drawings.md) | Accepted | Derived 2D drawings from exact HLR projection with SVG, R12 DXF and PDF writers and a per-device preset |
 | [0161](0161-rune-rust-edition.md) | Accepted for the Rune edition | Shared Rune UI, Rust CAD and sketch solvers, editable archives, worker previews and isolated TypeScript authoring |
 | [0162](0162-generative-design-solid-constraints.md) | Accepted | Generative Design solid selectors, BESO and FEM-verified edge rounding |
+| [0163](0163-local-design-recipe-plugins.md) | Accepted | User-packaged modeling commands with isolated preview and explicit application |
+| [0164](0164-sketch-point-hole-patterns.md) | Accepted | Editable one- and two-direction Hole patterns from a sketch point |
+| [0165](0165-saved-print-plates.md) | Accepted | Native project print layouts and per-plate 3MF placement |
+| [0166](0166-local-navigation-and-webhid-input.md) | Accepted | Local navigation preferences, shortcuts and WebHID motion |
+| [0167](0167-boolean-fit-clearance.md) | Accepted | Exact tool offset for Subtract with per-side fit clearance |
+| [0168](0168-native-template-replay.md) | Accepted | Native recipe replay for Gridfinity and Fusion reconstruction |

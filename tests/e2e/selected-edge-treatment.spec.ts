@@ -11,6 +11,60 @@ import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
 import { invokeModelCommand } from "./model-command-support"
 
+test("switches edge treatments from command search without committing intermediate drafts", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.goto("/")
+  await saved(page)
+  await invokeModelCommand(page, "Primitives", "Box")
+  await page.getByRole("button", { name: "Create box", exact: true }).click()
+  await expect(page.getByRole("treeitem", { name: "Box 1", exact: true })).toBeVisible()
+  await page.keyboard.press("s")
+  const search = page.getByRole("combobox", { name: "Search commands" })
+  await search.fill("round edges")
+  await search.press("Enter")
+  const fillet = page.getByRole("form", { name: "Create fillet" })
+  const chamfer = page.getByRole("form", { name: "Create chamfer" })
+  const choices = fillet.getByText("Keyboard choices", { exact: true })
+  await choices.focus()
+  await choices.click()
+  await fillet.getByRole("button", { name: "Box 1 · Edge 1", exact: true }).click()
+  await fillet.getByRole("combobox", { name: "Radius", exact: true }).fill("2 mm / 2")
+  await fillet.getByRole("button", { name: "Switch to Chamfer" }).click()
+  await expect(chamfer.getByRole("button", { name: "Remove Edge 1" })).toBeVisible()
+  await expect(chamfer.getByRole("combobox", { name: "Distance", exact: true })).toHaveValue(
+    "2 mm / 2",
+  )
+  await expect(
+    chamfer.getByRole("checkbox", { name: "Propagate along tangent edges" }),
+  ).toBeChecked()
+  await chamfer.getByRole("radio", { name: "All edges", exact: true }).check()
+  await chamfer.getByRole("button", { name: "Switch to Fillet" }).press("Enter")
+  await expect(fillet.getByRole("combobox", { name: "Radius", exact: true })).toBeFocused()
+  await expect(fillet.getByRole("radio", { name: "All edges", exact: true })).toBeChecked()
+  await fillet.getByRole("button", { name: "Switch to Chamfer" }).press("Enter")
+  await expect(chamfer.getByRole("combobox", { name: "Distance", exact: true })).toBeFocused()
+  await chamfer.getByRole("radio", { name: "Selected edges", exact: true }).check()
+  await chamfer.getByRole("button", { name: "Switch to Fillet" }).press("Enter")
+  await expect(fillet.getByRole("button", { name: "Remove Edge 1" })).toBeVisible()
+  await fillet.getByRole("button", { name: "Create fillet", exact: true }).click()
+  const item = page.getByRole("treeitem", { name: "Fillet 1", exact: true })
+  await expect(item).toBeVisible()
+  await item.click()
+  const edit = page.getByRole("form", { name: "Edit fillet" })
+  await expect(edit.getByRole("combobox", { name: "Radius", exact: true })).toHaveValue("2 mm / 2")
+  await expect(edit.getByRole("button", { name: "Switch to Chamfer" })).toHaveCount(0)
+  await edit.getByRole("button", { name: "Cancel", exact: true }).click()
+  await page
+    .getByRole("toolbar", { name: "Model commands" })
+    .getByRole("button", { name: "Undo", exact: true })
+    .click()
+  await expect(item).toHaveCount(0)
+  await expect(page.getByRole("treeitem", { name: "Chamfer 1", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("treeitem", { name: "Box 1", exact: true })).toBeVisible()
+})
+
 for (const operation of ["fillet", "chamfer"] as const) {
   test(`keeps selected ${operation} edges through upstream edits, undo, reopen and native backup`, async ({
     page,

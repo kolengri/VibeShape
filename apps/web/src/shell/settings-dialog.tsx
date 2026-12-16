@@ -22,6 +22,7 @@ import { DesktopMcpSettings } from "../desktop/desktop-mcp-settings"
 import type { DocumentControllerState } from "../document/document-controller"
 import { DocumentDisplayUnitsSettings } from "../document/document-display-units-dialog"
 import { exportFormatTitleKeys } from "../document/document-export-options"
+import { NavigationSettings } from "../navigation/navigation-settings"
 import { PrinterSettings } from "../printing/printer-settings"
 import { useViewerPreferences } from "./viewer-preferences"
 import { WorkspaceLayoutSettings } from "./workspace-layout-settings"
@@ -69,6 +70,7 @@ export function SettingsDialog({
   const categories = [
     { value: "appearance", label: t("appearance") },
     { value: "workspace", label: t("workspace") },
+    { value: "controls", label: t("controls.title") },
     { value: "printer", label: printerT("title") },
     { value: "project", label: t("project") },
     { value: "export", label: t("export") },
@@ -170,6 +172,9 @@ export function SettingsDialog({
               />
               <p className="text-xs text-muted-foreground">{t("autoHideDescription")}</p>
               <WorkspaceLayoutSettings />
+            </TabsContent>
+            <TabsContent value="controls">
+              <NavigationSettings />
             </TabsContent>
             <TabsContent
               forceMount

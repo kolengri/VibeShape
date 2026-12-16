@@ -499,3 +499,47 @@ it("replays saved appearance from an older checkpoint and refuses fallback befor
     "authority version boundary",
   )
 })
+
+it("replays print plates and refuses a V6 fallback that would discard saved plate authority", async () => {
+  const { payload } = partAppearanceJournalFixture()
+  const before = payload.snapshot
+  const saved = reduced(before, {
+    ...envelope(before),
+    schemaVersion: 6,
+    type: "org.vibeshape.document.metadata-changed",
+    change: {
+      kind: "print-plates.replace",
+      plates: [
+        {
+          id: id(555),
+          name: "Spare parts",
+          bed: { width: 220, depth: 220, height: 250, margin: 0 },
+          parts: [],
+        },
+      ],
+    },
+  })
+  const f = await databaseFixture(
+    {
+      events: [...payload.versionedEvents, saved.event],
+      head: saved.snapshot,
+      seed: null,
+      recoverySeed: before,
+    },
+    true,
+  )
+  const project = projectAuthorityRecordSchema.parse({
+    ...f.project,
+    upgradeRevision: payload.upgradeRevision,
+    textureUpgradeRevision: payload.textureUpgradeRevision,
+    sourceUpgradeRevision: payload.sourceUpgradeRevision,
+    repairUpgradeRevision: payload.repairUpgradeRevision,
+    appearanceUpgradeRevision: payload.appearanceUpgradeRevision,
+    printPlatesUpgradeRevision: saved.snapshot.revision,
+  })
+  expect((await recoverAuthoritySnapshot(f.database, project)).snapshot).toEqual(saved.snapshot)
+  f.events.delete(saved.snapshot.revision)
+  await expect(recoverAuthoritySnapshot(f.database, project)).rejects.toThrow(
+    "committed print plate authority",
+  )
+})

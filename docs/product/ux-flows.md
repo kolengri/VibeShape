@@ -556,7 +556,7 @@ Error wording, persistence, focus behavior, and recovery actions follow the [fee
 
 | Action | Shortcut |
 |---|---|
-| Command palette | `Ctrl/Cmd+K` |
+| Command palette | `Ctrl/Cmd+K` or `S` outside sketch editing and text entry |
 | Sketch shortcut toolbar | `S` while creating or editing a sketch |
 | Undo / redo | `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` |
 | Shortcut help | `F1` or the keyboard icon; searchable and generated from registered bindings |
@@ -685,6 +685,13 @@ recovery options. Apply stays disabled until a successful preview. Current commi
 the shared feature-preview path rebuild only the affected dependency branch while retaining other
 parts; edited descendants still rebuild and stale geometry is never substituted for a failed result.
 
+While creating a Fillet or Chamfer, **Switch to Chamfer** or **Switch to Fillet** starts a fresh
+preview with the same body, scope, edge or face references and primary size expression. This also
+retains the selected subset while viewing All edges. The destination uses its own defaults.
+Variable radius laws, direction overrides, side faces and secondary dimensions do not transfer.
+Switching never saves a feature. Cancel discards the draft, and only the final Create adds a history
+entry. Existing features keep their operation when edited.
+
 New Fillet and Chamfer tasks start in Selected edges scope with viewport picking active and a visible
 zero-selection count. A selected eligible body or face seeds its source body; an ineligible selected
 source never falls back to an unrelated body. A face does not imply a particular boundary edge.
@@ -811,11 +818,13 @@ alerts and disable downloads. Download SVG, DXF and PDF save the previewed sheet
 success in the footer; the dialog stays open for further formats. Settings persist per project on
 the device. Closing returns focus to the launching control. See [drawings](drawings.md).
 
-## Local UI plugins
+## Local plugins
 
-**VibeShape → Plugins…** installs a local declarative package after capability review, invokes its
-commands in an isolated calculator panel, and offers Disable/Remove. Reload retains installations
-without opening a panel. See [UI plugins](ui-plugins.md) for the supported profile and limits.
+**VibeShape → Plugins…** installs a local package after capability review. Commands open
+either a calculator panel or a read-only recipe with separate preview and apply actions.
+**Scripts and macros… → Package as plugin** exports a modeling command. Reload retains
+installations without running them. Disable or remove a command package from the manager.
+See [local plugins](ui-plugins.md) for both profiles and limits.
 
 ## Assembly and reusable components
 
@@ -1030,3 +1039,15 @@ The transient readout reserves space above the world axes and respects measured 
 Keyboard and Select Other pickers retain feature/subshape names for identification. Measure's
 searchable element picker includes the radius in circular and cylindrical element labels and shows
 both radius and diameter. Ellipses and splines do not receive an invented circular radius.
+
+## Preparing a part for printing
+
+1. Start from a [Gridfinity template](gridfinity.md) or inspect a [Fusion import](fusion-recovery.md).
+   Review the generated solid before adding the editable features.
+2. Place [repeated holes](hole-patterns.md) from a sketch point or use a mating solid as a
+   [Subtract tool with clearance](boolean-clearance.md).
+3. Open [Print plates](print-plates.md), assign parts, set poses and save the layouts.
+   Export each saved plate separately and check the placement in the slicer.
+
+Use [Settings → Controls](navigation-controls.md) to adjust the default viewport gestures,
+set keyboard shortcuts or connect a SpaceMouse in a supported browser.

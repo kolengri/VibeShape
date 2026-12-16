@@ -1,6 +1,6 @@
 import type { UiPluginManifest } from "./ui-plugin-package"
 
-export const sampleUiPlugin: UiPluginManifest = {
+export const sampleUiPlugin: Extract<UiPluginManifest, { profile: "declarative-ui" }> = {
   schemaVersion: 1,
   profile: "declarative-ui",
   id: "org.vibeshape.examples.print-fit",
@@ -54,12 +54,14 @@ export const sampleUiPlugin: UiPluginManifest = {
 }
 
 export function downloadSampleUiPlugin() {
-  const url = URL.createObjectURL(
-    new Blob([`${JSON.stringify(sampleUiPlugin, null, 2)}\n`], { type: "application/json" }),
-  )
+  downloadPlugin("print-fit", `${JSON.stringify(sampleUiPlugin, null, 2)}\n`)
+}
+
+export function downloadPlugin(name: string, json: string) {
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }))
   const anchor = document.createElement("a")
   anchor.href = url
-  anchor.download = "print-fit.vsui.json"
+  anchor.download = `${name}.vsui.json`
   anchor.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }

@@ -2,8 +2,11 @@ import { describe, expect, it } from "bun:test"
 import { isLocalDraftCommand, localOperationSchema } from "@vibeshape/automation-api/local-tools"
 import { commandActorSchema, createAngleQuantity } from "@vibeshape/domain"
 import { revolveFeatureTypeV7 } from "@vibeshape/domain/part-design"
-import { booleanFeatureTypeV2 } from "@vibeshape/domain/part-design-subtract"
+import { booleanFeatureTypeV2, booleanFeatureTypeV3 } from "@vibeshape/domain/part-design-subtract"
+import { vi } from "../../../../tests/unit/support/bun-test"
 import { createLocalCadCommand } from "./local-cad-command"
+import { inspectedFeature } from "./local-inspection.test-support"
+import { createLocalToolExecutor } from "./local-tool-executor"
 
 const id = (n: number) => `0195b5ac-b260-7a2c-8c33-${String(n).padStart(12, "0")}`
 const actor = commandActorSchema.parse({
@@ -126,4 +129,49 @@ describe("named exact-body draft commands", () => {
       }).success,
     ).toBe(false)
   })
+
+  it.each(["update_boolean", "update_body_subtract"] as const)(
+    "protects a saved fit clearance from %s",
+    async (tool) => {
+      const host = {
+        createDraft: vi.fn(),
+        inspectDraft: vi.fn().mockResolvedValue(inspectedFeature(booleanFeatureTypeV3.type)),
+        applyCommand: vi.fn().mockResolvedValue({ ok: true, value: {} }),
+        previewDraft: vi.fn(),
+        commitDraft: vi.fn(),
+        discardDraft: vi.fn(),
+      }
+      const executor = createLocalToolExecutor(
+        {
+          documentId: id(8),
+          revision: 7,
+          host,
+          readCad: vi.fn(),
+          readInfo: () => null,
+          exportRevisionBound: vi.fn(),
+        },
+        actor,
+      )
+      const operation = localOperationSchema.parse({
+        tool,
+        arguments:
+          tool === "update_boolean"
+            ? { ...common, dependencies: [id(4), id(5)], parameters: { operation: "subtract" } }
+            : { ...common, parameters: cases[0].parameters },
+      })
+      await expect(executor.execute(operation)).resolves.toMatchObject({
+        ok: false,
+        diagnostic: { code: "subtract-clearance-editor-only" },
+      })
+      host.inspectDraft.mockResolvedValue(undefined)
+      await expect(executor.execute(operation)).resolves.toMatchObject({
+        ok: false,
+        diagnostic: { code: "subtract-update-inspection-unavailable" },
+      })
+      expect(host.applyCommand).not.toHaveBeenCalled()
+      host.inspectDraft.mockResolvedValue(inspectedFeature(booleanFeatureTypeV2.type))
+      await expect(executor.execute(operation)).resolves.toMatchObject({ ok: true })
+      expect(host.applyCommand).toHaveBeenCalledTimes(1)
+    },
+  )
 })

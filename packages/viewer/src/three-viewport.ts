@@ -57,6 +57,11 @@ import {
 } from "./mesh-selection"
 import { ModelMeshPresentation } from "./model-meshes"
 import { NavigationActivity } from "./navigation-activity"
+import {
+  defaultNavigationPreferences,
+  type NavigationPreferences,
+  type SpatialNavigationMotion,
+} from "./navigation-preferences"
 import { preserveOrbitPivot } from "./orbit-pivot"
 import { orientationInsetPlacement } from "./orientation-inset"
 import { OrientationInsetInteraction } from "./orientation-inset-interaction"
@@ -76,6 +81,7 @@ import {
   type ViewerSection,
 } from "./section-view"
 import { SectionViewDecoration } from "./section-view-decoration"
+import { applySpatialCameraMotion } from "./spatial-navigation"
 import { ToolPlaneDecoration, type ViewerToolPlane } from "./tool-plane-decoration"
 import { captureViewportImage } from "./viewport-image"
 
@@ -559,6 +565,8 @@ export type GeometryViewport = Readonly<{
   ) => void
   setSketchNavigationElement: (element: HTMLElement | SVGSVGElement | null) => void
   setPointerOrbit: (enabled: boolean) => void
+  setNavigationPreferences?: (settings: NavigationPreferences) => void
+  applySpatialNavigation?: (motion: SpatialNavigationMotion, seconds: number) => void
   setInteractionMode: (mode: ViewerInteractionMode) => void
   setFeaturePreselection: (mesh: ViewerFeatureHighlight) => void
   setFeatureSelection: (mesh: ViewerFeatureHighlight) => void
@@ -1175,6 +1183,7 @@ class ThreeGeometryViewport implements GeometryViewport {
   readonly #orientationMarker = new OrientationMarker()
   readonly #orientationInteraction: OrientationInsetInteraction
   #controls: OrbitControls
+  #navigationPreferences = defaultNavigationPreferences
   readonly #translationControls: TransformControls
   readonly #translationObject = new Object3D()
   readonly #translationHelper: Object3D
@@ -1728,10 +1737,8 @@ class ThreeGeometryViewport implements GeometryViewport {
     const position = this.#camera.position.clone()
     const controls = new OrbitControls(this.#camera, null)
     controls.enableDamping = false
-    controls.zoomToCursor = true
     controls.mouseButtons.LEFT = MOUSE.ROTATE
-    controls.mouseButtons.MIDDLE = MOUSE.ROTATE
-    controls.mouseButtons.RIGHT = MOUSE.PAN
+    this.#applyNavigationPreferences(controls)
     controls.target.copy(target)
     this.#camera.position.copy(position)
     controls.enabled = enabled
@@ -1744,6 +1751,51 @@ class ThreeGeometryViewport implements GeometryViewport {
     controls.addEventListener("start", this.#onControlsStart)
     controls.addEventListener("end", this.#onControlsEnd)
     return controls
+  }
+
+  #applyNavigationPreferences(controls: OrbitControls) {
+    const settings = this.#navigationPreferences
+    const action = { orbit: MOUSE.ROTATE, pan: MOUSE.PAN, zoom: MOUSE.DOLLY }
+    controls.mouseButtons.MIDDLE = action[settings.middleDrag]
+    controls.mouseButtons.RIGHT = action[settings.rightDrag]
+    controls.rotateSpeed = settings.orbitSpeed
+    controls.panSpeed = settings.panSpeed
+    controls.zoomSpeed = settings.zoomSpeed * (settings.reverseZoom ? -1 : 1)
+    controls.zoomToCursor = settings.zoomToCursor
+  }
+
+  setNavigationPreferences(settings: NavigationPreferences) {
+    this.#navigationPreferences = settings
+    this.#applyNavigationPreferences(this.#controls)
+  }
+
+  #hasActiveNavigationGesture() {
+    return (
+      this.#pointerDown ||
+      this.#pointerOrbit ||
+      this.#controlsNavigationOrientation ||
+      this.#translationGizmoInteracting ||
+      this.#angularGizmoInteracting
+    )
+  }
+
+  applySpatialNavigation(motion: SpatialNavigationMotion, seconds: number) {
+    if (
+      this.#disposed ||
+      this.#contextLost ||
+      !this.#controls.enabled ||
+      this.#sketchProjection ||
+      this.#hasActiveNavigationGesture()
+    )
+      return
+    applySpatialCameraMotion(
+      this.#camera,
+      this.#controls.target,
+      motion,
+      seconds,
+      this.#navigationPreferences,
+    )
+    this.#controls.update()
   }
 
   #setCameraUp(up: ViewerVector3) {

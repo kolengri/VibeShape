@@ -87,6 +87,13 @@ function sortByRecent(
     .map(({ command }) => command)
 }
 
+function searchTerm(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[-\s]+/g, " ")
+}
+
 function PaletteCommand({
   command,
   keywords,
@@ -111,7 +118,7 @@ function PaletteCommand({
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
         {reason ? (
-          <span className="block truncate text-xs text-muted-foreground">{reason}</span>
+          <span className="block whitespace-normal text-xs text-muted-foreground">{reason}</span>
         ) : null}
       </span>
       {command.descriptor.shortcut ? (
@@ -138,9 +145,20 @@ export function EditorCommandPalette({
   const [recentCommandIds, setRecentCommandIds] =
     useState<readonly EditorCommandId[]>(readRecentCommandIds)
   const sortedCommands = open ? sortByRecent(commands, recentCommandIds) : []
-  const labels = new Set(
-    sortedCommands.map(({ descriptor }) => copy.label(descriptor).toLowerCase()),
-  )
+  const labels = new Set<string>()
+  const aliases = new Map<string, Set<string>>()
+  const items = sortedCommands.map((command) => {
+    const label = copy.label(command.descriptor)
+    const keywords = copy.keywords(command.descriptor.labelKey)
+    labels.add(searchTerm(label))
+    for (const keyword of keywords) {
+      const term = searchTerm(keyword)
+      const matches = aliases.get(term) ?? new Set<string>()
+      matches.add(command.descriptor.id)
+      aliases.set(term, matches)
+    }
+    return { command, label, keywords }
+  })
   const invoke = (command: ResolvedEditorCommand) => {
     if (!command.eligibility.enabled) return
     const nextRecent = [
@@ -157,9 +175,11 @@ export function EditorCommandPalette({
   return (
     <CommandDialog
       filter={(id, query, keywords) => {
-        const term = query.trim().toLowerCase()
-        if (labels.has(term)) return keywords?.[0]?.toLowerCase() === term ? 1 : 0
-        return defaultCommandFilter(id, term, keywords)
+        const term = searchTerm(query)
+        if (labels.has(term)) return searchTerm(keywords?.[0] ?? "") === term ? 1 : 0
+        const matches = aliases.get(term)
+        if (matches) return matches.has(id) ? 1 : 0
+        return defaultCommandFilter(id, query.trim(), keywords)
       }}
       onKeyDownCapture={(event) => {
         if (event.nativeEvent.isComposing || !isPaletteShortcut(event.nativeEvent)) return
@@ -190,17 +210,15 @@ export function EditorCommandPalette({
       <CommandList label={t("resultsLabel")}>
         <CommandEmpty>{t("empty")}</CommandEmpty>
         {groupOrder.map((group) => {
-          const groupedCommands = sortedCommands.filter(
-            ({ descriptor }) => descriptor.group === group,
-          )
+          const groupedCommands = items.filter(({ command }) => command.descriptor.group === group)
           return groupedCommands.length > 0 ? (
             <CommandGroup key={group} heading={copy.group(group)}>
-              {groupedCommands.map((command) => (
+              {groupedCommands.map(({ command, keywords, label }) => (
                 <PaletteCommand
                   key={command.descriptor.id}
                   command={command}
-                  keywords={copy.keywords(command.descriptor.labelKey)}
-                  label={copy.label(command.descriptor)}
+                  keywords={keywords}
+                  label={label}
                   reason={
                     command.eligibility.enabled
                       ? null

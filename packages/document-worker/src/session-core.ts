@@ -1,3 +1,4 @@
+import { variableDefinitionSchema } from "@vibeshape/domain/variables"
 import {
   DOCUMENT_PROTOCOL_VERSION,
   type DocumentExportOptions,
@@ -33,8 +34,29 @@ type SolveSketchRequest = Extract<DocumentWorkerRequest, { type: "solveSketch" }
 type ExportOptions = DocumentWorkerRequestOptions &
   DocumentExportOptions & { printPreparation?: PrintPreparationSettings }
 
+function exportRequestOptions(options: ExportOptions) {
+  return {
+    ...(options.bodies ? { bodies: options.bodies } : {}),
+    ...(options.printPreparation ? { printPreparation: options.printPreparation } : {}),
+    ...(options.printPlate ? { printPlate: options.printPlate } : {}),
+    ...(options.surfaceTextures ? { surfaceTextures: options.surfaceTextures } : {}),
+    ...(options.textureQuality ? { textureQuality: options.textureQuality } : {}),
+    ...(options.meshQuality ? { meshQuality: options.meshQuality } : {}),
+  }
+}
+
 export type DrawingProjectionOptions = DocumentWorkerRequestOptions &
   Pick<DocumentExportOptions, "bodies">
+
+// Customizer ranges belong to the editor. Validate them before sending the
+// existing expression-only variable contract across the worker boundary.
+const authoredRebuildSchema = documentRebuildSnapshotSchema.safeExtend({
+  variables: variableDefinitionSchema
+    .transform(({ customizer: _customizer, ...variable }) => variable)
+    .array()
+    .max(4096)
+    .default([]),
+})
 
 export type DocumentWorkerRebuildInput = Readonly<{
   document: unknown
@@ -429,11 +451,7 @@ export class DocumentWorkerSession {
       ...this.#envelope(revision),
       type: "exportDocument",
       format,
-      ...(options.bodies ? { bodies: options.bodies } : {}),
-      ...(options.printPreparation ? { printPreparation: options.printPreparation } : {}),
-      ...(options.surfaceTextures ? { surfaceTextures: options.surfaceTextures } : {}),
-      ...(options.textureQuality ? { textureQuality: options.textureQuality } : {}),
-      ...(options.meshQuality ? { meshQuality: options.meshQuality } : {}),
+      ...exportRequestOptions(options),
     })
     if (request.type !== "exportDocument") {
       throw new TypeError("Document worker export request validation returned an invalid type.")
@@ -452,7 +470,7 @@ export class DocumentWorkerSession {
     input: DocumentWorkerRebuildInput,
     options: DocumentWorkerRequestOptions,
   ): Promise<RebuildResponse> {
-    const document = documentRebuildSnapshotSchema.parse(input.document)
+    const document = authoredRebuildSchema.parse(input.document)
     let sourceAssets = input.sourceAssets
     if (sourceAssets === undefined && this.#materializeSourceAssets)
       sourceAssets = await this.#materializeSourceAssets(document)

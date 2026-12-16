@@ -65,6 +65,16 @@ describe("browser viewer preferences", () => {
   })
 
   it("persists and restores only browser preferences without authority or document data", () => {
+    const navigation = {
+      middleDrag: "pan",
+      rightDrag: "zoom",
+      orbitSpeed: 1.5,
+      panSpeed: 2,
+      zoomSpeed: 0.5,
+      zoomToCursor: false,
+      reverseZoom: true,
+    } as const
+    const shortcutOverrides = { "org.vibeshape.editor.shortcuts.help": { key: "j" } }
     let raw: string | null = null
     const storage = {
       getItem: () => raw,
@@ -78,6 +88,8 @@ describe("browser viewer preferences", () => {
     store.getState().actions.setPreferredExportFormat("step")
     store.getState().actions.setExportMeshQuality("fine")
     store.getState().actions.setExportDestination("slicer")
+    store.getState().actions.setNavigation(navigation)
+    store.getState().actions.setShortcutOverrides(shortcutOverrides)
     expect(JSON.parse(raw ?? "null")).toEqual({
       version: 1,
       printerProfile: null,
@@ -89,6 +101,8 @@ describe("browser viewer preferences", () => {
       lastExportFormat: "step",
       exportMeshQuality: "fine",
       exportDestination: "slicer",
+      navigation,
+      shortcutOverrides,
     })
     expect(createViewerPreferencesStore(storage).getState()).toMatchObject({
       theme: "system",
@@ -97,6 +111,8 @@ describe("browser viewer preferences", () => {
       lastExportFormat: "step",
       exportMeshQuality: "fine",
       exportDestination: "slicer",
+      navigation,
+      shortcutOverrides,
     })
   })
 

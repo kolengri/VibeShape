@@ -31,6 +31,10 @@ type BooleanFormCopy = BooleanParameterPanelCopy &
     targetDescription: string
     toolDescription: string
     keepTools: string
+    clearance: string
+    clearanceDescription: string
+    invalidClearance: string
+    clearanceRequiresExactBodies: string
     submit: string
     missingInput: string
     sameInput: string
@@ -61,6 +65,7 @@ export function BooleanForm({
   onSaved,
   options,
   onPreviewChange = IGNORE_PREVIEW,
+  previewDiagnostic,
   previewStatus,
 }: {
   baseRevision: number
@@ -72,6 +77,7 @@ export function BooleanForm({
   onSaved: () => void
   options: readonly BooleanInputOption[]
   onPreviewChange?: (feature: FeatureRecord | null) => void
+  previewDiagnostic?: string | undefined
   previewStatus?: FeaturePreviewState["status"]
 }) {
   const [message, setMessage] = useState<string | null>(null)
@@ -98,6 +104,7 @@ export function BooleanForm({
         parsed.target,
         parsed.tool,
         value.keepTools,
+        parsed.clearanceMm,
       )
       try {
         const result = await onSave(baseRevision, feature)
@@ -148,6 +155,7 @@ export function BooleanForm({
                         parsed.target,
                         parsed.tool,
                         values.keepTools,
+                        parsed.clearanceMm,
                       )
                     : null
                 }
@@ -169,11 +177,25 @@ export function BooleanForm({
           }
           copy={copy}
           disabled={disabled}
-          message={message}
+          message={message ?? (previewStatus === "error" ? previewDiagnostic : undefined)}
           fields={
             <>
               {inputField("targetFeatureId", copy.target, copy.targetDescription)}
               {inputField("toolFeatureId", copy.tool, copy.toolDescription)}
+              <form.AppField name="clearanceMm">
+                {(field) => (
+                  <field.TextField
+                    id="boolean-clearance"
+                    type="number"
+                    min={0}
+                    max={100_000}
+                    step="any"
+                    label={copy.clearance}
+                    description={copy.clearanceDescription}
+                    onValueChange={() => setMessage(null)}
+                  />
+                )}
+              </form.AppField>
               <form.AppField name="keepTools">
                 {(field) => (
                   <field.CheckboxField

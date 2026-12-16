@@ -161,6 +161,9 @@ import {
   useState,
 } from "react"
 import { createPortal } from "react-dom"
+import { type EditorCommandShortcut, editorCommandIds } from "../../commands/editor-command"
+import { matchesEditorShortcut } from "../../commands/editor-command-shortcuts"
+import { effectiveBuiltInEditorShortcut } from "../../commands/editor-shortcut-preferences"
 import {
   type ActiveSketchSolveOptions,
   type ActiveSketchSolveResult,
@@ -175,6 +178,7 @@ import {
   formatDisplayLength,
   useDocumentDisplayUnits,
 } from "../../document/document-display-units"
+import { useOptionalViewerPreferences } from "../../shell/viewer-preferences"
 import {
   SAFE_VIEWPORT_CENTER,
   SAFE_VIEWPORT_LEFT,
@@ -8339,14 +8343,18 @@ function zoomedBounds(bounds: SketchBounds, focus: SketchPoint2, deltaY: number)
 
 function consumeSketchHistoryShortcut(
   event: KeyboardEvent<SVGSVGElement>,
+  undoShortcut: EditorCommandShortcut | undefined,
+  redoShortcut: EditorCommandShortcut | undefined,
   onUndo: () => void,
   onRedo: () => void,
 ) {
-  const isHistoryShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z"
-  if (!isHistoryShortcut) return false
+  if (event.defaultPrevented || event.repeat || event.nativeEvent.isComposing) return false
+  const undo = undoShortcut && matchesEditorShortcut(event.nativeEvent, undoShortcut)
+  const redo = redoShortcut && matchesEditorShortcut(event.nativeEvent, redoShortcut)
+  if (!undo && !redo) return false
   event.preventDefault()
-  if (event.shiftKey) onRedo()
-  else onUndo()
+  if (undo) onUndo()
+  else onRedo()
   return true
 }
 
@@ -9260,6 +9268,10 @@ function consumePendingGeometryKey(
 }
 
 function handleSketchKeyDown(input: {
+  undoShortcut: EditorCommandShortcut | undefined
+  redoShortcut: EditorCommandShortcut | undefined
+  onUndo: () => void
+  onRedo: () => void
   appendAt: (target: SketchPointTarget, inference?: SketchPointInference) => void
   cursor: SketchPoint2 | null
   draft: SketchRecord | null
@@ -9268,14 +9280,21 @@ function handleSketchKeyDown(input: {
   editorTool: SketchEditorTool
   onDraftChange: SketchDrawingConfiguration["onDraftChange"]
   onEditorToolChange: (tool: SketchEditorTool) => void
-  onRedo: () => void
   onSelectionChange: (entityIds: readonly SketchEntityId[]) => void
-  onUndo: () => void
   pending: PendingGeometry | null
   selectedEntityIds: readonly SketchEntityId[]
   setPending: Dispatch<SetStateAction<PendingGeometry | null>>
 }) {
-  if (consumeSketchHistoryShortcut(input.event, input.onUndo, input.onRedo)) return
+  if (
+    consumeSketchHistoryShortcut(
+      input.event,
+      input.undoShortcut,
+      input.redoShortcut,
+      input.onUndo,
+      input.onRedo,
+    )
+  )
+    return
   if (consumeSketchCancel(input)) return
   if (consumePendingGeometryKey(input)) return
   if (!isSketchDeleteKey(input.event) || !input.draft) return
@@ -12166,7 +12185,8 @@ function useSketchDrawingCanvas(
         : viewport.bounds,
     [spatial, viewport.bounds, cameraProjection, viewport.viewportSize],
   )
-  return { geometry, ...viewport, bounds }
+  const shortcutOverrides = useOptionalViewerPreferences((state) => state.shortcutOverrides)
+  return { geometry, ...viewport, bounds, shortcutOverrides }
 }
 
 function useSketchPanGesture(svgRef: RefObject<SVGSVGElement | null>) {
@@ -12202,14 +12222,11 @@ function SketchDrawing({
     solution,
     annotationSolution,
   } = configuration
+
   const trimGesture = useSketchTrimGesture({ draft, editorTool })
   const trimDisplay = sketchTrimDisplay(sketch, solution, annotationSolution, trimGesture)
-  const { bounds, geometry, setBounds, svgRef, viewportSize } = useSketchDrawingCanvas(
-    trimDisplay.sketch,
-    trimDisplay.solution,
-    projectionFrame,
-    spatial,
-  )
+  const { bounds, geometry, setBounds, svgRef, viewportSize, shortcutOverrides } =
+    useSketchDrawingCanvas(trimDisplay.sketch, trimDisplay.solution, projectionFrame, spatial)
   const [panGesture, setPanGesture] = useSketchPanGesture(svgRef)
   const { cursor, inference, pending, setCursor, setInference, setPending } =
     useSketchPlacementPresentation({ draft, editorTool, selectedEntityIds, sketchId: sketch.id })
@@ -12347,6 +12364,10 @@ function SketchDrawing({
     if (consumeSketchConstraintEscape(event, editorTool, selectedEntityIds, onSelectionChange))
       return
     handleSketchKeyDown({
+      undoShortcut: effectiveBuiltInEditorShortcut(editorCommandIds.sketchUndo, shortcutOverrides),
+      redoShortcut: effectiveBuiltInEditorShortcut(editorCommandIds.sketchRedo, shortcutOverrides),
+      onUndo,
+      onRedo,
       appendAt,
       cursor,
       draft,
@@ -12355,9 +12376,7 @@ function SketchDrawing({
       inference,
       onDraftChange,
       onEditorToolChange,
-      onRedo,
       onSelectionChange,
-      onUndo,
       pending,
       selectedEntityIds,
       setPending,

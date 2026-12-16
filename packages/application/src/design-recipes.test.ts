@@ -117,6 +117,26 @@ function replay(recipe: unknown, next = 1000) {
 }
 
 describe("design recipe interchange and macro replay", () => {
+  it("preserves profile boundary ordering when fresh IDs arrive in reverse order", () => {
+    const { recipe } = success(exportDesignRecipe(model()))
+    let next = 6000
+    const prepared = success(
+      prepareDesignRecipeReplay(
+        recipe,
+        target(),
+        { transactionId: id(900), issuedAt: timestamp, actor: { type: "user", userId: null } },
+        () => id(next--),
+      ),
+    )
+    const sketch = prepared.recipe.sketches[0]
+    expect(prepared.recipe.features[0]?.parameters.profile).toMatchObject({
+      outerBoundaryEntityIds: sketch?.entities
+        .filter((entity) => entity.type === "line")
+        .map((entity) => entity.id)
+        .sort(),
+    })
+  })
+
   it("round-trips typed parameters, sketch entity references, History ordering and customizer metadata", () => {
     const source = model()
     const exported = success(exportDesignRecipe(source))

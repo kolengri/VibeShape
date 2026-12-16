@@ -19,6 +19,14 @@ Local-first design reduces CAD-file disclosure but does not eliminate supply-cha
 
 CI E2E blocks networking after installation and runs the core workflow.
 
+## Installed modeling commands
+
+[Local plugins](product/ui-plugins.md) persist in the current browser profile. A SHA-256 digest
+identifies the reviewed bytes and does not authenticate a publisher. Inspect source before running.
+Packaging an exported design or macro can include proprietary dimensions and dependencies.
+Installed scripts use the isolated recipe interpreter with no browser or document bindings.
+The host validates their output and requires explicit approval before applying it.
+
 ## Content Security Policy
 
 Production goal:

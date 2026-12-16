@@ -65,6 +65,7 @@ import {
   holeFeatureTypeV2,
   holeFeatureTypeV3,
   holeFeatureTypeV4,
+  holeFeatureTypeV5,
   readHoleFeatureParameters,
 } from "./part-design-hole"
 import { importedFeatureType } from "./part-design-import"
@@ -105,8 +106,9 @@ import {
 } from "./part-design-split"
 import {
   booleanFeatureTypeV2,
+  booleanFeatureTypeV3,
   hasCompleteBooleanBodyDependencies,
-  readBooleanFeatureParametersV2,
+  readExactBooleanFeatureParameters,
 } from "./part-design-subtract"
 import {
   readSweepFeatureParameters,
@@ -267,7 +269,8 @@ type BodySelectionParameterReader = (
   feature: Pick<FeatureRecord, "type" | "parameters">,
 ) => object | null
 const bodySelectionParameterReaders = new Map<string, BodySelectionParameterReader>([
-  [featureTypeKey(booleanFeatureTypeV2.type), readBooleanFeatureParametersV2],
+  [featureTypeKey(booleanFeatureTypeV2.type), readExactBooleanFeatureParameters],
+  [featureTypeKey(booleanFeatureTypeV3.type), readExactBooleanFeatureParameters],
   [featureTypeKey(placementFeatureType.type), readPlacementFeatureParameters],
   [featureTypeKey(mirrorFeatureType.type), readMirrorFeatureParameters],
   [featureTypeKey(mirrorFeatureTypeV2.type), readMirrorFeatureParameters],
@@ -340,6 +343,7 @@ const dependencyModelParameterReaders = new Map<string, (feature: FeatureRecord)
   [featureTypeKey(holeFeatureTypeV2.type), readHoleFeatureParameters],
   [featureTypeKey(holeFeatureTypeV3.type), readHoleFeatureParameters],
   [featureTypeKey(holeFeatureTypeV4.type), readHoleFeatureParameters],
+  [featureTypeKey(holeFeatureTypeV5.type), readHoleFeatureParameters],
   [featureTypeKey(loftFeatureType.type), readLoftFeatureParameters],
   [featureTypeKey(loftFeatureTypeV2.type), readLoftFeatureParameters],
   [featureTypeKey(loftFeatureTypeV3.type), readLoftFeatureParametersV3],
@@ -367,7 +371,7 @@ function hasCompleteBodySelectionDependencies(
   feature: FeatureRecord,
   readParameters: BodySelectionParameterReader,
 ) {
-  if (readBooleanFeatureParametersV2(feature)) return hasCompleteBooleanBodyDependencies(feature)
+  if (readExactBooleanFeatureParameters(feature)) return hasCompleteBooleanBodyDependencies(feature)
   const bodies = featureBodyDependencies(feature).map(({ featureId }) => featureId)
   const referenceParameters = referenceBodySelectionParameters(feature)
   if (referenceParameters) {
@@ -984,7 +988,7 @@ function legacyProfileNeedsTarget(feature: FeatureRecord) {
   return profile !== null && profile.operation !== "new"
 }
 function modifyingInputIndexes(feature: VersionedFeatureRecord) {
-  if (readBooleanFeatureParametersV2(feature)) return []
+  if (readExactBooleanFeatureParameters(feature)) return []
   const revolve = readRevolveFeatureParameters(feature as FeatureRecord)
   if (revolve?.targetBody) return []
   if (readHoleFeatureParameters(feature)) return [0]

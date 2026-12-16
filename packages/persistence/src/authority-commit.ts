@@ -10,6 +10,7 @@ import {
   type SourceAssetBlob,
 } from "@vibeshape/domain"
 import {
+  printPlatesAdoptionRevision,
   requireAuthorityProject,
   requireSupportedAuthorityVersion,
   storeAuthorityEvent,
@@ -396,9 +397,22 @@ function authorityUpgradeBoundaries(current: ProjectAuthorityRecord, input: Auth
     repairUpgradeRevision,
   }
   if (input.snapshot.schemaVersion === 5) return previous
+  return { ...previous, ...v6UpgradeBoundaries(current, input.events) }
+}
+
+function v6UpgradeBoundaries(
+  current: ProjectAuthorityRecord,
+  events: readonly DocumentAuthorityEvent[],
+) {
   const appearanceUpgradeRevision =
     current.schemaVersion === 6
       ? current.appearanceUpgradeRevision
-      : input.events.find((event) => event.schemaVersion === 6)?.revision
-  return { ...previous, appearanceUpgradeRevision }
+      : events.find((event) => event.schemaVersion === 6)?.revision
+  const printPlatesUpgradeRevision =
+    (current.schemaVersion === 6 ? current.printPlatesUpgradeRevision : undefined) ??
+    printPlatesAdoptionRevision(events)
+  return {
+    appearanceUpgradeRevision,
+    ...(printPlatesUpgradeRevision !== undefined ? { printPlatesUpgradeRevision } : {}),
+  }
 }

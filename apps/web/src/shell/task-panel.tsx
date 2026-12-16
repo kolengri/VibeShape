@@ -32,7 +32,10 @@ import {
   saveFeatureEdits,
   saveSketchEdits,
 } from "../document/document-controller"
-import { useRegisterTaskSubmission } from "../editor-session/editor-session-provider"
+import {
+  useEditorSession,
+  useRegisterTaskSubmission,
+} from "../editor-session/editor-session-provider"
 import {
   BooleanForm,
   type BooleanFormMode,
@@ -460,6 +463,10 @@ function useBooleanFormCopy(mode: BooleanFormMode["kind"]) {
     targetDescription: t("boolean.targetDescription"),
     toolDescription: t("boolean.toolDescription"),
     keepTools: t("boolean.keepTools"),
+    clearance: t("boolean.clearance"),
+    clearanceDescription: t("boolean.clearanceDescription"),
+    invalidClearance: t("boolean.invalidClearance"),
+    clearanceRequiresExactBodies: t("boolean.clearanceRequiresExactBodies"),
     cancel: t("boolean.cancel"),
     missingInput: t("boolean.missingInput"),
     sameInput: t("boolean.sameInput"),
@@ -953,6 +960,7 @@ function BooleanTaskPanel({
   onCompleteTool: () => void
   options: readonly BooleanInputOption[]
   preview: {
+    diagnostic?: string | undefined
     onChange: TaskPanelProps["onFeaturePreviewChange"]
     status: FeaturePreviewState["status"]
   }
@@ -973,6 +981,7 @@ function BooleanTaskPanel({
         mode={mode}
         options={options}
         onPreviewChange={preview.onChange}
+        previewDiagnostic={preview.diagnostic}
         previewStatus={preview.status}
         onCancel={onCloseTool}
         onSave={task.onSave}
@@ -1351,6 +1360,7 @@ function ActiveSubtractTaskPanel({
   report: NonNullable<DocumentControllerState["report"]>
   parts: readonly ResolvedAuthoredPart[]
   preview: {
+    diagnostic?: string | undefined
     onChange: TaskPanelProps["onFeaturePreviewChange"]
     status: FeaturePreviewState["status"]
   }
@@ -1668,6 +1678,7 @@ function SubtractToolTaskPanel({
   report,
   parts,
   onFeaturePreviewChange,
+  featurePreviewDiagnostic,
   featurePreviewStatus,
 }: ActiveTaskPanelProps) {
   if (activeTool.kind !== "create-subtract" && activeTool.kind !== "edit-subtract") return null
@@ -1678,7 +1689,11 @@ function SubtractToolTaskPanel({
       onCompleteTool={onCompleteTool}
       report={report}
       parts={parts}
-      preview={{ onChange: onFeaturePreviewChange, status: featurePreviewStatus }}
+      preview={{
+        onChange: onFeaturePreviewChange,
+        status: featurePreviewStatus,
+        diagnostic: featurePreviewDiagnostic,
+      }}
     />
   )
 }
@@ -1695,6 +1710,9 @@ function edgeTreatmentFormMode(
       createFeatureId: createBrowserFeatureId,
       featureLabel,
       ...("targetFeatureId" in activeTool ? { targetFeatureId: activeTool.targetFeatureId } : {}),
+      ...("treatmentTransfer" in activeTool
+        ? { treatmentTransfer: activeTool.treatmentTransfer }
+        : {}),
       ...("edgeSelection" in activeTool
         ? { edgeSelection: readEdgeTreatmentPreselection(activeTool.edgeSelection) ?? undefined }
         : {}),
@@ -1769,6 +1787,7 @@ function ResolvedEdgeTreatmentTaskPanel({
   operation: EdgeTreatmentOperation
 }) {
   const { report } = props
+  const startTool = useEditorSession((state) => state.actions.startPartDesignTool)
   const t = useTranslations("app.shell.taskPanel.edgeTreatment")
   const taskT = useTranslations("app.shell.taskPanel")
   const treeT = useTranslations("app.shell.modelTree")
@@ -1787,6 +1806,12 @@ function ResolvedEdgeTreatmentTaskPanel({
     <TaskPanelSurface aria-label={taskT("ariaLabel")}>
       <EdgeTreatmentForm
         key={`${operation}:${task.key}`}
+        onSwitchOperation={(treatmentTransfer) =>
+          startTool({
+            kind: operation === "fillet" ? "create-chamfer" : "create-fillet",
+            treatmentTransfer,
+          })
+        }
         baseRevision={report.snapshot.revision}
         previewDiagnostic={props.featurePreviewDiagnostic}
         copy={copy}

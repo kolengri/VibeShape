@@ -194,11 +194,39 @@ export const documentExportBodiesSchema = z
       context.addIssue({ code: "custom", message: "Export bodies must be unique." })
   })
 export type DocumentExportBodies = z.infer<typeof documentExportBodiesSchema>
+const printPlateOffsetSchema = z.number().min(-10_000).max(10_000)
+const printPlateAngleSchema = z.number().min(-180).max(180)
+const printPlateExportSchema = z.strictObject({
+  title: z.string().trim().min(1).max(128),
+  bed: z
+    .strictObject({
+      width: z.number().positive().max(100_000),
+      depth: z.number().positive().max(100_000),
+      height: z.number().positive().max(100_000),
+      margin: z.number().nonnegative(),
+    })
+    .refine(({ width, depth, margin }) => margin * 2 < Math.min(width, depth)),
+  poses: z
+    .array(
+      z.strictObject({
+        x: printPlateOffsetSchema,
+        y: printPlateOffsetSchema,
+        rotationX: printPlateAngleSchema,
+        rotationY: printPlateAngleSchema,
+        rotationZ: printPlateAngleSchema,
+      }),
+    )
+    .min(1)
+    .max(64),
+})
+export type PrintPlateExport = z.infer<typeof printPlateExportSchema>
+
 export type DocumentExportOptions = Readonly<{
   bodies?: DocumentExportBodies
   surfaceTextures?: SurfaceTextureExportLayers
   textureQuality?: SurfaceTextureQuality
   meshQuality?: MeshExportQuality
+  printPlate?: PrintPlateExport
 }>
 
 const exportDocumentRequestSchema = requestEnvelopeSchema
@@ -207,6 +235,7 @@ const exportDocumentRequestSchema = requestEnvelopeSchema
     format: geometryExportFormatSchema,
     bodies: documentExportBodiesSchema.optional(),
     printPreparation: printPreparationSettingsSchema.optional(),
+    printPlate: printPlateExportSchema.optional(),
     surfaceTextures: surfaceTextureExportLayersSchema.optional(),
     textureQuality: surfaceTextureQualitySchema.optional(),
     meshQuality: meshExportQualitySchema.optional(),
@@ -214,6 +243,14 @@ const exportDocumentRequestSchema = requestEnvelopeSchema
   .refine((request) => !request.printPreparation || request.format === "3mf", {
     message: "Print preparation is available only for 3MF export.",
   })
+  .refine(
+    (request) =>
+      !request.printPlate ||
+      (request.format === "3mf" &&
+        !request.printPreparation &&
+        request.bodies?.length === request.printPlate.poses.length),
+    { message: "A 3MF print plate needs one placement for every explicitly selected body." },
+  )
   .refine((request) => !request.meshQuality || request.format !== "step", {
     message: "Mesh quality is available only for mesh export formats.",
   })

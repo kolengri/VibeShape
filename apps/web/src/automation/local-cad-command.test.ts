@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test"
 import { localOperationSchema } from "@vibeshape/automation-api/local-tools"
 import { commandActorSchema, parseDocumentCommand } from "@vibeshape/domain"
+import { holeFeatureType, holeFeatureTypeV2 } from "@vibeshape/domain/part-design-hole"
 import { createAngleQuantity, createLengthQuantity } from "@vibeshape/domain/units"
 import { vi } from "../../../../tests/unit/support/bun-test"
 import { createLocalCadCommand } from "./local-cad-command"
+import { inspectedFeature } from "./local-inspection.test-support"
 import { createLocalToolExecutor } from "./local-tool-executor"
 
 const id = (n: number) => `0195b5ac-b250-7a2c-8c33-${String(n).padStart(12, "0")}`
@@ -317,7 +319,11 @@ describe("local CAD commands", () => {
         host: {
           applyCommand,
           createDraft: vi.fn(),
-          inspectDraft: vi.fn(),
+          inspectDraft: vi
+            .fn()
+            .mockResolvedValue(
+              inspectedFeature(named ? holeFeatureTypeV2.type : holeFeatureType.type),
+            ),
           previewDraft: vi.fn(),
           commitDraft: vi.fn(),
           discardDraft: vi.fn(),

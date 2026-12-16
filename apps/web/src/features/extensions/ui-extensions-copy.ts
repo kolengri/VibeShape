@@ -13,6 +13,9 @@ export type UiExtensionsCopy = Readonly<{
   permissions: string
   capabilityCommand: string
   capabilityPanel: string
+  capabilityRecipe: string
+  inspectCommand: (label: string) => string
+  license: (license: string) => string
   installAndEnable: string
   cancel: string
   enabled: string

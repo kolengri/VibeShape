@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { openApplicationMenuItem } from "./application-menu-support"
+import { saved, saveProject } from "./authored-parts-ui-support"
 import { cloudflareResponseHeaders } from "./cloudflare-header-support"
 import { expect, test } from "./fixtures"
 
@@ -51,6 +52,10 @@ async function installExample(page: Page) {
     buffer: await readFile(path),
   })
   const review = dialog.getByRole("region", { name: "Review plugin", exact: true })
+  // Existing installs pin the exact bytes of print-fit 1.0.0, including its final newline.
+  await expect(review).toContainText(
+    "e03d797c4dada4faf677343e3eb75638a2d3517ed6943d2c326c6ffc8271688b",
+  )
   await expect(review).toContainText("Add commands")
   await expect(review).toContainText("Display an isolated panel")
   await expect(
@@ -195,8 +200,79 @@ test("rejects executable packages and revokes an already open panel after anothe
     buffer: Buffer.from('{"schemaVersion":1,"script":"parent.localStorage.clear()"}'),
   })
   await expect(dialog.getByRole("alert")).toHaveText(
-    "This is not a supported declarative UI plugin package.",
+    "Choose a valid VibeShape calculator or design recipe package.",
   )
   await expect(dialog.getByRole("region", { name: "Review plugin", exact: true })).toHaveCount(0)
   await expect(dialog.getByRole("listitem")).toHaveCount(1)
+})
+
+test("packages a script and installs a persistent, explicitly applied modeling command", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  if (productionOrigin) await deploymentHeaders(page)
+  await page.goto(productionOrigin ?? "/")
+  await openApplicationMenuItem(page, "Scripts and macros…")
+  const editor = page.getByRole("dialog", { name: "Scripts and macros", exact: true })
+  await editor.getByRole("button", { name: "Load loop example" }).click()
+  const source = await editor.getByRole("textbox", { name: "TypeScript source" }).inputValue()
+  await editor.getByText("Package as plugin", { exact: true }).click()
+  await editor.getByRole("textbox", { name: "Plugin name" }).fill("Three spheres")
+  const id = editor.getByRole("textbox", { name: "Plugin ID" })
+  await id.fill("invalid")
+  const submit = editor.getByRole("button", { name: "Download plugin" })
+  await submit.click()
+  await expect(editor.getByRole("alert")).toContainText("lowercase ID")
+  await id.fill("org.example.spheres")
+  const downloading = page.waitForEvent("download")
+  await submit.click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe("org.example.spheres-1.0.0.vsui.json")
+  const path = await download.path()
+  if (!path) throw new Error("Missing packaged plugin")
+  await editor.getByRole("button", { name: "Close", exact: true }).last().click()
+  const manager = await openPlugins(page)
+  await manager.getByLabel("Choose plugin package (.vsui.json)", { exact: true }).setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: "application/json",
+    buffer: await readFile(path),
+  })
+  const review = manager.getByRole("region", { name: "Review plugin" })
+  await expect(review).toContainText("Run isolated TypeScript")
+  await review.getByText("View source for Three spheres").click()
+  await expect(review.locator("pre")).toHaveText(source)
+  await review.getByRole("button", { name: "Install and enable" }).click()
+  await expect(review).toHaveCount(0)
+  await page.reload()
+  await openPlugins(page)
+  const command = manager.getByRole("button", { name: "Three spheres" })
+  await manager.getByRole("button", { name: "Disable", exact: true }).click()
+  await expect(command).toBeDisabled()
+  await manager.getByRole("button", { name: "Enable", exact: true }).click()
+  await command.focus()
+  await command.press("Enter")
+  const runner = page.getByRole("dialog", { name: "Plugin — Three spheres" })
+  await expect(runner).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(command).toBeFocused()
+  await page.keyboard.press("Enter")
+  const installed = runner.getByRole("textbox", { name: "TypeScript source" })
+  await expect(installed).toHaveValue(source)
+  await expect(installed).not.toBeEditable()
+  const apply = runner.getByRole("button", { name: "Apply recipe" })
+  await expect(apply).toBeDisabled()
+  await runner.getByRole("button", { name: "Run and preview" }).click()
+  await expect(runner.getByText(/Geometry validated: 3 features/)).toBeVisible({ timeout: 40_000 })
+  await apply.click()
+  await expect(runner.getByText(/Recipe applied/)).toBeVisible()
+  await runner.getByRole("button", { name: "Close", exact: true }).last().click()
+  await expect(command).toBeFocused()
+  await manager.getByRole("button", { name: "Remove", exact: true }).click()
+  await expect(command).toHaveCount(0)
+  await manager.getByRole("button", { name: "Close plugins", exact: true }).last().click()
+  await saved(page)
+  expect((await saveProject(page)).project.snapshot.features).toHaveLength(3)
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await saved(page)
+  expect((await saveProject(page)).project.snapshot.features).toHaveLength(0)
 })

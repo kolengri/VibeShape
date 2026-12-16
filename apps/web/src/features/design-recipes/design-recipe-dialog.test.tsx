@@ -127,3 +127,54 @@ describe("Scripts and macros dialog", () => {
     ).toBe(true)
   })
 })
+
+function renderInstalledCommand(authorized: () => boolean) {
+  const plugin = { name: "Example", source: "export default {};", authorized }
+  runScript.mockResolvedValue({})
+  previewRecipe.mockResolvedValue({
+    documentId: snapshot.id,
+    baseRevision: 1,
+    renamedVariables: [],
+    recipe: { features: [], sketches: [], variables: [] },
+  })
+  render(
+    <I18nProvider i18n={i18n} initialLocale="en">
+      <DesignRecipeDialog controller={controller} open onOpenChange={vi.fn()} plugin={plugin} />
+    </I18nProvider>,
+  )
+}
+
+for (const stage of ["script", "geometry"]) {
+  it(`discards a plugin preview revoked during ${stage} execution`, async () => {
+    const user = userEvent.setup()
+    let enabled = true
+    renderInstalledCommand(() => enabled)
+    const operation = stage === "script" ? runScript : previewRecipe
+    operation.mockImplementationOnce(async () => {
+      enabled = false
+      return {}
+    })
+    await user.click(screen.getByRole("button", { name: "Run and preview" }))
+    expect((await screen.findByRole("alert")).textContent).toContain("disabled")
+    expect(previewRecipe).toHaveBeenCalledTimes(stage === "script" ? 0 : 1)
+    expect(
+      (screen.getByRole("button", { name: "Apply recipe" }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(applyRecipe).not.toHaveBeenCalled()
+  })
+}
+
+it("does not run installed code on open or apply it after revocation", async () => {
+  const user = userEvent.setup()
+  let enabled = true
+  renderInstalledCommand(() => enabled)
+  expect(runScript).not.toHaveBeenCalled()
+  await user.click(screen.getByRole("button", { name: "Run and preview" }))
+  await screen.findByText(/Geometry validated/)
+  enabled = false
+  await user.click(screen.getByRole("button", { name: "Apply recipe" }))
+  expect(screen.getByRole("alert").textContent).toContain("disabled")
+  expect(applyRecipe).not.toHaveBeenCalled()
+  await user.click(screen.getByRole("button", { name: "Run and preview" }))
+  expect(runScript).toHaveBeenCalledTimes(1)
+})

@@ -33,10 +33,12 @@ import { EdgeTreatmentControls } from "./edge-treatment-controls"
 import {
   initialTreatmentValues,
   promoteTreatmentTargets,
+  type TreatmentTransfer,
   type TreatmentValues,
   treatmentFeature,
   treatmentUsesV3,
   treatmentVariableRadiusIssue,
+  withTreatmentScope,
 } from "./edge-treatment-model"
 import { type EdgeTreatmentTargetOption, edgeTreatmentOptionOwner } from "./edge-treatment-options"
 import {
@@ -89,6 +91,7 @@ export type EdgeTreatmentFormMode =
       featureLabel: string
       targetFeatureId?: FeatureId | null | undefined
       edgeSelection?: EdgeTreatmentPreselection | undefined
+      treatmentTransfer?: TreatmentTransfer
     }>
   | Readonly<{
       kind: "edit"
@@ -100,6 +103,7 @@ export type EdgeTreatmentFormProps = Readonly<{
   copy: EdgeTreatmentFormCopy
   disabled?: boolean
   mode: EdgeTreatmentFormMode
+  onSwitchOperation?: ((transfer: TreatmentTransfer) => void) | undefined
   onCancel: () => void
   onPreviewChange?: ((feature: FeatureRecord | null) => void) | undefined
   onSave: (baseRevision: number, feature: FeatureRecord) => Promise<FeatureMutationResult>
@@ -289,8 +293,13 @@ function doubledRadius(raw: string, variables: readonly VariableDefinition[], st
 const invalidLengthCopy = { invalidExpression: "", invalidDimension: "", invalidRange: "" }
 
 /** Live V3 feedback explains a picked target; an empty selection is not an error before submit. */
-function liveSelectionIssue(values: TreatmentValues, parsed: ReturnType<typeof treatmentFeature>) {
-  if (parsed.ok || (values.targets.length === 0 && values.references.length === 0)) return undefined
+function liveSelectionIssue(
+  v3: boolean,
+  values: TreatmentValues,
+  parsed: ReturnType<typeof treatmentFeature>,
+) {
+  if (!v3 || parsed.ok || (values.targets.length === 0 && values.references.length === 0))
+    return undefined
   return parsed.issues.references
 }
 
@@ -299,6 +308,7 @@ function TreatmentFields({
   values,
   featureId,
   state,
+  initialSelected,
   submitIssues,
   formElement,
   onChange,
@@ -309,6 +319,7 @@ function TreatmentFields({
   values: TreatmentValues
   featureId: FeatureId
   state: FormState
+  initialSelected: TreatmentValues | null
   submitIssues: Readonly<Record<string, string | undefined>>
   formElement: RefObject<HTMLFormElement | null>
   onChange: (values: TreatmentValues) => void
@@ -330,7 +341,7 @@ function TreatmentFields({
   }, [fields.onEscape, setEscape])
   const option = props.options.find(({ id }) => id === values.targetFeatureId)
   const v3 = treatmentUsesV3(values, option, props.mode, props.operation)
-  const live = v3 ? liveSelectionIssue(values, fields.parsed) : undefined
+  const live = liveSelectionIssue(v3, values, fields.parsed)
   const issues = { ...submitIssues, ...(live ? { references: live } : {}) }
   return (
     <>
@@ -342,6 +353,8 @@ function TreatmentFields({
       )}
       {fields.pickIssue && <Alert>{fields.pickIssue}</Alert>}
       <EdgeTreatmentControls
+        initialSelected={initialSelected}
+        onSwitchOperation={props.mode.kind === "create" ? props.onSwitchOperation : undefined}
         v3={v3}
         values={values}
         onChange={fields.change}
@@ -372,16 +385,26 @@ function TreatmentFields({
 export function EdgeTreatmentForm(props: EdgeTreatmentFormProps) {
   const t = useTranslations("app.shell.taskPanel.edgeTreatment")
   const state = useParameterFormState(props.variables)
-  const [initial] = useState(() => ({
-    featureId: props.mode.kind === "edit" ? props.mode.feature.id : props.mode.createFeatureId(),
-    values: initialTreatmentValues(
+  const [initial] = useState(() => {
+    const values = initialTreatmentValues(
       props.mode,
       props.operation,
       props.options,
       state.displayUnits.length,
-    ),
-  }))
+    )
+    const selected = props.mode.kind === "create" && values.scope === "all" ? values : null
+    return {
+      featureId: props.mode.kind === "edit" ? props.mode.feature.id : props.mode.createFeatureId(),
+      selected,
+      values: selected ? withTreatmentScope(values, "all", null) : values,
+    }
+  })
   const formElement = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    // All edges has no pick button to receive focus after the tool changes.
+    if (initial.selected)
+      formElement.current?.querySelector<HTMLInputElement>("#edge-treatment-distance")?.focus()
+  }, [initial])
   const escapeHandler = useRef<((event: KeyboardEvent<HTMLFormElement>) => void) | null>(null)
   const candidates = useMemo(
     () =>
@@ -474,6 +497,7 @@ export function EdgeTreatmentForm(props: EdgeTreatmentFormProps) {
                 values={field.state.value}
                 featureId={initial.featureId}
                 state={state}
+                initialSelected={initial.selected}
                 submitIssues={field.state.meta.errors[0] ?? {}}
                 formElement={formElement}
                 candidates={candidates}

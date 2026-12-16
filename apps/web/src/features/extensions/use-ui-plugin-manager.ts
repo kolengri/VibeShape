@@ -16,7 +16,7 @@ export function useUiPluginManager() {
   const pendingRef = useRef(false)
   const [target, setTarget] = useState<{
     integrity: string
-    panelId: string
+    commandId: string
     generation: number
   } | null>(null)
   useEffect(() => store.start(), [store])
@@ -61,15 +61,16 @@ export function useUiPluginManager() {
       if (result.ok) setCandidate(result.value)
       else setError(result.error)
     })
-  const invoke = (entry: InstalledUiPlugin, panelId: string) => {
-    if (
-      !store.authorized(entry.package.integrity, "ui.command") ||
-      !store.authorized(entry.package.integrity, "ui.panel")
-    ) {
+  const authorized = (entry: InstalledUiPlugin) =>
+    entry.package.manifest.capabilities.every((capability) =>
+      store.authorized(entry.package.integrity, capability),
+    )
+  const invoke = (entry: InstalledUiPlugin, commandId: string) => {
+    if (!authorized(entry)) {
       setError("permission-denied")
       return
     }
-    setTarget({ integrity: entry.package.integrity, panelId, generation: 0 })
+    setTarget({ integrity: entry.package.integrity, commandId, generation: 0 })
   }
   const changeEntry = (entry: InstalledUiPlugin, remove: boolean) =>
     run(async () => {
@@ -93,6 +94,8 @@ export function useUiPluginManager() {
     target,
     setTarget,
     active,
+    command: active?.package.manifest.commands.find(({ id }) => id === target?.commandId),
+    authorized,
     install,
     selectedFile,
     invoke,

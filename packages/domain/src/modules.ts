@@ -9,6 +9,7 @@ import { moduleIdSchema, moduleVersionSchema, technicalIdentifierSchema } from "
 import {
   booleanFeatureType,
   booleanFeatureTypeV2,
+  booleanFeatureTypeV3,
   boxFeatureType,
   chamferFeatureType,
   chamferFeatureTypeV2,
@@ -511,6 +512,7 @@ export const partDesignModule: ModuleDescriptor = moduleDescriptorSchema.parse({
     ...holeFeatureTypes,
     booleanFeatureType,
     booleanFeatureTypeV2,
+    booleanFeatureTypeV3,
     chamferFeatureType,
     chamferFeatureTypeV2,
     chamferFeatureTypeV3,

@@ -4,15 +4,17 @@ import { featureIdSchema } from "./identifiers"
 import {
   expectedHoleDependencyIds,
   holeFeatureParametersSchema,
+  holeFeatureParametersV5Schema,
   holeFeatureType,
   holeFeatureTypeHandler,
   holeFeatureTypeHandlerV2,
+  holeFeatureTypeHandlerV5,
   holeFeatureTypeV2,
   readHoleBodyTarget,
   readHoleFeatureParameters,
 } from "./part-design-hole"
 import { topoRefSchema } from "./topology"
-import { createLengthQuantity } from "./units"
+import { createAngleQuantity, createLengthQuantity, createScalarQuantity } from "./units"
 import { evaluateVariableDefinitions } from "./variables"
 
 const sketchId = "0195b5ac-b220-7a2c-8c33-67a36a7f3201"
@@ -66,6 +68,78 @@ function supportReference(owner: string) {
 }
 
 describe("sketch-point hole contract", () => {
+  const patternDirection = {
+    count: createScalarQuantity(3, "#copies"),
+    pitch: createLengthQuantity(20, "mm", "#pitch"),
+    angle: createAngleQuantity(0, "deg"),
+  }
+  const patternedHole = parameters({
+    pointIds: [pointA],
+    diameter: createLengthQuantity(8),
+    depth: createLengthQuantity(12),
+    targetBody: { schemaVersion: 0, featureId: targetId, outputRole: "result" },
+    treatment: { kind: "simple" },
+    tipAngle: createAngleQuantity(180, "deg"),
+    pattern: { first: patternDirection },
+  })
+
+  it("resolves pattern expressions and revalidates the resulting layout", () => {
+    const resolve = (copies: number, pitch: number) =>
+      holeFeatureTypeHandlerV5.resolveParameters?.(
+        patternedHole,
+        new Map([
+          ["copies", { dimension: "scalar", value: copies }],
+          ["pitch", { dimension: "length", value: pitch }],
+        ]),
+      )
+    expect(resolve(4, 25)).toMatchObject({
+      ok: true,
+      parameters: {
+        pattern: {
+          first: {
+            count: { value: 4, source: { expression: "#copies" } },
+            pitch: { value: 25, source: { expression: "#pitch" } },
+          },
+        },
+      },
+    })
+    expect(resolve(2.5, 25)).toMatchObject({
+      ok: false,
+      diagnostic: { issues: [{ path: "pattern.first.count" }] },
+    })
+    expect(resolve(4, 0)).toMatchObject({
+      ok: false,
+      diagnostic: { issues: [{ path: "pattern.first.pitch" }] },
+    })
+  })
+
+  it("requires one seed, distinct directions, and a bounded total number of holes", () => {
+    expect(holeFeatureParametersV5Schema.safeParse(patternedHole).success).toBe(true)
+    expect(
+      holeFeatureParametersV5Schema.safeParse({ ...patternedHole, pointIds: [pointA, pointB] })
+        .success,
+    ).toBe(false)
+    expect(
+      holeFeatureParametersV5Schema.safeParse({
+        ...patternedHole,
+        pattern: { first: patternDirection, second: patternDirection },
+      }).success,
+    ).toBe(false)
+    expect(
+      holeFeatureParametersV5Schema.safeParse({
+        ...patternedHole,
+        pattern: {
+          first: patternDirection,
+          second: {
+            ...patternDirection,
+            angle: createAngleQuantity(90, "deg"),
+            count: createScalarQuantity(35),
+          },
+        },
+      }).success,
+    ).toBe(false)
+  })
+
   it("canonicalizes point IDs and accepts blind and through-all extents", () => {
     const parsed = holeFeatureParametersSchema.parse(parameters())
     expect(parsed.pointIds).toEqual<unknown>([pointA, pointB])

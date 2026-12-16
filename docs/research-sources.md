@@ -256,6 +256,18 @@ Context7 resolved shadcn/ui to the high-reputation `/shadcn-ui/ui` source and wa
 
 **Conclusion:** the editor should combine Onshape's stable feature-centric shell, Fusion's explicit contextual mode, Shapr3D's selection-driven next actions, and the solver transparency of FreeCAD and SolveSpace. Adaptive actions supplement a complete command registry; they do not hide unavailable commands from search or bypass VibeShape's local persistence and validation boundaries. The implementation sequence is defined in the [Editor experience implementation plan](product/editor-experience-plan.md).
 
+### Command discovery and edge treatment, reviewed 2026-12-16
+
+The [Kerno announcement and maker discussion](https://www.reddit.com/r/BambuLab/comments/1yli3bz/after_almost_a_decade_and_500_designs_in_fusion/)
+informed the S shortcut and the ability to try a different edge treatment in an open draft.
+The [Fusion search discussion](https://forums.autodesk.com/t5/fusion-support-forum/how-to-properly-use-search-design-shortcuts/td-p/9594924)
+illustrates why a precise term like `offset plane` should outrank partial matches.
+A [SolidCraft and MitCad comparison](https://www.reddit.com/r/mitcad/comments/1ykz33l/solidcraft_vs_mitcad_coming_from_fusion/)
+describes difficulty finding the right pattern for seven holes. VibeShape exposes both sketch
+and body patterns under shared aliases, with the current prerequisites for each.
+These reports motivated the [editor interactions](product/ux-flows.md). They provide no
+comparative performance measurements or evidence of current defects in other products.
+
 ## npm Registry Snapshot
 
 Results from `npm view <package> version license` on 2026-08-07, with `is-what` reviewed on 2026-08-08 and the editor-state dependencies reviewed on 2026-08-16:
