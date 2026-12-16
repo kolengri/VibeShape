@@ -19,7 +19,7 @@
     "@vibeshape/mcp-server": "workspace:*",
     "@vibeshape/slicer-bridge": "workspace:*",
     "@vibeshape/slicer-handoff": "workspace:*",
-    "semver": "7.8.5",
+    "semver": "7.8.6",
     "use-intl": "catalog:",
     "zod": "catalog:"
   },
