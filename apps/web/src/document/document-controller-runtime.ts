@@ -3374,6 +3374,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
     settings: PrintPreparationSettings,
     signal: AbortSignal,
     meshQuality?: MeshExportQuality,
+    partId?: string,
   ): Promise<ActiveDocumentExportResult> {
     const active = session
     if (!active || state.status !== "ready" || !state.report || signal.aborted) {
@@ -3392,7 +3393,7 @@ export function createDocumentControllerRuntime(options: DocumentRuntimeOptions 
       active.authoredSnapshot,
       state.report,
       "3mf",
-      undefined,
+      partId,
       meshQuality,
     )
     if (!plan.ok) return plan

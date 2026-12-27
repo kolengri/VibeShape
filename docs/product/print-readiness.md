@@ -1,5 +1,8 @@
 # Print readiness and fit clearance
 
+Use [Compare print orientations](print-orientation.md) in a prepared preview to search for
+placements and compare estimated support space and tensile layer stress.
+
 **Prepare print** creates an oriented disposable print copy. Its **Print readiness** panel checks
 that copy with editable minimum sampled wall thickness in millimeters and maximum overhang from
 vertical in degrees. Analysis excludes generated support fins. It preserves design coordinates,

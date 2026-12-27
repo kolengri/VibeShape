@@ -1,6 +1,7 @@
 import { documentExportFailure } from "@vibeshape/application/persistent-document-session"
 import { writeStlMeshes } from "@vibeshape/formats/stl-meshes"
 import { useTranslations } from "@vibeshape/i18n"
+import { exceedsOrientationBudget } from "@vibeshape/print-analysis/orientation"
 import {
   type MeshExportQuality,
   type PrintPreparationResult,
@@ -24,6 +25,7 @@ import {
 import { useReportApplicationError } from "../shell/application-notices"
 import { useViewerPreferences } from "../shell/viewer-preferences"
 import { type ActionContainer, OptionalActionPortal } from "./optional-action-portal"
+import { OrientationPanel } from "./orientation/orientation-panel"
 import { PreparedPrintPreview } from "./prepared-print-preview"
 import { placePreparedPrintFace } from "./print-face-placement"
 import { SlicerHandoffPanel } from "./slicer-handoff-panel"
@@ -200,6 +202,7 @@ export function PrintPreparationPanel({
   const t = useTranslations("app.printPreparation")
   const formId = useId()
   const state = usePrintPreparation(onBusyChange, prepare)
+  const [comparison, setComparison] = useState<PrintPreparationResult | null>(null)
   const appOwnsError = useReportApplicationError(state.error, state.errorAttempt)
   const {
     form,
@@ -211,12 +214,32 @@ export function PrintPreparationPanel({
     setSlicerMessage,
     slicerPending,
   } = state
+  const busy = disabled || pending || slicerPending
+  if (comparison && comparison === state.prepared?.printPreparation) {
+    const { rotationX, rotationY, rotationZ } = form.state.values
+    return (
+      <OrientationPanel
+        result={comparison}
+        initial={{
+          rotationX: Number(rotationX),
+          rotationY: Number(rotationY),
+          rotationZ: Number(rotationZ),
+        }}
+        disabled={busy}
+        actionContainer={actionContainer}
+        onClose={() => setComparison(null)}
+        onApply={async (rotation) => {
+          setComparison(null)
+          setSlicerMessage(null)
+          for (const axis of ["rotationX", "rotationY", "rotationZ"] as const)
+            form.setFieldValue(axis, String(rotation[axis]))
+          await form.handleSubmit()
+        }}
+      />
+    )
+  }
   const prepareAction = (
-    <form.SubmitButton
-      form={formId}
-      requireDirty={false}
-      disabled={disabled || pending || slicerPending}
-    >
+    <form.SubmitButton form={formId} requireDirty={false} disabled={busy}>
       {t("prepare")}
     </form.SubmitButton>
   )
@@ -241,9 +264,9 @@ export function PrintPreparationPanel({
         <MeshExportQualityField
           value={state.meshQualityChoice}
           onChange={state.setMeshQualityChoice}
-          disabled={disabled || pending || slicerPending}
+          disabled={busy}
         />
-        <fieldset disabled={disabled || pending || slicerPending} className="grid min-w-0 gap-2">
+        <fieldset disabled={busy} className="grid min-w-0 gap-2">
           {numericFields.map((name) => (
             <form.AppField
               key={name}
@@ -268,8 +291,9 @@ export function PrintPreparationPanel({
         <Alert className="fixed inset-x-4 bottom-4 z-50">{error}</Alert>
       ) : null}
       <PrintPreparationOutput
+        onCompare={setComparison}
         state={state}
-        disabled={disabled}
+        busy={busy}
         onBusyChange={onBusyChange}
         actionContainer={actionContainer}
       />
@@ -278,33 +302,40 @@ export function PrintPreparationPanel({
 }
 
 function PrintPreparationOutput({
+  onCompare,
   state,
-  disabled,
+  busy,
   onBusyChange,
   actionContainer,
 }: {
   actionContainer?: ActionContainer
+  onCompare: (result: PrintPreparationResult) => void
   state: ReturnType<typeof usePrintPreparation>
-  disabled: boolean
+  busy: boolean
   onBusyChange: (busy: boolean) => void
 }) {
   const t = useTranslations("app.printPreparation")
   const {
     prepared,
     form,
-    pending,
     downloaded,
     setDownloaded,
     setError,
     slicerMessage,
     setSlicerMessage,
-    slicerPending,
     setSlicerPending,
   } = state
+  const orientationT = useTranslations("app.printOrientation")
   const printerProfile = useViewerPreferences((state) => state.printerProfile)
-  const report = prepared?.printPreparation?.report
-  const busy = disabled || pending || slicerPending
-  if (!prepared?.printPreparation || !report) return null
+  if (!prepared?.printPreparation) return null
+  const print = prepared.printPreparation
+  const { report } = print
+  const overBudget = exceedsOrientationBudget(print.meshes.slice(0, report.bodyCount))
+  const stl = () => ({
+    ...prepared,
+    format: "stl" as const,
+    file: writeStlMeshes(print.meshes.map(({ vertices, triangles }) => ({ vertices, triangles }))),
+  })
   const downloadAction = (
     <Button
       type="button"
@@ -319,6 +350,16 @@ function PrintPreparationOutput({
   )
   return (
     <>
+      <Button
+        type="button"
+        disabled={busy || overBudget}
+        variant="secondary"
+        size="content"
+        onClick={() => onCompare(print)}
+      >
+        {orientationT("title")}
+      </Button>
+      {overBudget ? <p className="text-xs text-muted-foreground">{orientationT("limit")}</p> : null}
       <PreparedPrintPreview
         result={prepared.printPreparation}
         disabled={busy}
@@ -334,6 +375,14 @@ function PrintPreparationOutput({
       />
       <PrintPreparationReport report={report} supports={form.state.values.supports} />
       <p className="text-xs text-muted-foreground">{t("verify")}</p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        onClick={() => downloadDocumentExport(stl())}
+      >
+        {orientationT("downloadStl")}
+      </Button>
       <OptionalActionPortal container={actionContainer}>{downloadAction}</OptionalActionPortal>
       {downloaded ? (
         <p role="status" className="text-sm">
@@ -348,20 +397,7 @@ function PrintPreparationOutput({
           onBusyChange(busy)
         }}
         onOpened={setSlicerMessage}
-        prepareMesh={async (format) =>
-          format === "3mf"
-            ? prepared
-            : {
-                ...prepared,
-                format: "stl",
-                file: writeStlMeshes(
-                  prepared.printPreparation?.meshes.map(({ vertices, triangles }) => ({
-                    vertices,
-                    triangles,
-                  })),
-                ),
-              }
-        }
+        prepareMesh={async (format) => (format === "3mf" ? prepared : stl())}
       />
       {slicerMessage ? (
         <p role="status" className="text-sm">

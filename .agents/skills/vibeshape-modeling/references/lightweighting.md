@@ -230,6 +230,11 @@ specified loads/constraints; they do not establish physical strength, fatigue, b
 manufacturability or print performance. Keep those limits visible when presenting the metrics.
 Export or back up the committed snapshot only when requested, through `vibeshape-export`.
 
+The editor's **Generative Design → Joint Maker** creates an exact two-sleeve connector and
+can seed a BESO study from its bores. This generator is editor-only. After applying a mesh
+alternative, select the intended Part explicitly in **Export → Prepare print** to avoid
+including the retained source. Recheck fits on the mesh before fabrication.
+
 The editor also offers a bounded multi-material/mass-target Generative Design study. It is not a
 new paired MCP tool: these tools still analyze/request one scenario at a time. Do not claim automatic
 study comparison or candidate selection through MCP. The editor study does not add manufacturing

@@ -1,5 +1,8 @@
 # Generative Design
 
+For a beam connector, open [Joint Maker](joint-maker.md) in this panel to create an exact
+starting Part with grip interfaces for BESO.
+
 To create a starting solid from mounting points without an existing source Part, use
 [Connect Mounts](connect-mounts.md). It constructs geometric connections without inferring loads
 or claiming structural optimization.

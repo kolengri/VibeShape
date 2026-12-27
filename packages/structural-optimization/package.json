@@ -8,6 +8,7 @@
   "exports": {
     "./contract": "./src/contract.ts",
     "./client": "./src/client.ts",
+    "./directional-stress": "./src/directional-stress.ts",
     "./generative-design": "./src/generative-design.ts",
     "./mesh": "./src/mesh.ts",
     "./print-optimization": "./src/print-optimization.ts",

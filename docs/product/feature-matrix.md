@@ -16,6 +16,7 @@ supports-allowed policies, with unsupported-area evidence in comparison.
 It remains a bounded heuristic mesh search; manufacturing-method search and CAD reconstruction
 are not implemented. Paired MCP continues to expose individual structural analyses.
 
+[Joint Maker](joint-maker.md) creates a two-grip connector and seeds a BESO study.
 [Connect Mounts](connect-mounts.md) separately creates an editable exact solid from captured mounting
 points and numeric radii, using a minimum spanning tree or all-pairs connections. It is available in
 the editor and through local/paired remote MCP create/update tools; it does not infer loads,
@@ -63,7 +64,7 @@ During an active sketch or feature edit, Part visibility uses a session presenta
 changing revision or draft parameters. Apply/Cancel retain that override in the current editor scope;
 project replacement resets it. Idle visibility changes retain the durable metadata/Undo workflow.
 
-Export offers all parts or one authored part. Display-hidden parts remain exportable. Selected STL uses the exact current kernel body; STEP retains exact solids without promising a named assembly tree. Multipart 3MF retains named mesh resources and their world positions under one component build item; slicers may expose their own grouping controls. Print preparation remains an explicit all-parts copy operation. No export alters the editable document.
+Export offers all parts or one authored part. Display-hidden parts remain exportable. Selected STL uses the exact current kernel body; STEP retains exact solids without promising a named assembly tree. Multipart 3MF retains named mesh resources and their world positions under one component build item; slicers may expose their own grouping controls. Print preparation creates a disposable copy of the chosen scope. [Orientation comparison](print-orientation.md) ranks support space and optional single-solid layer risk. No export alters the editable document.
 
 ## Viewport and navigation
 

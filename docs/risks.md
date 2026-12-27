@@ -11,6 +11,9 @@ results; Pareto status does not establish a global optimum or manufacturing suit
 boxes conservatively exclude intersecting cells and can invalidate the remaining baseline.
 FDM checks constrain the analyzed voxel geometry, not actual extrusion or printed strength.
 Unsupported-area evidence does not measure generated support volume or removal accessibility.
+The separate [orientation study](product/print-orientation.md) samples support space and tensile
+stress. Its comparison depends on the selected contacts, mesh, voxel resolution and finite search.
+A favorable score cannot establish load capacity or adhesion.
 The selected build direction must be reproduced in slicer preparation; ordinary mesh export
 retains model coordinates. Adhesion, bridging, infill, and layer-direction strength remain outside
 these checks. See [the FDM contract](product/generative-design.md#fdm-constraints).

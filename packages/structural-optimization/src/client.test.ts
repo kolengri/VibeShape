@@ -8,6 +8,11 @@ import type {
   StructuralOptimizationResult,
   StructuralVoxelGrid,
 } from "./contract"
+import {
+  analyzeDirectionalStress,
+  type DirectionalStressInput,
+  type DirectionalStressSample,
+} from "./directional-stress"
 
 const mesh = {
   vertices: [-5, -1, -1, -5, -1, 1, -5, 1, -1, -5, 1, 1, 5, -1, -1, 5, -1, 1, 5, 1, -1, 5, 1, 1],
@@ -90,6 +95,75 @@ describe("bounded structural worker client", () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+  const stressInput: DirectionalStressInput = {
+    mesh,
+    fixedFacets: [0],
+    loadedFacets: [11],
+    forceN: [10, 0, 0],
+  }
+  it("cancels directional stress, drops late samples and restarts with isolated captured inputs", async () => {
+    const controller = new AbortController()
+    const request = structuredClone(stressInput)
+    const pending = analyzeDirectionalStress(request, { ...options, signal: controller.signal })
+    request.fixedFacets[0] = 4
+    const worker = FakeWorker.instance
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          kind: "directional-stress",
+          schemaVersion: 1,
+          fixedFacets: [0],
+          material: expect.objectContaining({ youngModulusMpa: 2300, poissonRatio: 0.35 }),
+        }),
+      }),
+    )
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" })
+    const next = analyzeDirectionalStress(stressInput, options)
+    const sample: DirectionalStressSample = { position: [0, 0, 0], stress: [2.5, 0, 0, 0, 0, 0] }
+    const success = { type: "complete", response: { ok: true, result: [sample] } }
+    worker.emit(success)
+    expect(worker.terminate).toHaveBeenCalledTimes(1)
+    expect(FakeWorker.instance.terminate).not.toHaveBeenCalled()
+    FakeWorker.instance.emit(success)
+    await expect(next).resolves.toEqual([sample])
+    expect(FakeWorker.instance.terminate).toHaveBeenCalledTimes(1)
+  })
+  it("rejects stale or repeated patches, invalid forces and unstable materials before starting a worker", async () => {
+    const construct = vi.fn()
+    vi.stubGlobal("Worker", construct)
+    const changes: Partial<DirectionalStressInput>[] = [
+      { fixedFacets: [] },
+      { fixedFacets: [12] },
+      { loadedFacets: [0] },
+      { loadedFacets: [2, 2] },
+      { forceN: [0, 0, 0] },
+      { forceN: [0, 0, Infinity] },
+      { material: { youngModulusMpa: 0, poissonRatio: 0.5 } },
+    ]
+    for (const change of changes)
+      await expect(
+        analyzeDirectionalStress({ ...stressInput, ...change }, options),
+      ).rejects.toMatchObject({ code: "invalid-input" })
+    expect(construct).not.toHaveBeenCalled()
+  })
+  it("rejects malformed, excessive, empty and out-of-bounds directional stress fields", async () => {
+    const sample = { position: [0, 0, 0], stress: [1, 2, 3, 4, 5, 6] }
+    for (const result of [
+      [],
+      [sample, sample],
+      [{ ...sample, position: [5.1, 0, 0] }],
+      [{ ...sample, stress: [1, 2, 3, 4, 5] }],
+      [{ ...sample, stress: [0, 0, 0, 0, 0, 0] }],
+      [{ ...sample, stress: [1, 2, 3, 4, 5, NaN] }],
+      Array.from({ length: 4914 }, (_, index) => ({ ...sample, position: [index / 1000, 0, 0] })),
+    ]) {
+      const pending = analyzeDirectionalStress(stressInput, options)
+      FakeWorker.instance.emit({ type: "complete", response: { ok: true, result } })
+      await expect(pending).rejects.toMatchObject({ code: "invalid-result" })
+      expect(FakeWorker.instance.terminate).toHaveBeenCalledTimes(1)
+    }
   })
   it("forwards an immutable original boundary reference for fixed-design verification", async () => {
     const source = { ...structuredClone(input), boundaryReferenceMesh: structuredClone(mesh) }

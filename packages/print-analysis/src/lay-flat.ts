@@ -1,24 +1,15 @@
+import { type PrintPreparationMesh, printPreparationResultSchema } from "@vibeshape/protocol"
 import {
-  type PrintPreparationMesh,
-  printPreparationResultSchema,
-  printPreparationSettingsSchema,
-} from "@vibeshape/protocol"
-import { EPS, meshPoints, type Point, rotate, sub } from "./mesh-geometry"
+  bedRotation,
+  EPS,
+  meshPoints,
+  type Point,
+  printRotationSchema,
+  sub,
+  undoPrintRotation,
+} from "./mesh-geometry"
 
 const meshSchema = printPreparationResultSchema.shape.meshes.element
-const rotationSchema = printPreparationSettingsSchema
-  .pick({ rotationX: true, rotationY: true, rotationZ: true })
-  .extend({
-    rotationX: printPreparationSettingsSchema.shape.rotationX.unwrap(),
-    rotationY: printPreparationSettingsSchema.shape.rotationY.unwrap(),
-    rotationZ: printPreparationSettingsSchema.shape.rotationZ.unwrap(),
-  })
-
-function signedDegrees(radians: number): number {
-  const degrees = Math.max(-180, Math.min(180, (radians * 180) / Math.PI))
-  return Math.abs(degrees) <= EPS ? 0 : degrees
-}
-
 /** Derive source-copy rotation from a disposable triangle in the currently prepared mesh. */
 export function layPrintFacetOnBed(
   raw: PrintPreparationMesh,
@@ -26,7 +17,7 @@ export function layPrintFacetOnBed(
   currentRotation: { rotationX: number; rotationY: number; rotationZ: number },
 ): { rotationX: number; rotationY: number; rotationZ: 0 } {
   const mesh = meshSchema.parse(raw)
-  const rotation = rotationSchema.parse(currentRotation)
+  const rotation = printRotationSchema.parse(currentRotation)
   const index = meshSchema.shape.triangles.element
     .max(mesh.triangles.length / 3 - 1)
     .parse(triangleIndex)
@@ -43,14 +34,5 @@ export function layPrintFacetOnBed(
   const magnitude = Math.hypot(...cross)
   if (magnitude <= EPS) throw new Error("print-analysis.degenerate-facet")
   const normal: Point = [cross[0] / magnitude, cross[1] / magnitude, cross[2] / magnitude]
-  // Undo Rz Ry Rx in reverse order; a seated translation does not affect the normal.
-  const unyawed = rotate(normal, 0, 0, -rotation.rotationZ)
-  const unpitched = rotate(unyawed, 0, -rotation.rotationY)
-  const [x, y, z] = rotate(unpitched, -rotation.rotationX, 0)
-  const s = Math.hypot(y, z)
-  return {
-    rotationX: signedDegrees(s > EPS ? Math.atan2(-y, -z) : 0),
-    rotationY: signedDegrees(Math.atan2(x, s)),
-    rotationZ: 0,
-  }
+  return bedRotation(undoPrintRotation(normal, rotation))
 }

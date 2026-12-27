@@ -4,7 +4,6 @@ import {
   structuralRelativePerformanceMatches,
 } from "@vibeshape/domain/lightweighting"
 import { Vector3 } from "three"
-import { z } from "zod"
 import {
   type StructuralOptimizationInput,
   type StructuralOptimizationResult,
@@ -15,16 +14,11 @@ import {
 import { StructuralOptimizationError } from "./errors"
 import { invalidInputMessage } from "./input-diagnostics"
 import { encodeStructuralSnapshot } from "./mesh"
+import { sourceMeshBounds } from "./mesh-bounds"
 import { signedMeshVolume } from "./mesh-volume"
+import { runStructuralWorker, type StructuralWorkerOptions } from "./worker-client"
 
 export { StructuralOptimizationError } from "./errors"
-
-const progressSchema = z
-  .object({ type: z.literal("progress"), stage: z.enum(["loading", "solving"]) })
-  .strict()
-const responseSchema = z
-  .object({ type: z.literal("complete"), response: structuralSolverResponseSchema })
-  .strict()
 
 function metricsFeasible(
   input: StructuralOptimizationInput,
@@ -150,17 +144,6 @@ function meshWithinSourceBounds(
   )
 }
 type GridPoint = StructuralVoxelGrid["cells"][number]
-
-function sourceMeshBounds(input: StructuralOptimizationInput) {
-  const minimum = [Infinity, Infinity, Infinity]
-  const maximum = [-Infinity, -Infinity, -Infinity]
-  input.mesh.vertices.forEach((value, index) => {
-    const axis = index % 3
-    minimum[axis] = Math.min(minimum[axis] ?? Infinity, value)
-    maximum[axis] = Math.max(maximum[axis] ?? -Infinity, value)
-  })
-  return { minimum, maximum }
-}
 
 function expectedGridOrigin(input: StructuralOptimizationInput, minimum: number[]) {
   const phase = input.voxelGridOriginMm
@@ -359,11 +342,7 @@ function validateFeasibility(
 
 export function optimizeStructuralModel(
   input: StructuralOptimizationInput,
-  options: {
-    signal?: AbortSignal
-    runtimeBaseUrl?: string
-    onProgress?: (stage: "loading" | "solving") => void
-  } = {},
+  options: StructuralWorkerOptions = {},
 ): Promise<StructuralOptimizationResult> {
   const parsed = structuralOptimizationInputSchema.safeParse(input)
   if (!parsed.success)
@@ -373,86 +352,7 @@ export function optimizeStructuralModel(
         invalidInputMessage("Analysis inputs are invalid.", parsed.error),
       ),
     )
-  if (options.signal?.aborted)
-    return Promise.reject(new DOMException("Analysis canceled.", "AbortError"))
-  return new Promise((resolve, reject) => {
-    let worker: Worker
-    try {
-      worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })
-    } catch {
-      reject(
-        new StructuralOptimizationError(
-          "runtime-unavailable",
-          "The analysis worker could not start.",
-        ),
-      )
-      return
-    }
-    let settled = false
-    const finish = (operation: () => void) => {
-      if (settled) return
-      settled = true
-      options.signal?.removeEventListener("abort", abort)
-      worker.terminate()
-      operation()
-    }
-    const abort = () => finish(() => reject(new DOMException("Analysis canceled.", "AbortError")))
-    options.signal?.addEventListener("abort", abort, { once: true })
-    worker.onerror = () =>
-      finish(() =>
-        reject(
-          new StructuralOptimizationError("runtime-unavailable", "The analysis worker failed."),
-        ),
-      )
-    worker.onmessage = (event: MessageEvent<unknown>) => {
-      if (settled) return
-      const progress = progressSchema.safeParse(event.data)
-      if (progress.success) {
-        try {
-          options.onProgress?.(progress.data.stage)
-        } catch (error) {
-          finish(() => reject(error))
-        }
-        return
-      }
-      finish(() => {
-        try {
-          const { response } = responseSchema.parse(event.data)
-          if (!response.ok) {
-            reject(new StructuralOptimizationError(response.error.code, response.error.message))
-            return
-          }
-          validateFeasibility(parsed.data, response.result)
-          resolve(response.result)
-        } catch (error) {
-          reject(
-            error instanceof StructuralOptimizationError
-              ? error
-              : new StructuralOptimizationError(
-                  "invalid-result",
-                  "The solver returned an invalid mesh or response.",
-                ),
-          )
-        }
-      })
-    }
-    worker.onmessageerror = () =>
-      finish(() =>
-        reject(
-          new StructuralOptimizationError(
-            "invalid-result",
-            "The analysis response could not be decoded.",
-          ),
-        ),
-      )
-    try {
-      worker.postMessage({
-        input: parsed.data,
-        runtimeBaseUrl:
-          options.runtimeBaseUrl ?? new URL("structural-runtime/", document.baseURI).href,
-      })
-    } catch (error) {
-      finish(() => reject(error))
-    }
-  })
+  return runStructuralWorker(parsed.data, options, structuralSolverResponseSchema, (result) =>
+    validateFeasibility(parsed.data, result),
+  )
 }
