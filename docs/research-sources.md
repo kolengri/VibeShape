@@ -270,11 +270,13 @@ comparative performance measurements or evidence of current defects in other pro
 
 ## npm Registry Snapshot
 
+Vite was rechecked on 2026-12-28 against the [npm registry](https://registry.npmjs.org/vite/8.2.6) for [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
+
 Results from `npm view <package> version license` on 2026-08-07, with `is-what` reviewed on 2026-08-08 and the editor-state dependencies reviewed on 2026-08-16:
 
 - React 19.2.8, MIT
 - React DOM 19.2.8, MIT
-- Vite 8.2.1, MIT
+- Vite 8.2.6, MIT
 - `@vitejs/plugin-react` 6.0.5, MIT
 - `@tanstack/react-form` 1.33.3, MIT
 - `use-intl` 4.13.5, MIT; its direct runtime dependencies are MIT except `intl-messageformat` 11.1.0, which is BSD-3-Clause

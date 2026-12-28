@@ -102,6 +102,7 @@ function runtimeFixture() {
       "structural-optimization",
       [
         "contract",
+        "directional-stress-contract",
         "quick-contract",
         "quick-errors",
         "quick-generation",

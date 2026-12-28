@@ -295,9 +295,9 @@ describe("pinned Pyodide full-solid structural solver", () => {
         expect(
           samples.reduce((sum, { stress }) => sum + stress[shear[1]], 0) / samples.length,
         ).toBeCloseTo(-0.5, 6)
-        const root = samples.filter(({ position }) => position[axis] < -4)
-        expect(Math.min(...root.map(({ stress }) => stress[axis]))).toBeLessThan(-1)
-        expect(Math.max(...root.map(({ stress }) => stress[axis]))).toBeGreaterThan(1)
+        const rootSection = samples.filter(({ position }) => position[axis] < -4)
+        expect(Math.min(...rootSection.map(({ stress }) => stress[axis]))).toBeLessThan(-1)
+        expect(Math.max(...rootSection.map(({ stress }) => stress[axis]))).toBeGreaterThan(1)
       } finally {
         vi.unstubAllGlobals()
       }
