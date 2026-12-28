@@ -836,14 +836,16 @@ describe("Generative Design workflow", () => {
   it("passes more than eight keep-out regions from the editor to the solver", async () => {
     setup(controller, false, "", {}, true)
     await fill()
+    const regions = within(screen.getByRole("group", { name: "Keep-out regions" }))
+    const addRegion = regions.getByRole("button", { name: "Add keep-out region" })
     for (let index = 1; index <= 9; index++) {
-      await userEvent.click(screen.getByRole("button", { name: "Add keep-out region" }))
-      const box = screen.getByRole("group", { name: `Keep-out region ${index}` })
+      await userEvent.click(addRegion)
+      const box = within(regions.getByRole("group", { name: `Keep-out region ${index}` }))
       for (const axis of ["X", "Y", "Z"]) {
-        fireEvent.change(within(box).getByLabelText(`Min ${axis} (mm)`), {
+        fireEvent.change(box.getByLabelText(`Min ${axis} (mm)`), {
           target: { value: "10" },
         })
-        fireEvent.change(within(box).getByLabelText(`Max ${axis} (mm)`), {
+        fireEvent.change(box.getByLabelText(`Max ${axis} (mm)`), {
           target: { value: "12" },
         })
       }
