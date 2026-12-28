@@ -48,7 +48,7 @@ mock.module("../../document/document-controller", () => ({
   commitAuthoredTransaction: ports.apply,
 }))
 const mockDependency1 = await import("react")
-/** Receives the readiness callback of the next mounted result preview; see `analyze`. */
+/** Receives the readiness callback of the next mounted result preview; see `runToPreview`. */
 const previewMounts: { next: ((report: (ready: boolean) => void) => void) | null } = {
   next: null,
 }
@@ -248,12 +248,15 @@ async function fill() {
  * result preview mounts only after a current analysis committed its result, and its readiness
  * report is then flushed inside `act`.
  */
-async function analyze() {
+async function runToPreview(buttonName: string) {
   const mounted = deferred<(ready: boolean) => void>()
   previewMounts.next = mounted.resolve
-  await userEvent.click(screen.getByRole("button", { name: "Analyze and optimize" }))
+  await userEvent.click(screen.getByRole("button", { name: buttonName }))
   const report = await getConfig().asyncWrapper(() => mounted.promise)
   act(() => report(true))
+}
+async function analyze() {
+  await runToPreview("Analyze and optimize")
   expect(
     (screen.getByRole("button", { name: "Apply as new mesh Part" }) as HTMLButtonElement).disabled,
   ).toBe(false)
@@ -392,10 +395,9 @@ describe("Generative Design workflow", () => {
   }
 
   async function generate() {
-    await userEvent.click(screen.getByRole("button", { name: "Generate alternatives" }))
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Preview candidate 3" })).toBeTruthy(),
-    )
+    // Candidate cards can render before the selected mesh has finished inspection.
+    await runToPreview("Generate alternatives")
+    expect(screen.getByRole("button", { name: "Preview candidate 3" })).toBeTruthy()
   }
 
   it("guides a first run from missing material to one preview without editing advanced parameters", async () => {
