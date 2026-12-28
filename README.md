@@ -12,8 +12,9 @@ The [macOS](docs/desktop-macos.md) and [Windows x64](docs/desktop-windows.md) de
 package the same editor with native launch, an isolated persistent profile and GitHub release
 checks/downloads. Mac `.app`/`.dmg` and Windows portable ZIP builds require no external runtime.
 Windows archives are unsigned; public signing and platform acceptance remain release gates.
-The manual [Desktop release workflow](docs/desktop-release.md) builds both platforms, runs native
-packaged acceptance and publishes the validated downloads to GitHub Releases and the website.
+Run `bun run release:desktop --dry-run` to check the release status of remote `main`.
+`bun run release:desktop` starts the [Desktop release workflow](docs/desktop-release.md)
+for both platforms, including native acceptance and publication to GitHub Releases and the website.
 
 
 [Joint Maker](docs/product/joint-maker.md) creates editable round and square beam connectors
