@@ -6,6 +6,7 @@
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": [
+    "src/printing/orientation/orientation.worker.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/features/sketch/text/text-test-fixtures.ts"

@@ -33,6 +33,7 @@ type Props = NativeDialogProps & {
   verify?: (shape: GeneratedShape) => boolean
   mismatch?: string
   hideSourcePartId?: string | undefined
+  onApplied?: (documentId: string, featureId: string) => void
 }
 
 function canReplay(controller: DocumentControllerState) {
@@ -58,6 +59,7 @@ function useNativeRecipe({
   verify,
   mismatch,
   hideSourcePartId,
+  onApplied,
 }: Props) {
   const t = useTranslations("app.nativeTemplates")
   const [result, setResult] = useState<Prepared | null>(null)
@@ -84,6 +86,12 @@ function useNativeRecipe({
   }
   const disabled = !create || !writable || !!phase
   const canApply = prepared && !stale && rendered
+  async function apply(preview: Preview) {
+    await applyDesignRecipePreview(preview, hideSourcePartId)
+    const terminal = preview.recipe.features.at(-1)
+    if (terminal) onApplied?.(preview.documentId, terminal.id)
+    onOpenChange(false)
+  }
   async function run(action: "preview" | "apply") {
     if (pending.current || disabled) return
     const abort = new AbortController()
@@ -96,10 +104,7 @@ function useNativeRecipe({
         setRendered(false)
         const next = await prepare(create(), abort.signal)
         if (!abort.signal.aborted) setResult(next)
-      } else if (canApply) {
-        await applyDesignRecipePreview(prepared.preview, hideSourcePartId)
-        onOpenChange(false)
-      }
+      } else if (canApply) await apply(prepared.preview)
     } catch (reason) {
       if (!abort.signal.aborted) setError(reason instanceof Error ? reason.message : t("failed"))
     } finally {

@@ -1,0 +1,5 @@
+{
+  "extends": "@vibeshape/typescript-config/worker.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src/printing/orientation/orientation.worker.ts"]
+}

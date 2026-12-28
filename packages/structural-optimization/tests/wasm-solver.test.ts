@@ -13,6 +13,12 @@ import {
   structuralOptimizationResultSchema,
   structuralSolverResponseSchema,
 } from "../src/contract"
+import { analyzeDirectionalStress } from "../src/directional-stress"
+import {
+  type DirectionalStressRequest,
+  directionalStressRequestSchema,
+  directionalStressResponseSchema,
+} from "../src/directional-stress-contract"
 import { generateStructuralDesigns } from "../src/generative-design"
 import { encodeStructuralSnapshot, encodeStructuralStl } from "../src/mesh"
 import { preparePrintOptimization } from "../src/print-optimization"
@@ -59,6 +65,18 @@ async function run(input: StructuralOptimizationInput) {
   return structuralSolverResponseSchema.parse(JSON.parse(raw))
 }
 
+async function runStress(input: DirectionalStressRequest) {
+  runtime.globals.set(
+    "_structural_request_json",
+    JSON.stringify(directionalStressRequestSchema.parse(input)),
+  )
+  const raw: unknown = await runtime.runPythonAsync(
+    "directional_stress_json(_structural_request_json)",
+  )
+  if (typeof raw !== "string") throw new Error("The WASM solver must return a JSON string.")
+  return directionalStressResponseSchema.parse(JSON.parse(raw))
+}
+
 class NumericalWorker {
   onmessage: ((event: MessageEvent<unknown>) => void) | null = null
   onerror: (() => void) | null = null
@@ -67,11 +85,12 @@ class NumericalWorker {
   terminate() {
     this.stopped = true
   }
-  postMessage(request: { input: StructuralOptimizationInput }) {
+  postMessage(request: { input: StructuralOptimizationInput | DirectionalStressRequest }) {
     this.onmessage?.({
       data: { type: "progress", stage: "solving" },
     } as MessageEvent<unknown>)
-    void run(request.input).then(
+    const response = "kind" in request.input ? runStress(request.input) : run(request.input)
+    void response.then(
       (response) => {
         if (!this.stopped)
           this.onmessage?.({ data: { type: "complete", response } } as MessageEvent<unknown>)
@@ -201,6 +220,114 @@ beforeAll(async () => {
 }, timeout)
 
 describe("pinned Pyodide full-solid structural solver", () => {
+  it(
+    "keeps a hollow sleeve connected and recovers the directional stress resultant at every section",
+    async () => {
+      await runtime.runPythonAsync("verify_directional_hollow_sleeve(_surface_test_solver)")
+    },
+    timeout,
+  )
+  it(
+    "samples signed directional stress at the translated cell centers after welding exported triangles",
+    async () => {
+      const { mesh } = axialBar()
+      const vertices = mesh.indices.flatMap((index) =>
+        mesh.vertices.slice(3 * index, 3 * index + 3),
+      )
+      const translation = [50, -12, 7]
+      vi.stubGlobal("Worker", NumericalWorker)
+      try {
+        const samples = await analyzeDirectionalStress(
+          {
+            mesh: {
+              vertices: vertices.map((value, index) => value + (translation[index % 3] ?? 0)),
+              indices: mesh.indices.map((_, index) => index),
+            },
+            fixedFacets: [1],
+            loadedFacets: [2],
+            forceN: [-10, 0, 0],
+            material: { youngModulusMpa: 1000, poissonRatio: 0 },
+          },
+          { runtimeBaseUrl: "http://localhost/structural-runtime/" },
+        )
+        expect(samples).toHaveLength(40 * 8 * 8)
+        expect(Math.min(...samples.map(({ position }) => position[0]))).toBeCloseTo(45 + 1 / 8, 8)
+        expect(Math.max(...samples.map(({ position }) => position[1]))).toBeCloseTo(-11 - 1 / 8, 8)
+        expect(Math.min(...samples.map(({ position }) => position[2]))).toBeCloseTo(6 + 1 / 8, 8)
+        // Uniform axial compression with zero Poisson contraction is exactly -10 N / 4 mm².
+        expect(
+          Math.max(...samples.map(({ stress: [xx, ...rest] }) => Math.hypot(xx + 2.5, ...rest))),
+        ).toBeLessThan(1e-7)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+    timeout,
+  )
+  it.each([
+    { axis: 0, forceN: [0, 1, -2], shear: [3, 5] },
+    { axis: 1, forceN: [-2, 0, 1], shear: [4, 3] },
+    { axis: 2, forceN: [1, -2, 0], shear: [5, 4] },
+  ] as const)(
+    "recovers directional stress shear resultants and bending around each model axis %j",
+    async ({ axis, forceN, shear }) => {
+      const { mesh } = axialBar()
+      // Cyclic axis permutations rotate the beam without changing face order or winding.
+      mesh.vertices = mesh.vertices.map(
+        (_, index, values) =>
+          values[index - (index % 3) + (((index % 3) + 3 - axis) % 3)] ?? Number.NaN,
+      )
+      vi.stubGlobal("Worker", NumericalWorker)
+      try {
+        const samples = await analyzeDirectionalStress(
+          {
+            mesh,
+            fixedFacets: [0, 1],
+            loadedFacets: [2, 3],
+            forceN: [...forceN],
+          },
+          { runtimeBaseUrl: "http://localhost/structural-runtime/" },
+        )
+        // Mean shear on any cross section must recover each transverse force divided by area.
+        expect(
+          samples.reduce((sum, { stress }) => sum + stress[shear[0]], 0) / samples.length,
+        ).toBeCloseTo(0.25, 6)
+        expect(
+          samples.reduce((sum, { stress }) => sum + stress[shear[1]], 0) / samples.length,
+        ).toBeCloseTo(-0.5, 6)
+        const rootSection = samples.filter(({ position }) => position[axis] < -4)
+        expect(Math.min(...rootSection.map(({ stress }) => stress[axis]))).toBeLessThan(-1)
+        expect(Math.max(...rootSection.map(({ stress }) => stress[axis]))).toBeGreaterThan(1)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+    timeout,
+  )
+  it(
+    "rejects directional stress when adjacent picks grow onto one contact patch or strain is excessive",
+    async () => {
+      const { mesh, material } = axialBar()
+      const request: DirectionalStressRequest = {
+        kind: "directional-stress",
+        schemaVersion: 1,
+        mesh,
+        material,
+        fixedFacets: [0],
+        loadedFacets: [1],
+        forceN: [1000, 0, 0],
+      }
+      expect(await runStress(request)).toMatchObject({
+        ok: false,
+        error: { code: "load-support-overlap" },
+      })
+      expect(await runStress({ ...request, loadedFacets: [3] })).toMatchObject({
+        ok: false,
+        error: { code: "small-strain-limit" },
+      })
+    },
+    timeout,
+  )
   it.each([false, true])(
     "preserves original boundary reference keys across cavities and shifted lattice origins, shifted=%s",
     async (shifted) => {

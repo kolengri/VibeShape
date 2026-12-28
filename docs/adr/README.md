@@ -195,3 +195,4 @@ When a decision changes, do not rewrite its ADR retroactively. Create a new reco
 | [0166](0166-local-navigation-and-webhid-input.md) | Accepted | Local navigation preferences, shortcuts and WebHID motion |
 | [0167](0167-boolean-fit-clearance.md) | Accepted | Exact tool offset for Subtract with per-side fit clearance |
 | [0168](0168-native-template-replay.md) | Accepted | Native recipe replay for Gridfinity and Fusion reconstruction |
+| [0169](0169-load-aware-print-orientation.md) | Accepted | Disposable print orientation search, directional FEM evidence and Joint Maker integration |

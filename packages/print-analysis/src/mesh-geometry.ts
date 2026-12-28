@@ -1,4 +1,4 @@
-import type { PrintPreparationMesh } from "@vibeshape/protocol"
+import { type PrintPreparationMesh, printPreparationSettingsSchema } from "@vibeshape/protocol"
 export type Point = [number, number, number]
 export type Point2 = [number, number]
 export const EPS = 1e-7
@@ -45,6 +45,42 @@ export function rotate(p: Point, xDeg: number, yDeg: number, zDeg = 0): Point {
     px * Math.sin(z) + py * Math.cos(z),
     -p[0] * Math.sin(y) + pz * Math.cos(y),
   ]
+}
+export type OrientationRotation = { rotationX: number; rotationY: number; rotationZ: number }
+
+export const printRotationSchema = printPreparationSettingsSchema
+  .pick({ rotationX: true, rotationY: true, rotationZ: true })
+  .extend({
+    rotationX: printPreparationSettingsSchema.shape.rotationX.unwrap(),
+    rotationY: printPreparationSettingsSchema.shape.rotationY.unwrap(),
+    rotationZ: printPreparationSettingsSchema.shape.rotationZ.unwrap(),
+  })
+
+export function undoPrintRotation(
+  point: Point,
+  { rotationX, rotationY, rotationZ }: OrientationRotation,
+) {
+  const yaw = rotate(point, 0, 0, -rotationZ)
+  return rotate(rotate(yaw, 0, -rotationY), -rotationX, 0)
+}
+
+function signedDegrees(radians: number): number {
+  const degrees = Math.max(-180, Math.min(180, (radians * 180) / Math.PI))
+  return Math.abs(degrees) <= EPS ? 0 : degrees
+}
+
+/** Orient a source-space outward facet normal down with canonical zero yaw. */
+export function bedRotation([x, y, z]: Point): {
+  rotationX: number
+  rotationY: number
+  rotationZ: 0
+} {
+  const s = Math.hypot(y, z)
+  return {
+    rotationX: signedDegrees(s > EPS ? Math.atan2(-y, -z) : 0),
+    rotationY: signedDegrees(Math.atan2(x, s)),
+    rotationZ: 0,
+  }
 }
 export type Facet = { points: [Point, Point, Point]; normal: Point; plane: number; area: number }
 type EdgeState = { count: number; orientation: number }

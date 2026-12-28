@@ -32,6 +32,28 @@ def end_faces(mesh):
             np.flatnonzero(mesh.face_normals[:, 0] > 0.99).tolist())
 
 
+def verify_directional_hollow_sleeve(solver):
+    # A coarser grid separates the curved 8.25 mm wall at this aspect ratio.
+    sleeve = trimesh.creation.annulus(r_min=8.25, r_max=16.5, height=88, sections=64)
+    fixed = np.flatnonzero(sleeve.face_normals[:, 2] < -0.99).tolist()
+    loaded = np.flatnonzero(sleeve.face_normals[:, 2] > 0.99).tolist()
+    source = surface_request(sleeve, fixed, loaded)
+    request = {
+        "schemaVersion": 1, "kind": "directional-stress", "mesh": source["mesh"],
+        "material": source["material"], "fixedFacets": fixed[:1], "loadedFacets": loaded[:1],
+        "forceN": [0, 0, 20],
+    }
+    response = json.loads(solver.directional_stress_json(json.dumps(request)))
+    assert response["ok"], response.get("error")
+    points = np.array([sample["position"] for sample in response["result"]])
+    zz = np.array([sample["stress"][2] for sample in response["result"]])
+    assert np.all(np.linalg.norm(points[:, :2], axis=1) > 8.25)
+    heights = np.unique(points[:, 2])
+    assert np.allclose(heights, np.arange(-44 + 2.75 / 2, 44, 2.75))
+    for z in heights:
+        assert np.isclose(zz[points[:, 2] == z].sum() * 2.75 ** 2, 20)
+
+
 def verify_rotated_surface_membership(solver):
     box = trimesh.creation.box(extents=[8, 6, 6])
     left, right = end_faces(box)

@@ -179,7 +179,7 @@ component build item that retains their world positions; slicers may offer their
 controls. Selected STL and STEP use the same exact semantic body selection. Export does not change the model.
 
 The current prepared-print slice adds a disposable derived copy from **Export → Prepare print…**.
-It rotates around X/Y, centers the copy over the XY build area, seats its lowest
+It supports [orientation comparison](product/print-orientation.md) for the selected scope and prepared STL or 3MF downloads. It rotates around X/Y/Z, centers the copy over the XY build area, seats its lowest
 point at Z=0, and can add at most two coplanar disjoint comb-prism fins to selected sloped planar
 facets. Fin contacts are aligned to the requested layer height and the prepared export contains one
 3MF build item with model and fin components. The prepared file can be downloaded or sent through the

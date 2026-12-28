@@ -28,7 +28,7 @@ import {
 } from "../shell/application-notices"
 import { useViewerPreferences } from "../shell/viewer-preferences"
 import type { DocumentControllerState } from "./document-controller"
-import { exportActiveDocument } from "./document-controller"
+import { exportActiveDocument, prepareActiveDocumentPrint } from "./document-controller"
 import { downloadDocumentExport } from "./document-export"
 import { DocumentExportOptions, type ExportDestination } from "./document-export-options"
 import { MeshExportQualityField, meshExportQuality } from "./mesh-export-quality-field"
@@ -203,7 +203,7 @@ function ExportPartSelection({
 
 function ExportPreparation({
   controller,
-  available,
+  exportPart,
   shown,
   onShowChange,
   disabled,
@@ -213,7 +213,7 @@ function ExportPreparation({
 }: {
   actionContainer: HTMLElement | null
   controller: DocumentControllerState
-  available: boolean
+  exportPart: string
   shown: boolean
   onShowChange: (shown: boolean) => void
   disabled: boolean
@@ -222,7 +222,7 @@ function ExportPreparation({
 }) {
   const t = useTranslations("app.export")
   const panelId = useId()
-  if (!available) return null
+  const partId = exportPart === "all" ? undefined : exportPart
   return (
     <div className={cn("grid gap-3", !shown && "border-t pt-3")}>
       <Button
@@ -242,7 +242,10 @@ function ExportPreparation({
         <div id={panelId}>
           <PrintPreparationPanel
             actionContainer={actionContainer}
-            key={`${controller.report?.snapshot.id}:${controller.report?.snapshot.revision}`}
+            key={`${controller.report?.snapshot.id}:${controller.report?.snapshot.revision}:${exportPart}`}
+            prepare={(settings, signal, quality) =>
+              prepareActiveDocumentPrint(settings, signal, quality, partId)
+            }
             disabled={panelDisabled}
             onBusyChange={onBusyChange}
           />
@@ -510,7 +513,7 @@ function ExportDialogContent(props: ExportContentProps) {
         ) : null}
         <ExportPreparation
           controller={props.controller}
-          available={session.exportPart === "all"}
+          exportPart={session.exportPart}
           shown={session.showPreparation}
           onShowChange={session.setShowPreparation}
           disabled={session.actionDisabled}

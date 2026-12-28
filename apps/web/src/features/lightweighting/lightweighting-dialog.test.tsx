@@ -22,7 +22,13 @@ const ports = (() => ({
   exact: vi.fn(),
   reconstruct: vi.fn(),
   inspectSource: vi.fn(),
+  previewJoint: vi.fn(),
+  addJoint: vi.fn(),
 }))()
+mock.module("../design-recipes/design-recipe-preview", () => ({
+  previewDesignRecipe: ports.previewJoint,
+  applyDesignRecipePreview: ports.addJoint,
+}))
 mock.module("@vibeshape/application/authored-parts", () => ({ resolveAuthoredParts: ports.parts }))
 mock.module("@vibeshape/structural-optimization/client", () => ({
   optimizeStructuralModel: ports.optimize,
@@ -318,6 +324,40 @@ beforeEach(() => {
 })
 
 describe("Generative Design workflow", () => {
+  it("requires a current joint preview and rejects ambiguous grip assignments", async () => {
+    setup(controller, false, "", {}, true)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: "Joint Maker" }))
+    const dialog = within(screen.getByRole("dialog", { name: "Joint Maker" }))
+    const preview = dialog.getByRole("button", { name: "Preview geometry" }) as HTMLButtonElement
+    const apply = dialog.getByRole("button", { name: "Add to project" }) as HTMLButtonElement
+    expect(apply.disabled).toBe(true)
+    const fixed = within(dialog.getByRole("group", { name: "Fixed grip" }))
+    const diameter = fixed.getByLabelText("Diameter")
+    fireEvent.change(diameter, { target: { value: "0" } })
+    expect(preview.disabled).toBe(true)
+    fireEvent.change(diameter, { target: { value: "14" } })
+    const prepared = {
+      documentId: fixture.authority.id,
+      baseRevision: fixture.authority.revision,
+      recipe: { features: [{ id: body.featureId }] },
+      output: body,
+    }
+    ports.previewJoint.mockResolvedValue(prepared)
+    await user.click(preview)
+    await waitFor(() => expect(apply.disabled).toBe(false))
+    expect(ports.addJoint).not.toHaveBeenCalled()
+    fireEvent.change(diameter, { target: { value: "15" } })
+    expect(apply.disabled).toBe(true)
+    await user.click(preview)
+    await waitFor(() => expect(apply.disabled).toBe(false))
+    await user.click(apply)
+    await waitFor(() => expect(screen.getByText(messages.app.jointMaker.manual)).toBeTruthy())
+    expect(ports.addJoint).toHaveBeenCalledTimes(1)
+    expect(ports.addJoint).toHaveBeenCalledWith(prepared, undefined)
+    expect(ports.optimize).not.toHaveBeenCalled()
+  })
+
   function constraintPart(index: number, x: number) {
     const part = fixture.authority.parts[index]
     const binding = part?.bodyHistory.at(-1)

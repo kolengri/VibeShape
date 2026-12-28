@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./navigation-preferences": "./src/navigation-preferences.ts",
+    "./print-orientation": "./src/print-orientation.ts",
     "./model-preview": "./src/model-preview.ts",
     "./origin-planes": "./src/origin-planes.ts",
     "./project-thumbnail": "./src/project-thumbnail.ts",

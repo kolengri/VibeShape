@@ -1,16 +1,38 @@
 import type { loadPyodide as LoadPyodide } from "pyodide"
 import { z } from "zod"
 import { structuralOptimizationInputSchema, structuralSolverResponseSchema } from "./contract"
+import {
+  directionalStressRequestSchema,
+  directionalStressResponseSchema,
+} from "./directional-stress-contract"
 import roundingSource from "./rounding.py?raw"
 import { type NumericalRuntimeStage, numericalRuntimeMessage } from "./runtime-diagnostics"
 import solverSource from "./solver.py?raw"
 
 const requestSchema = z
-  .object({ input: structuralOptimizationInputSchema, runtimeBaseUrl: z.url() })
+  .object({
+    input: z.union([structuralOptimizationInputSchema, directionalStressRequestSchema]),
+    runtimeBaseUrl: z.url(),
+  })
   .strict()
 const runtimeModuleSchema = z.object({
   loadPyodide: z.custom<typeof LoadPyodide>((value) => typeof value === "function"),
 })
+
+function solverFor(input: z.infer<typeof requestSchema>["input"]) {
+  if ("kind" in input)
+    return {
+      roundEdges: false,
+      command: "directional_stress_json(_structural_request_json)",
+      responseSchema: directionalStressResponseSchema,
+    }
+  return {
+    roundEdges: input.roundEdges,
+    command: "solve_json(_structural_request_json)",
+    responseSchema: structuralSolverResponseSchema,
+  }
+}
+
 let running = false
 self.onmessage = async (event: MessageEvent<unknown>) => {
   if (running) return
@@ -38,16 +60,17 @@ self.onmessage = async (event: MessageEvent<unknown>) => {
     ])
     stage = "solver loading"
     await pyodide.runPythonAsync(solverSource)
-    if (input.roundEdges) await pyodide.runPythonAsync(roundingSource)
+    const solver = solverFor(input)
+    if (solver.roundEdges) await pyodide.runPythonAsync(roundingSource)
     stage = "solve"
     pyodide.globals.set("_structural_request_json", JSON.stringify(input))
     self.postMessage({ type: "progress", stage: "solving" })
-    const response: unknown = await pyodide.runPythonAsync("solve_json(_structural_request_json)")
+    const response: unknown = await pyodide.runPythonAsync(solver.command)
     stage = "response validation"
     if (typeof response !== "string") throw new Error("The solver response must be JSON.")
     self.postMessage({
       type: "complete",
-      response: structuralSolverResponseSchema.parse(JSON.parse(response)),
+      response: solver.responseSchema.parse(JSON.parse(response)),
     })
   } catch (error) {
     self.postMessage({

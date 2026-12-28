@@ -26,6 +26,7 @@ import { GenerativeBodyControls } from "./generative-body-controls"
 import { GenerativeDesignControls, GenerativeDesignResults } from "./generative-design-controls"
 import type { GenerativeBodyRole } from "./generative-design-model"
 import { GenerativeSetupAction } from "./generative-setup-action"
+import { JointMaker } from "./joint-maker-dialog"
 import { LightweightingParameters, type LightweightingPickTarget } from "./lightweighting-fields"
 import {
   type LightweightingFields,
@@ -606,6 +607,9 @@ function TaskPanelContent({
         aria-busy={pending}
       >
         <legend className="sr-only">{t("settings")}</legend>
+        {generative && (
+          <JointMaker controller={controller} onOpen={face.stopPicking} state={state} />
+        )}
         <LightweightingSourceSelector
           controller={controller}
           state={state}

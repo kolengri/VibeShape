@@ -6,6 +6,11 @@ CAD cannot be validated with UI screenshots or byte-for-byte B-Rep comparison al
 
 ## Test pyramid
 
+[Orientation comparison](product/print-orientation.md) tests exercise directional stress on
+known loads, gap volume, overlapping geometry, inverse rotations, stale manual results and
+malformed worker replies. Browser coverage runs the real solver, cancels and restarts a study,
+checks the rotated STL coordinates and exercises Joint Maker through BESO and Undo.
+
 Automatic print setup tests cover arbitrary planar bed orientation, source-coordinate restoration,
 invalid/intersecting bed planes, preserved triangle identity and a simultaneous zero-resultant
 torsion couple. A generated four-case print setup also runs against the pinned WASM solver, checking

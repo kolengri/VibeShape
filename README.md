@@ -16,6 +16,10 @@ The manual [Desktop release workflow](docs/desktop-release.md) builds both platf
 packaged acceptance and publishes the validated downloads to GitHub Releases and the website.
 
 
+[Joint Maker](docs/product/joint-maker.md) creates editable round and square beam connectors
+and sets up a BESO study. [Compare print orientations](docs/product/print-orientation.md)
+estimates support space and interlayer tension before STL or 3MF export.
+
 Parameter templates use [Customizer](docs/product/customizer.md) for grouped sliders and named
 configurations. [Print readiness](docs/product/print-readiness.md) provides orientation-aware
 wall/overhang inspection and explicit radial fit helpers before export.

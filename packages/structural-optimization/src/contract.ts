@@ -144,14 +144,15 @@ export const structuralOptimizationResultSchema = structuralOptimizationSummaryS
       (voxelGrid.cells.length === finalCellCount && voxelGrid.cellSizeMm === cellSizeMm),
     { message: "Voxel grid count and spacing must match the final analyzed solid." },
   )
+export const structuralSolverFailureSchema = z
+  .object({
+    ok: z.literal(false),
+    error: z.object({ code: z.string().min(1).max(80), message: z.string().max(1_024) }).strict(),
+  })
+  .strict()
 export const structuralSolverResponseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), result: structuralOptimizationResultSchema }).strict(),
-  z
-    .object({
-      ok: z.literal(false),
-      error: z.object({ code: z.string().min(1).max(80), message: z.string().max(1_024) }).strict(),
-    })
-    .strict(),
+  structuralSolverFailureSchema,
 ])
 export type StructuralOptimizationInput = z.infer<typeof structuralOptimizationInputSchema>
 export type StructuralOptimizationResult = z.infer<typeof structuralOptimizationResultSchema>

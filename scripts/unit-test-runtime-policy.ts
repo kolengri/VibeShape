@@ -6,7 +6,7 @@ const engine = "packages/geometry-worker/src/engine.ts"
 export const reviewedGeometryEngineHash =
   "126fc87c5fd9f16b28852f0350c6f2f761e3d9ef131becc85751df7fedfd9a7a"
 export const reviewedStructuralWorkerHash =
-  "58f07b846a98191162edaa8ba524c3497e94a07ef60ff26ba63cfd797eaf091e"
+  "8756fd50653fe80f0a540ff874a897af9c8309a371b1c505c44e206030ef3c2f"
 const reflectedGlobals = new Map([
   ["tests/unit/support/dom.ts", "6ea7655949bb970b91af80fa86b8961f920bffe3e21c6fc848327223aecd26f7"],
   [
@@ -55,7 +55,7 @@ const python = new Map([
   ],
   [
     "packages/structural-optimization/src/solver.py",
-    "30868528a8fab8a580d0fe5a6df09cf943dd478ce6f884232265ec4aaa44212d",
+    "9028bf62ec32c65f13dfb7fe0c5acb1daf3a69708caef3174dfd9461888d6dc4",
   ],
   [
     "packages/structural-optimization/src/rounding.py",
@@ -67,7 +67,7 @@ const python = new Map([
   ],
   [
     "packages/structural-optimization/tests/surface_target_fixtures.py",
-    "5522f2158cead5973bb314b353e6471c41b43df33279106a5025918ffcb6cf27",
+    "019cf5728d358ed3b4626e483e227f257ee442d4330663af5d74211e3b4a90f3",
   ],
   [
     "packages/structural-optimization/tests/obstacle_fixtures.py",
@@ -118,7 +118,7 @@ const callers = new Map([
   ],
   [
     "packages/structural-optimization/tests/wasm-solver.test.ts",
-    "5475210b1c1aa941835b9423d2a3ee08d3255b9939dd848d436bf8bb0e43a110",
+    "213258c5a8d0aa7298b182a2846b3f74e67ae7e16ee88dc5159f83c87db586ff",
   ],
 ])
 

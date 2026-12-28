@@ -851,7 +851,7 @@ def _solve_elasticity(matrix, force, solve_trace=None, **kwargs):
     raise _elasticity_diagnostic("The elasticity equilibrium residual exceeds its tolerance after correction.", trace)
 
 
-def _evaluate(cells, origin, cell_size, material, fixed_keys, loads, density, deadline, relative_modulus=None, field="strain-energy", sum_cases=False, phase="full-solid"):
+def _evaluate(cells, origin, cell_size, material, fixed_keys, loads, density, deadline, relative_modulus=None, field="strain-energy", sum_cases=False, phase="full-solid", stress_samples=None):
     _require(_connected(cells), "disconnected-mesh", "Removal disconnects the analyzed solid.")
     mesh, nodes = _hex_mesh(cells, origin, cell_size)
     surface = _surface(mesh, deadline)
@@ -928,6 +928,13 @@ def _evaluate(cells, origin, cell_size, material, fixed_keys, loads, density, de
         compliance = float(force @ displacement)
         _require(math.isfinite(max_stress) and math.isfinite(compliance) and max_stress > 0 and compliance > 0,
                  "numerical-failure", "Elasticity produced invalid stress or energy.")
+        if stress_samples is not None:
+            # Equal-weight symmetric quadrature averages each multi-affine Q1
+            # stress component exactly at the cell center, without nodal smoothing.
+            centers = origin + (cells + 0.5) * cell_size
+            tensors = stress.mean(axis=-1)[[0, 1, 2, 0, 1, 2], [0, 1, 2, 1, 2, 0]].T
+            stress_samples.extend({"position": p.tolist(), "stress": s.tolist()}
+                                  for p, s in zip(centers, tensors))
         local_energy = (cell_stress if field == "von-mises" else
                         np.sum(np.sum(stress * strain, axis=(0, 1)) * basis.dx, axis=1))
         energy = energy + local_energy if sum_cases else np.maximum(energy, local_energy)
@@ -1309,6 +1316,16 @@ def _algorithm_search(cells, protected, origin, cell_size, algorithm, max_iterat
     return cells, evidence, iterations, termination, frozen, original, warnings
 
 
+def _material_parameters(request):
+    material = request.get("material")
+    _require(isinstance(material, dict) and set(material) == {"youngModulusMpa", "poissonRatio", "yieldStrengthMpa", "densityKgM3"}, "invalid-input", "material requires exactly the supported isotropic properties.")
+    parameters = (_number(material.get("youngModulusMpa"), "youngModulusMpa", 1e-3, 1e6),
+                  _number(material.get("poissonRatio"), "poissonRatio", 0, 0.45),
+                  _number(material.get("yieldStrengthMpa"), "yieldStrengthMpa", 1e-6, 1e5))
+    density = _number(material.get("densityKgM3"), "densityKgM3", 1e-3, 1e5)
+    return parameters, density
+
+
 def solve(request):
     """Optimize one source mesh, returning only a repeatedly verified feasible mesh."""
     _require(isinstance(request, dict) and request.get("schemaVersion") == 1,
@@ -1343,12 +1360,7 @@ def solve(request):
                  and not any(key in request for key in ("algorithm", "objective", "relativePerformance", "preserveBodies", "obstacleBodies", "roundEdges"))
                  and isinstance(request["preserveRegions"], list) and not request["preserveRegions"],
                  "invalid-input", "A boundary reference requires fixed-design analysis without search settings or preserved design regions.")
-    material = request.get("material")
-    _require(isinstance(material, dict) and set(material) == {"youngModulusMpa", "poissonRatio", "yieldStrengthMpa", "densityKgM3"}, "invalid-input", "material requires exactly the supported isotropic properties.")
-    parameters = (_number(material.get("youngModulusMpa"), "youngModulusMpa", 1e-3, 1e6),
-                  _number(material.get("poissonRatio"), "poissonRatio", 0, 0.45),
-                  _number(material.get("yieldStrengthMpa"), "yieldStrengthMpa", 1e-6, 1e5))
-    density = _number(material.get("densityKgM3"), "densityKgM3", 1e-3, 1e5)
+    parameters, density = _material_parameters(request)
     obstacles = _obstacle_regions(request)
     source, origin, source_volume = _source(request, cell_size, deadline)
     cells = _voxelize(source, deadline)
@@ -1534,10 +1546,65 @@ def solve(request):
     return result
 
 
+def _stress_patch(source, indices, cell_size):
+    region = {"kind": "surface", "triangleIndices": indices, "depthMm": cell_size}
+    _region(region, len(source.faces))
+    if len(indices) == 1:
+        # Use the captured triangle ordinal through welding. Only edge-connected
+        # triangles aligned with the original pick can join the contact patch.
+        seed = indices[0]
+        aligned = source.face_normals @ source.face_normals[seed] >= math.cos(math.pi / 6)
+        edges = source.face_adjacency
+        edges = edges[aligned[edges].all(axis=1)]
+        graph = sparse.csr_matrix((np.ones(len(edges)), edges.T), shape=(len(aligned), len(aligned)))
+        _, labels = connected_components(graph, directed=False)
+        region["triangleIndices"] = np.flatnonzero(labels == labels[seed]).tolist()
+    return region
+
+
+def _directional_stress(request):
+    """Sample the fixed-design elasticity solution in original model coordinates."""
+    required = {"schemaVersion", "kind", "mesh", "fixedFacets", "loadedFacets", "forceN", "material"}
+    _require(isinstance(request, dict) and set(request) == required and request["kind"] == "directional-stress"
+             and type(request["schemaVersion"]) is int and request["schemaVersion"] == 1,
+             "invalid-input", "Only directional stress schemaVersion 1 is supported.")
+    material, density = _material_parameters(request)
+    vertices = np.asarray(request["mesh"]["vertices"], dtype=float).reshape(-1, 3)
+    spans = np.ptp(vertices, axis=0)
+    # Fit whole cells across the longest span to keep the far contact surface.
+    # Bound the preview to 17^3 candidate cells and 40 on any one axis.
+    longest = float(spans.max())
+    pitch = max(0.01, longest / 40, float(np.cbrt(np.prod(spans))) / 17)
+    divisions = max(1, math.floor(longest / pitch + CELL_TOLERANCE))
+    cell_size = max(0.01, longest / divisions)
+    source, origin, _ = _source(request, cell_size)
+    fixed = _stress_patch(source, request["fixedFacets"], cell_size)
+    loaded = _stress_patch(source, request["loadedFacets"], cell_size)
+    _require(set(fixed["triangleIndices"]).isdisjoint(loaded["triangleIndices"]),
+             "load-support-overlap", "Choose separate fixed and loaded surface patches.")
+    cells = _voxelize(source, None)
+    conditions = {
+        "supports": [fixed],
+        "loadCases": [{"name": "directional", "region": loaded, "forceN": request["forceN"]}],
+    }
+    fixed_keys, loads, _ = _boundary_conditions(conditions, source, cells, origin, cell_size, None)
+    samples = []
+    _evaluate(cells, origin, cell_size, material, fixed_keys, loads, density, None, stress_samples=samples)
+    return samples
+
+
+def directional_stress_json(request_json):
+    return _solve_json(request_json, _directional_stress)
+
+
 def solve_json(request_json):
+    return _solve_json(request_json, solve)
+
+
+def _solve_json(request_json, solve_request):
     """Pyodide entrypoint with a JSON-only success or typed failure envelope."""
     try:
-        result = solve(json.loads(request_json))
+        result = solve_request(json.loads(request_json))
         return json.dumps({"ok": True, "result": result}, allow_nan=False, separators=(",", ":"))
     except SolverError as error:
         return json.dumps({"ok": False, "error": {"code": error.code, "message": str(error)}})
