@@ -12,6 +12,13 @@ Y, then Z. The preview centers the whole selection on XY and seats its lowest po
   tradeoff between those two choices. Several choices may identify the same placement.
 - **Manual** retains the last angle you set. It permits placements with very little bed contact.
 
+The comparison shows the combined X, Y and Z dimensions of the selected bodies at the active
+angle, including the space between them. Set **Settings → Printer build volume** to flag
+orientations that exceed the usable bed area or height. Select a flagged row to see how far the
+model extends past each boundary. The check uses the unrounded dimensions and the configured
+margin on each side of the bed. It does not change the ranking or prevent you from using an angle.
+Fins, slicer supports and brims are excluded, so check the prepared copy and the sliced result.
+
 **Use orientation** generates a fresh prepared print from the selected source at those angles.
 Check bed fit and contact, then download the prepared STL or 3MF, or use the slicer handoff.
 The blue support columns and heat colors are display-only. The separate experimental breakaway

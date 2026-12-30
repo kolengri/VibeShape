@@ -110,17 +110,21 @@ function printFrame(points: Vector3[], rotation: OrientationRotation) {
     x1 = -Infinity,
     y0 = Infinity,
     y1 = -Infinity,
-    bed = Infinity
+    bed = Infinity,
+    top = -Infinity
   for (const p of points) {
     const u = p.dot(x),
-      v = p.dot(y)
+      v = p.dot(y),
+      z = p.dot(up)
     x0 = Math.min(x0, u)
     x1 = Math.max(x1, u)
     y0 = Math.min(y0, v)
     y1 = Math.max(y1, v)
-    bed = Math.min(bed, p.dot(up))
+    bed = Math.min(bed, z)
+    top = Math.max(top, z)
   }
-  return { x, y, up, bed, centerX: (x0 + x1) / 2, centerY: (y0 + y1) / 2 }
+  const dimensionsMm: Point = [x1 - x0, y1 - y0, top - bed]
+  return { x, y, up, bed, centerX: (x0 + x1) / 2, centerY: (y0 + y1) / 2, dimensionsMm }
 }
 
 // A plane cuts a triangle into a similar triangle and a trapezoid. Integrate the area
@@ -235,6 +239,7 @@ export function supportGeometry(meshes: readonly PrintPreparationMesh[]) {
       if (!preview && !projected.stable) return null
       return {
         up: frame.up,
+        dimensionsMm: frame.dimensionsMm,
         flat: projected.flat,
         support: supportGaps(trees, frame, projected, preview),
       }

@@ -56,6 +56,8 @@ test("compares solved layers, rotates a disposable copy and exports the chosen a
   const few = dialog.getByRole("button", { name: /Fewest supports/ })
   const strong = dialog.getByRole("button", { name: /Strongest/ })
   await expect(few).toBeEnabled({ timeout: 15000 })
+  await expect(dialog.getByText("Model only (X × Y × Z) · 20 × 20 × 20 mm")).toBeVisible()
+  await expect(dialog.getByText(/the build volume in this orientation/)).toHaveCount(0)
   await expect(strong).toBeDisabled()
   await expect(button("Download prepared STL")).toHaveCount(0)
   const canvas = dialog.getByLabel("Part orientation, tensile stress and estimated supports")
