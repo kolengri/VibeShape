@@ -1,11 +1,10 @@
+import type { Page } from "@playwright/test"
 import { openApplicationMenuItem } from "./application-menu-support"
 import { saved, saveProject } from "./authored-parts-ui-support"
 import { expect, test } from "./fixtures"
 import { invokeModelCommand } from "./model-command-support"
 
-test("checks current CAD placement and a rotated print copy against a persistent printer profile", async ({
-  page,
-}) => {
+async function configurePrinter(page: Page, margin = 0) {
   await page.goto("/")
   await expect(
     page
@@ -18,9 +17,70 @@ test("checks current CAD placement and a rotated print copy against a persistent
   await settings.getByLabel("Bed width X (mm)").fill("30")
   await settings.getByLabel("Bed depth Y (mm)").fill("30")
   await settings.getByLabel("Maximum print height Z (mm)").fill("25")
+  if (margin) await settings.getByLabel("Bed edge margin (mm)").fill(String(margin))
   await settings.getByRole("button", { name: "Apply printer profile" }).click()
   await expect(settings.getByLabel("Show printer bed and height envelope")).toBeChecked()
   await settings.getByRole("button", { name: "Done", exact: true }).click()
+}
+
+test("compares seated dimensions and printer margins before applying an orientation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await configurePrinter(page, 5)
+  await invokeModelCommand(page, "Primitives", "Box")
+  const box = page.getByRole("form", { name: "Create box" })
+  await box.getByRole("button", { name: "Create box", exact: true }).click()
+  await expect(box).toBeHidden()
+  await openApplicationMenuItem(page, "Export geometry…")
+  const dialog = page.getByRole("dialog", { name: "Export model" })
+  const button = (name: string | RegExp) => dialog.getByRole("button", { name })
+  await button("Prepare print…").click()
+  await dialog.getByLabel("Tilt around X (degrees)").fill("45")
+  await dialog.getByLabel("Generate experimental breakaway fins").uncheck()
+  await button("Generate print preview").click()
+  await button("Compare print orientations").click()
+  const comparison = dialog.getByRole("region", { name: "Compare print orientations" })
+  const size = comparison.getByRole("status").filter({ hasText: "Model only" })
+  const manual = button(/^Manual/)
+  const fewest = button(/^Fewest supports/)
+  await expect(size).toContainText("20 × 28.28 × 28.28 mm")
+  await expect(manual).toContainText("Outside build volume")
+  await expect(fewest).not.toContainText("Outside build volume")
+  await expect(comparison.getByText("Bed margin of 5 mm on each side")).toBeVisible()
+  await expect(comparison.getByText("Y lower boundary: exceeds by 4.14 mm")).toBeVisible()
+  await expect(comparison.getByText("Z upper boundary: exceeds by 3.28 mm")).toBeVisible()
+  await expect(button("Use orientation")).toBeEnabled()
+  for (const zoom of [1, 2]) {
+    await page.locator("html").evaluate((html, scale) => {
+      html.classList.toggle("dark", scale === 1)
+      html.style.zoom = String(scale)
+    }, zoom)
+    await size.scrollIntoViewIfNeeded()
+    expect(await comparison.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true)
+    await page.screenshot({ path: test.info().outputPath(`orientation-fit-${zoom}x.png`) })
+  }
+  await page.locator("html").evaluate((html) => {
+    html.style.zoom = ""
+  })
+  await fewest.click()
+  await expect(size).toContainText("20 × 20 × 20 mm")
+  await expect(comparison.getByText("Within the build volume in this orientation")).toBeVisible()
+  await expect(comparison.getByText(/exceeds by/)).toHaveCount(0)
+  await manual.click()
+  await expect(size).toContainText("20 × 28.28 × 28.28 mm")
+  await comparison.getByRole("slider", { name: "Tilt X" }).press("Home")
+  await expect(size).toContainText("20 × 20 × 20 mm")
+  await expect(manual).not.toContainText("Outside build volume")
+  await button("Back to preview").click()
+  await expect(dialog.getByLabel("Tilt around X (degrees)")).toHaveValue("45")
+})
+
+test("checks current CAD placement and a rotated print copy against a persistent printer profile", async ({
+  page,
+}) => {
+  await configurePrinter(page)
   const toolbar = page.getByRole("toolbar", { name: "Model commands" })
   await invokeModelCommand(page, "Primitives", "Box")
   const box = page.getByRole("form", { name: "Create box" })

@@ -22,17 +22,17 @@ self.onmessage = (event: MessageEvent<unknown>) => {
     if (request.type === "start") {
       study = createPrintOrientationAnalysis(request.meshes, request.samples)
       respond({
-        version: 1,
+        version: 2,
         type: "ready",
         search: alternatives(study),
         estimate: study.evaluate(request.rotation),
       })
     } else if (study) {
-      respond({ version: 1, type: "manual", estimate: study.evaluate(request.rotation) })
+      respond({ version: 2, type: "manual", estimate: study.evaluate(request.rotation) })
     } else throw new Error("Missing print study.")
   } catch (error) {
     respond({
-      version: 1,
+      version: 2,
       type: "failure",
       limit: error instanceof Error && error.message === "print-analysis.complexity-limit",
     })

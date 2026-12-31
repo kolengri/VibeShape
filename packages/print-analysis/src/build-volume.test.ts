@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { type PrintPreparationMesh, printerProfileSchema } from "@vibeshape/protocol"
 import { denseBoxMesh } from "../../../tests/support/dense-box-fixture"
-import { checkPrintVolume, PRINT_VOLUME_EPSILON_MM } from "./build-volume"
+import { checkPrintVolume, checkSeatedPrintVolume, PRINT_VOLUME_EPSILON_MM } from "./build-volume"
 import type { Point } from "./mesh-geometry"
 
 const printer = printerProfileSchema.parse({
@@ -51,6 +51,26 @@ function box(name: string, min: Point, max: Point): PrintPreparationMesh {
 }
 
 const inside = box("Body", [-10, -10, 0], [10, 10, 20])
+
+describe("seated orientation fit", () => {
+  it("checks both bed margins and the full height before rounding dimensions", () => {
+    const profile = { ...printer, margin: 5 }
+    expect(checkSeatedPrintVolume([190, 90, 80], profile).fits).toBe(true)
+    expect(checkSeatedPrintVolume([190, 90, 80.0000005], profile).fits).toBe(true)
+    expect(checkSeatedPrintVolume([190, 90, 80.001], profile).fits).toBe(false)
+    expect(checkSeatedPrintVolume([194, 96, 81], profile).overruns).toEqual([
+      { axis: "x", side: "min", millimeters: 2 },
+      { axis: "x", side: "max", millimeters: 2 },
+      { axis: "y", side: "min", millimeters: 3 },
+      { axis: "y", side: "max", millimeters: 3 },
+      { axis: "z", side: "max", millimeters: 1 },
+    ])
+  })
+
+  it.each([0, -1, Infinity, NaN])("rejects an invalid span of %s", (value) => {
+    expect(() => checkSeatedPrintVolume([5, value, 10], printer)).toThrow()
+  })
+})
 
 describe("current-placement rectangular build-volume checks", () => {
   it("accepts every exact rectangular boundary and reports dimensions from real vertices", () => {

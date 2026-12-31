@@ -42,6 +42,18 @@ function channel() {
 }
 
 describe("geometric support estimate", () => {
+  it("measures all bodies together in the same axes as the prepared copy", () => {
+    const meshes = [plate(3, -20), plate(9, 5)]
+    const study = createPrintOrientationAnalysis(meshes)
+    expect(study.evaluate(level).dimensionsMm).toEqual([35, 10, 8])
+    expect(study.evaluate({ ...level, rotationZ: 90 }).dimensionsMm).toEqual([10, 35, 8])
+    const rotation = { rotationX: 34, rotationY: -12, rotationZ: 53 }
+    const estimate = study.evaluate(rotation)
+    const prepared = preparePrintMeshes({ meshes, settings: { ...rotation, supports: false } })
+    for (const axis of [0, 1, 2] as const)
+      expect(estimate.dimensionsMm[axis]).toBeCloseTo(prepared.report.bounds[axis], 8)
+  })
+
   it("sums independent gaps on a common bed and stops at the nearest lower body", () => {
     const study = createPrintOrientationAnalysis([plate(), plate(6), plate(15)])
     const result = study.evaluate(level)
@@ -168,6 +180,7 @@ describe("orientation search", () => {
       settings: { ...choice.rotation, supports: false },
     })
     expect(choice.supportVolumeCm3).toBe(0)
+    expect(choice.dimensionsMm[2]).toBeCloseTo(2, 7)
     expect(prepared.report.bounds[2]).toBeCloseTo(2, 7)
   })
   it("compares spherical directions on curved geometry while bounding the candidate count", () => {

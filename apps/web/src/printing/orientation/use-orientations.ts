@@ -31,7 +31,7 @@ export function useOrientations(
     setData(null)
     try {
       client.current = runOrientationStudy(
-        { version: 1, type: "start", meshes, samples, rotation: last.current },
+        { version: 2, type: "start", meshes, samples, rotation: last.current },
         (result) => {
           if (result.type === "failure") setFailure(result.limit ? "limit" : "failed")
           else if (result.type === "ready")

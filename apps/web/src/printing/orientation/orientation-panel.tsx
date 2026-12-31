@@ -1,11 +1,14 @@
 import { useFormatter, useTranslations } from "@vibeshape/i18n"
+import { checkSeatedPrintVolume } from "@vibeshape/print-analysis"
 import type { OrientationRotation } from "@vibeshape/print-analysis/orientation"
 import type { PrintPreparationResult } from "@vibeshape/protocol"
 import { Alert } from "@vibeshape/ui/components/alert"
 import { Button } from "@vibeshape/ui/components/button"
 import type { OrientationFrame } from "@vibeshape/viewer/print-orientation"
 import { useMemo, useState } from "react"
+import { useViewerPreferences } from "../../shell/viewer-preferences"
 import { type ActionContainer, OptionalActionPortal } from "../optional-action-portal"
+import { PrintVolumeStatus } from "../print-volume-status"
 import { LoadControls } from "./load-controls"
 import { orientationSource } from "./model"
 import { OrientationView } from "./orientation-view"
@@ -18,6 +21,14 @@ function Comparison({ study }: { study: Study }) {
   const t = useTranslations("app.printOrientation")
   const formatter = useFormatter()
   const { mode, choose, estimate, search } = study
+  const profile = useViewerPreferences((state) => state.printerProfile)
+  const rows = modes.map((key) => {
+    const item = key === "manual" ? estimate : search?.[key]
+    const fit = profile && item ? checkSeatedPrintVolume(item.dimensionsMm, profile) : null
+    return { key, item, fit }
+  })
+  const selected = rows.find((row) => row.key === mode)
+  const dimensions = selected?.item?.dimensionsMm
   function score(risk: number | null) {
     const worst = search?.worstRisk
     const best = search?.strongest?.risk
@@ -37,32 +48,50 @@ function Comparison({ study }: { study: Study }) {
         <span>{t("layers")}</span>
         <span>{t("supports")}</span>
       </div>
-      {modes.map((key) => {
-        const item = key === "manual" ? estimate : search?.[key]
-        return (
-          <Button
-            key={key}
-            type="button"
-            className="grid h-auto min-h-9 w-full grid-cols-4 gap-1 whitespace-normal px-2 py-1 text-right text-xs"
-            variant={mode === key ? "secondary" : "outline"}
-            aria-pressed={mode === key}
-            disabled={!item}
-            onClick={() => choose(key)}
-          >
-            <span className="col-span-2 text-left">{t(key)}</span>
-            <span>{score(item?.risk ?? null)}</span>
-            <span>
-              {item
-                ? t("volume", {
-                    value: formatter.number(item.supportVolumeCm3, { maximumSignificantDigits: 3 }),
-                  })
-                : t("unknown")}
-            </span>
-          </Button>
-        )
-      })}
+      {rows.map(({ key, item, fit }) => (
+        <Button
+          key={key}
+          type="button"
+          className="grid h-auto min-h-9 w-full grid-cols-4 gap-1 whitespace-normal px-2 py-1 text-right text-xs"
+          variant={mode === key ? "secondary" : "outline"}
+          aria-pressed={mode === key}
+          disabled={!item}
+          onClick={() => choose(key)}
+        >
+          <span className="col-span-2 text-left">
+            {t(key)}
+            {fit?.fits === false ? (
+              <span className="block w-fit rounded-sm bg-diagnostic-warning/15 px-1 text-foreground">
+                {t("outside")}
+              </span>
+            ) : null}
+          </span>
+          <span>{score(item?.risk ?? null)}</span>
+          <span>
+            {item
+              ? t("volume", {
+                  value: formatter.number(item.supportVolumeCm3, { maximumSignificantDigits: 3 }),
+                })
+              : t("unknown")}
+          </span>
+        </Button>
+      ))}
       {search ? (
         <p className="text-muted-foreground">{t("tested", { count: search.candidateCount })}</p>
+      ) : null}
+      {dimensions ? (
+        <div className="mt-2 grid gap-1 border-t pt-2">
+          <p role="status" className="font-medium">
+            {t("dimensions", {
+              x: formatter.number(dimensions[0], { maximumFractionDigits: 2 }),
+              y: formatter.number(dimensions[1], { maximumFractionDigits: 2 }),
+              z: formatter.number(dimensions[2], { maximumFractionDigits: 2 }),
+            })}
+          </p>
+          {profile && selected.fit ? (
+            <PrintVolumeStatus compact profile={profile} report={selected.fit} />
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

@@ -28,7 +28,7 @@ export function runOrientationStudy(start: Start, receive: (message: Orientation
   function fail(limit = false) {
     if (closed) return
     stop()
-    receive({ version: 1, type: "failure", limit })
+    receive({ version: 2, type: "failure", limit })
   }
   function send(message: OrientationMessage) {
     try {
@@ -40,7 +40,7 @@ export function runOrientationStudy(start: Start, receive: (message: Orientation
   function evaluate(rotation: OrientationRotation) {
     target = rotation
     if (closed || pending) return
-    pending = { version: 1, type: "manual", rotation }
+    pending = { version: 2, type: "manual", rotation }
     send(pending)
   }
   worker.onerror = worker.onmessageerror = () => fail()

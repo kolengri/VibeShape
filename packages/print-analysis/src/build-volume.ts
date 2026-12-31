@@ -64,6 +64,25 @@ function fitBounds(box: PrintVolumeBounds, limits: PrintVolumeBounds): PrintVolu
   }
 }
 
+function printerLimits(profile: PrinterProfile): PrintVolumeBounds {
+  const printer = printerProfileSchema.parse(profile)
+  return {
+    min: [-printer.width / 2 + printer.margin, -printer.depth / 2 + printer.margin, 0],
+    max: [printer.width / 2 - printer.margin, printer.depth / 2 - printer.margin, printer.height],
+  }
+}
+
+/** The print study centers the entire selection in XY and seats its lowest vertex at Z = 0. */
+export function checkSeatedPrintVolume(
+  dimensionsMm: Point,
+  profile: PrinterProfile,
+): PrintVolumeFit {
+  const [x, y, z] = dimensionsMm
+  if (![x, y, z].every((span) => Number.isFinite(span) && span > 0))
+    throw new Error("print-analysis.invalid-dimensions")
+  return fitBounds({ min: [-x / 2, -y / 2, 0], max: [x / 2, y / 2, z] }, printerLimits(profile))
+}
+
 /**
  * Advisory tessellation fit in the current placement, without centering or searching orientations.
  * A failure does not establish that every other orientation would also fail.
@@ -72,12 +91,8 @@ export function checkPrintVolume(
   raw: PrintPreparationMesh[],
   profile: PrinterProfile,
 ): PrintVolumeResult {
-  const printer = printerProfileSchema.parse(profile)
+  const limits = printerLimits(profile)
   const meshes = meshesSchema.parse(raw)
-  const limits: PrintVolumeBounds = {
-    min: [-printer.width / 2 + printer.margin, -printer.depth / 2 + printer.margin, 0],
-    max: [printer.width / 2 - printer.margin, printer.depth / 2 - printer.margin, printer.height],
-  }
   const results = meshes.map((mesh, index) => ({
     index,
     name: mesh.name,

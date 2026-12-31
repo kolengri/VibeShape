@@ -1,5 +1,5 @@
 import type { PrintPreparationMesh } from "@vibeshape/protocol"
-import { type OrientationRotation, printRotationSchema } from "./mesh-geometry"
+import { type OrientationRotation, type Point, printRotationSchema } from "./mesh-geometry"
 import { type OrientationStressSample, stressField } from "./orientation-stress"
 import { type OrientationColumn, supportGeometry } from "./orientation-supports"
 
@@ -9,6 +9,8 @@ export { exceedsOrientationBudget, type OrientationColumn } from "./orientation-
 
 export type OrientationEstimate = {
   rotation: OrientationRotation
+  /** Combined XYZ spans of the rotated bodies, excluding supports. */
+  dimensionsMm: Point
   supportVolumeCm3: number
   columnWidthMm: number
   columns: OrientationColumn[]
@@ -64,7 +66,7 @@ export function createPrintOrientationAnalysis(
     const measured = geometry.measure(rotation, true)
     if (!measured) throw new Error("print-analysis.invalid-rotation")
     const field = stress?.(measured.up, true) ?? { risk: null, peakTensionMPa: null, heat: null }
-    return { rotation, ...measured.support, ...field }
+    return { rotation, dimensionsMm: measured.dimensionsMm, ...measured.support, ...field }
   }
 
   function search(): OrientationSearch {
