@@ -8,9 +8,24 @@ signed and not notarized; Windows is unsigned. It does not add Developer ID or A
 
 ## Run a release
 
-1. Merge the desired application changes into `main`.
-2. Open **Actions → Desktop release → Run workflow**, select `main`, and run it.
-3. Wait for the full workflow to succeed. The run summary links the published release and website.
+Merge the desired changes into `main`. From the repository root, use Bun, Python 3 and the
+GitHub CLI signed in to github.com with permission to run Actions in `kolengri/VibeShape`.
+
+```sh
+bun run release:desktop --dry-run
+bun run release:desktop
+```
+
+The first command only checks remote `main`. The second requests a release of that branch,
+regardless of the local checkout. It returns after dispatch. Follow the printed link until
+both packages pass native acceptance and the release is public.
+
+If the latest stable desktop release already covers this commit or a workflow run exists
+for it, the command prints the existing link and skips dispatch. A failed or cancelled run
+returns a nonzero exit code. See [failure recovery](#configuration-and-failures).
+These checks happen before dispatch. Avoid simultaneous invocations from different terminals.
+The manual **Actions → Desktop release → Run workflow** option on `main` remains available
+for an intentional additional build of the same source.
 
 No version edit or release PR is required. The workflow chooses the next patch after the highest
 existing stable `desktop-vMAJOR.MINOR.PATCH` tag or release, including drafts without a tag.
